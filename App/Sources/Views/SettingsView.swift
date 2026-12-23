@@ -6,6 +6,10 @@ struct SettingsView: View {
     var embeddedInSheet: Bool = false
 
     @EnvironmentObject private var controller: HIDDeviceController
+    @EnvironmentObject private var panelStore: ModularPanelStore
+
+    @State private var showResetAllBuiltInAlert = false
+    @State private var didResetAllBuiltInNotice = false
 
     @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
     @AppStorage(AppSettingsKey.fabDockEdge) private var fabDockEdge = AppSettingsDefault.fabDockEdge
@@ -215,7 +219,22 @@ struct SettingsView: View {
                 .disabled(!gamepadRumbleEnabled)
             }
 
-            Section("悬浮控制层与交互") {
+            Section("面板与交互") {
+                Button(role: .destructive) {
+                    HapticFeedback.light()
+                    showResetAllBuiltInAlert = true
+                } label: {
+                    HStack {
+                        Label("恢复所有内置预设为出厂默认", systemImage: "arrow.counterclockwise")
+                        Spacer()
+                        if didResetAllBuiltInNotice {
+                            Text("已恢复")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.green)
+                        }
+                    }
+                }
+
                 Button {
                     HapticFeedback.selection()
                     fabDockEdge = AppSettingsDefault.fabDockEdge
@@ -264,6 +283,16 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showProShowcase) {
             ProUpgradeShowcaseSheet(initialSlide: .comparison)
+        }
+        .alert("恢复所有内置预设为出厂默认？", isPresented: $showResetAllBuiltInAlert) {
+            Button("恢复出厂默认", role: .destructive) {
+                HapticFeedback.medium()
+                panelStore.resetAllBuiltInPresets()
+                didResetAllBuiltInNotice = true
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将把 Mac、Windows、iPad、Android 平板与 Android TV 下的所有内置预设还原为出厂布局；你创建的自定义面板会完整保留。")
         }
     }
 }

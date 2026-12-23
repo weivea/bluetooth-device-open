@@ -150,7 +150,9 @@ struct DevicesView: View {
 
                 discoveryActionStrip
 
-                if let error = controller.lastError {
+                if let repairHostID = controller.pairingRepairPromptHostID {
+                    pairingRepairRecoveryCard(for: repairHostID)
+                } else if let error = controller.lastError {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.red)
@@ -158,6 +160,65 @@ struct DevicesView: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    private func pairingRepairRecoveryCard(for hostID: UUID) -> some View {
+        let hostName = hostAliases.displayName(
+            for: hostID,
+            fallbackName: controller.suggestedHostName(for: hostID)
+        )
+        let isMac = controller.hostDeviceType(for: hostID) == .macOS
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "key.slash.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.orange)
+                Text("「\(hostName)」蓝牙配对缓存失效")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Button {
+                    HapticFeedback.selection()
+                    controller.dismissPairingRepairPrompt()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(
+                isMac
+                    ? "1. 先在 Mac「系统设置 → 蓝牙」关闭再打开蓝牙（通常可清除旧缓存并自动回连）；\n2. 若仍无法重连，请在 Mac 与本机「系统设置 → 蓝牙」各自「忽略此设备」，再点下方重新配对。"
+                    : "请在「\(hostName)」与本机「系统设置 → 蓝牙」中各自「忽略/删除此设备」，然后点下方开启重新配对。"
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                HapticFeedback.selection()
+                controller.startDiscoverableForNewHost()
+            } label: {
+                Label("开启 60 秒重新配对", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+            .controlSize(.small)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.orange.opacity(0.10))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.32), lineWidth: 0.9)
+        )
     }
 
     private var broadcastIdentityStrip: some View {

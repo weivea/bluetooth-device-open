@@ -591,11 +591,28 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     public static let airMouseBuiltInID = "builtin.airMouse"
     public static let airMouseLandscapeBuiltInID = "builtin.airMouse.landscape"
     public static let mediaPresenterBuiltInID = "builtin.mediaPresenter"
+    public static let iPadBuiltInID = "builtin.ipad"
+    public static let androidTabletBuiltInID = "builtin.androidTablet"
+    public static let androidTVBuiltInID = "builtin.androidTV"
     public static let xboxGamepadBuiltInID = "builtin.gamepad.xbox"
     public static let switchGamepadBuiltInID = "builtin.gamepad.switch"
     public static let joyConLeftGamepadBuiltInID = "builtin.gamepad.joycon.left"
     public static let joyConRightGamepadBuiltInID = "builtin.gamepad.joycon.right"
     public static let pspGamepadBuiltInID = "builtin.gamepad.psp"
+
+    /// Returns the dedicated built-in preset recommended when first connecting to a given host OS.
+    public static func recommendedBuiltInPresetID(for deviceType: HostDeviceType) -> String {
+        switch deviceType {
+        case .iPadOS:
+            return iPadBuiltInID
+        case .androidTablet:
+            return androidTabletBuiltInID
+        case .androidTV:
+            return androidTVBuiltInID
+        case .macOS, .windows:
+            return comboBuiltInID
+        }
+    }
 
     public var id: String
     public var name: String
@@ -1207,7 +1224,6 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         if screenClass == .expanded {
             return defaultExpandedComboPreset(for: deviceType)
         }
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
             // Row 0..5 (5×6): Golden-ratio 50% full-width multi-touch Trackpad
             stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
@@ -1217,35 +1233,33 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 7: Full Keyboard (2×1) + Essential Editing
-            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.copy), row: 7, col: 2),
-            stableWidget(.shortcut(.paste), row: 7, col: 3),
-            stableWidget(.shortcut(.undo), row: 7, col: 4),
+            // Row 7: Spacious Hero Full Keyboard (3×1) + App Switch + Spotlight
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 7, col: 3),
+            stableWidget(.shortcut(.spotlight), row: 7, col: 4),
 
-            // Row 8: System Navigation & Return / Backspace
-            stableWidget(.shortcut(.appSwitch), row: 8, col: 0),
-            stableWidget(.shortcut(.switchInputMethod), row: 8, col: 1),
-            stableWidget(.module(.quickShortcutsMenu), row: 8, col: 2),
+            // Row 8: Clean Editing Strip + Tall ISO-style Enter (1×2 spanning rows 8..9)
+            stableWidget(.shortcut(.copy), row: 8, col: 0),
+            stableWidget(.shortcut(.paste), row: 8, col: 1),
+            stableWidget(.shortcut(.undo), row: 8, col: 2),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 8, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4, colSpan: 1, rowSpan: 2),
 
-            // Row 9: Control Keys + Inverted-T Up + Screenshot
+            // Row 9: Esc + Isolated Inverted-T Up Arrow (intentional empty shoulders at (9, 1) and (9, 3))
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 9, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 9, col: 1),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 2),
-            stableWidget(.plainModifier(primaryMod), row: 9, col: 3),
-            stableWidget(.shortcut(.screenshot), row: 9, col: 4),
 
-            // Row 10..11: Fn (1×2) + Inverted-T Left/Down/Right + Spotlight + Space + Devices + Fixed Customize at (11, 4)
-            stableWidget(.plainFn, row: 10, col: 0, colSpan: 1, rowSpan: 2),
+            // Row 10: Tab + Inverted-T Left / Down / Right + Screenshot
+            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 10, col: 0),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 10, col: 1),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 10, col: 2),
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 10, col: 3),
-            stableWidget(.shortcut(.spotlight), row: 10, col: 4),
+            stableWidget(.shortcut(.screenshot), row: 10, col: 4),
 
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 11, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.module(.openDevices), row: 11, col: 3)
+            // Row 11: Wide Space (2×1) + Input Method + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 11, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.switchInputMethod), row: 11, col: 2),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
         return ModularPanelPreset(
@@ -1268,7 +1282,6 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         if screenClass == .expanded {
             return defaultExpandedComboLandscapePreset(for: deviceType)
         }
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
             // Left 7×5 deck: Wide Multi-Touch Trackpad (7×4) + Mouse Left (3×1) | Middle Wheel (1×1) | Right (3×1)
             stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 7, rowSpan: 4),
@@ -1276,36 +1289,29 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 3, colSpan: 1, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 4, col: 4, colSpan: 3, rowSpan: 1),
 
-            // Right 5×5 command deck (cols 7..11, leaving bottom-right (4, 11) reserved for Customize/Done)
-            // Row 0: Full Keyboard (2×1) + Screenshot + Spotlight + Devices
-            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.screenshot), row: 0, col: 9),
-            stableWidget(.shortcut(.spotlight), row: 0, col: 10),
-            stableWidget(.module(.openDevices), row: 0, col: 11),
+            // Right 5×5 worker command deck (cols 7..11, reserved Customize at (4, 11))
+            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 0, col: 10),
+            stableWidget(.shortcut(.spotlight), row: 0, col: 11),
 
-            // Row 1: High-frequency editing shortcuts
-            stableWidget(.shortcut(.selectAll), row: 1, col: 7),
-            stableWidget(.shortcut(.copy), row: 1, col: 8),
-            stableWidget(.shortcut(.paste), row: 1, col: 9),
-            stableWidget(.shortcut(.cut), row: 1, col: 10),
-            stableWidget(.shortcut(.undo), row: 1, col: 11),
+            // Row 1..2: Editing strip + Tall 1×2 Enter
+            stableWidget(.shortcut(.copy), row: 1, col: 7),
+            stableWidget(.shortcut(.paste), row: 1, col: 8),
+            stableWidget(.shortcut(.undo), row: 1, col: 9),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 10),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 1, col: 11, colSpan: 1, rowSpan: 2),
 
-            // Row 2: System actions & Backspace / Return
-            stableWidget(.shortcut(.appSwitch), row: 2, col: 7),
-            stableWidget(.shortcut(.switchInputMethod), row: 2, col: 8),
-            stableWidget(.module(.quickShortcutsMenu), row: 2, col: 9),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 2, col: 10),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 11),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 7),
+            stableWidget(.shortcut(.screenshot), row: 2, col: 8),
+            stableWidget(.shortcut(.switchInputMethod), row: 2, col: 9),
+            stableWidget(.module(.quickShortcutsMenu), row: 2, col: 10),
 
-            // Row 3: Navigation & Modifier + Mute
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 3, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 3, col: 8),
+            // Row 3..4: Isolated Inverted-T arrows with breathing shoulders at (3, 8) and (3, 10)
+            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 3, col: 7),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 3, col: 9),
-            stableWidget(.plainModifier(primaryMod), row: 3, col: 10),
             stableWidget(.media(.mute), row: 3, col: 11),
 
-            // Row 4: Fn + Arrows + Fixed Customize cell at (4, 11)
-            stableWidget(.plainFn, row: 4, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 7),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 4, col: 8),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 9),
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 4, col: 10)
@@ -1331,9 +1337,8 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         if screenClass == .expanded {
             return defaultExpandedAirMousePreset(for: deviceType)
         }
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
-            // Row 0..3 (5×4): Unified Air Mouse Module (Laser Radar + 4-Dir Swipe Pad + Built-in 4-Button Control Bar)
+            // Row 0..3 (5×4): Unified Air Mouse Module (Laser Radar + 4-Dir Swipe Pad + Built-in Control Bar)
             stableWidget(.interactive(.airMouseRadar), row: 0, col: 0, colSpan: 5, rowSpan: 4),
 
             // Row 4..5 (5×2): Comfortable thumb-sized Mouse Left (2×2) | Inertial Wheel (1×2) | Right (2×2)
@@ -1341,42 +1346,31 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 2, colSpan: 1, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 4, col: 3, colSpan: 2, rowSpan: 2),
 
-            // Row 6: Feature Modules & Quick Tools
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.screenshot), row: 6, col: 2),
-            stableWidget(.shortcut(.spotlight), row: 6, col: 3),
-            stableWidget(.module(.openDevices), row: 6, col: 4),
+            // Row 6: Big one-handed Keyboard (3×1) + Big Esc (2×1)
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 6, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 7: High-frequency Shortcuts
-            stableWidget(.shortcut(.selectAll), row: 7, col: 0),
-            stableWidget(.shortcut(.copy), row: 7, col: 1),
-            stableWidget(.shortcut(.paste), row: 7, col: 2),
-            stableWidget(.shortcut(.cut), row: 7, col: 3),
-            stableWidget(.shortcut(.undo), row: 7, col: 4),
+            // Row 7..8: App Switch (2×1) + breathing cell (7,2) + Backspace + Tall 1×2 Enter
+            stableWidget(.shortcut(.appSwitch), row: 7, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 4, colSpan: 1, rowSpan: 2),
 
-            // Row 8: Navigation & Enter/Backspace
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 8, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 8, col: 1),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 8, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 8, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4),
+            stableWidget(.shortcut(.copy), row: 8, col: 0),
+            stableWidget(.shortcut(.paste), row: 8, col: 1),
+            stableWidget(.shortcut(.undo), row: 8, col: 2),
+            stableWidget(.shortcut(.spotlight), row: 8, col: 3),
 
-            // Row 9: Fn (1×2) + Arrows + Mute
-            stableWidget(.plainFn, row: 9, col: 0, colSpan: 1, rowSpan: 2),
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 1),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 3),
-            stableWidget(.media(.mute), row: 9, col: 4),
+            // Row 9..10: Generous thumb-friendly Volume & Playback deck
+            stableWidget(.media(.volumeDown), row: 9, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.mute), row: 9, col: 2),
+            stableWidget(.media(.volumeUp), row: 9, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 10: Space + Mod + AppSwitch
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 10, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.plainModifier(primaryMod), row: 10, col: 3),
-            stableWidget(.shortcut(.appSwitch), row: 10, col: 4),
+            stableWidget(.media(.previousTrack), row: 10, col: 0),
+            stableWidget(.media(.playPause), row: 10, col: 1, colSpan: 3, rowSpan: 1),
+            stableWidget(.media(.nextTrack), row: 10, col: 4),
 
-            // Row 11: Media + Lightning All-Actions Drawer + Fixed 1×1 Customize at (11, 4)
-            stableWidget(.media(.previousTrack), row: 11, col: 0),
-            stableWidget(.media(.playPause), row: 11, col: 1),
-            stableWidget(.media(.nextTrack), row: 11, col: 2),
+            // Row 11: Big Back (2×1) + breathing cell (11,2) + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.shortcut(.navigateBack), row: 11, col: 0, colSpan: 2, rowSpan: 1),
             stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
@@ -1407,38 +1401,25 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 3, col: 3, colSpan: 1, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 3, col: 4, colSpan: 3, rowSpan: 2),
 
-            // Right 5×5 command deck (cols 7..11, leaving bottom-right (4, 11) reserved for Customize/Done)
-            // Row 0: Full Keyboard (2×1) + Screenshot + Spotlight + Devices
-            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.screenshot), row: 0, col: 9),
-            stableWidget(.shortcut(.spotlight), row: 0, col: 10),
-            stableWidget(.module(.openDevices), row: 0, col: 11),
+            // Right 5×5 command deck (cols 7..11, reserved Customize at (4, 11))
+            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 0, col: 10, colSpan: 2, rowSpan: 1),
 
-            // Row 1: High-frequency editing shortcuts
-            stableWidget(.shortcut(.selectAll), row: 1, col: 7),
-            stableWidget(.shortcut(.copy), row: 1, col: 8),
-            stableWidget(.shortcut(.paste), row: 1, col: 9),
-            stableWidget(.shortcut(.cut), row: 1, col: 10),
-            stableWidget(.shortcut(.undo), row: 1, col: 11),
+            stableWidget(.shortcut(.appSwitch), row: 1, col: 7, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 1, col: 9),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 10),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 1, col: 11, colSpan: 1, rowSpan: 2),
 
-            // Row 2: Navigation & Backspace / Return
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 2, col: 8),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 2, col: 9),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 2, col: 10),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 11),
+            stableWidget(.shortcut(.copy), row: 2, col: 7),
+            stableWidget(.shortcut(.paste), row: 2, col: 8),
+            stableWidget(.shortcut(.undo), row: 2, col: 9),
+            stableWidget(.shortcut(.navigateBack), row: 2, col: 10),
 
-            // Row 3: Fn + Arrows + Mute
-            stableWidget(.plainFn, row: 3, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 3, col: 8),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 3, col: 9),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 3, col: 10),
-            stableWidget(.media(.mute), row: 3, col: 11),
+            stableWidget(.media(.volumeDown), row: 3, col: 7, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.mute), row: 3, col: 9),
+            stableWidget(.media(.volumeUp), row: 3, col: 10, colSpan: 2, rowSpan: 1),
 
-            // Row 4: Media cluster + Lightning Drawer + Fixed Customize cell at (4, 11)
-            stableWidget(.media(.previousTrack), row: 4, col: 7),
-            stableWidget(.media(.playPause), row: 4, col: 8),
-            stableWidget(.media(.nextTrack), row: 4, col: 9),
+            stableWidget(.media(.playPause), row: 4, col: 7, colSpan: 3, rowSpan: 1),
             stableWidget(.module(.quickShortcutsMenu), row: 4, col: 10)
         ]
 
@@ -1450,6 +1431,173 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             lockedOrientation: .landscape,
             gridColumns: 12,
             gridRows: 5,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    // MARK: - Dedicated Device Presets (iPad / Android Tablet / Android TV)
+
+    public static func defaultIPadPreset(
+        screenClass: ModularScreenClass = .compact
+    ) -> ModularPanelPreset {
+        if screenClass == .expanded {
+            return defaultExpandedIPadPreset()
+        }
+        let widgets: [ModularWidgetPlacement] = [
+            // Row 0..5 (5×6): Generous iPadOS multi-touch Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
+
+            // Row 6: Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
+            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 7: Spacious Keyboard (3×1) + Spotlight Search (2×1)
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 7, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 8: iPadOS Multitasking (2×1) + Home + Back + Screenshot
+            stableWidget(.shortcut(.appSwitch), row: 8, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.home), row: 8, col: 2),
+            stableWidget(.shortcut(.navigateBack), row: 8, col: 3),
+            stableWidget(.shortcut(.screenshot), row: 8, col: 4),
+
+            // Row 9..10: Editing + Tall 1×2 Return
+            stableWidget(.shortcut(.copy), row: 9, col: 0),
+            stableWidget(.shortcut(.paste), row: 9, col: 1),
+            stableWidget(.shortcut(.undo), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 9, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 9, col: 4, colSpan: 1, rowSpan: 2),
+
+            // Row 10: Language switch + Brightness + Play/Pause
+            stableWidget(.shortcut(.switchInputMethod), row: 10, col: 0),
+            stableWidget(.media(.brightnessDown), row: 10, col: 1),
+            stableWidget(.media(.brightnessUp), row: 10, col: 2),
+            stableWidget(.media(.playPause), row: 10, col: 3),
+
+            // Row 11: Breathing cell (11,0) + Volume -/+ + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.media(.volumeDown), row: 11, col: 1),
+            stableWidget(.media(.volumeUp), row: 11, col: 2),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
+        ]
+
+        return ModularPanelPreset(
+            id: Self.iPadBuiltInID,
+            name: "iPad 随行台",
+            systemImage: "ipad.landscape",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 5,
+            gridRows: 12,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    public static func defaultAndroidTabletPreset(
+        screenClass: ModularScreenClass = .compact
+    ) -> ModularPanelPreset {
+        if screenClass == .expanded {
+            return defaultExpandedAndroidTabletPreset()
+        }
+        let widgets: [ModularWidgetPlacement] = [
+            // Row 0..5 (5×6): Generous Android Tablet Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
+
+            // Row 6: Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
+            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 7: Full Keyboard (3×1) + Android Multitask Overview (Meta+Tab, 2×1)
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 7, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 8: Android System Navigation Bar — Big Back (2×1) + Big Home (2×1) + Screenshot
+            stableWidget(.shortcut(.navigateBack), row: 8, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.home), row: 8, col: 2, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.screenshot), row: 8, col: 4),
+
+            // Row 9..10: Editing + Tall 1×2 Return
+            stableWidget(.shortcut(.copy), row: 9, col: 0),
+            stableWidget(.shortcut(.paste), row: 9, col: 1),
+            stableWidget(.shortcut(.undo), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 9, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 9, col: 4, colSpan: 1, rowSpan: 2),
+
+            // Row 10: Language switch + Volume cluster
+            stableWidget(.shortcut(.switchInputMethod), row: 10, col: 0),
+            stableWidget(.media(.volumeDown), row: 10, col: 1),
+            stableWidget(.media(.mute), row: 10, col: 2),
+            stableWidget(.media(.volumeUp), row: 10, col: 3),
+
+            // Row 11: Big Play/Pause (2×1) + breathing cell (11,2) + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.media(.playPause), row: 11, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
+        ]
+
+        return ModularPanelPreset(
+            id: Self.androidTabletBuiltInID,
+            name: "Android 平板",
+            systemImage: "apps.ipad.landscape",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 5,
+            gridRows: 12,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    public static func defaultAndroidTVPreset(
+        screenClass: ModularScreenClass = .compact
+    ) -> ModularPanelPreset {
+        if screenClass == .expanded {
+            return defaultExpandedAndroidTVPreset()
+        }
+        let widgets: [ModularWidgetPlacement] = [
+            // Row 0: TV Search & Quick Text Input
+            stableWidget(.module(.fullKeyboard), row: 0, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 0, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Rows 1..4: Floating Apple-TV-style Blind-Operable D-Pad (empty corners at (1,0), (1,4), (4,0), (4,4))
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 1, col: 1, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 2, col: 0, colSpan: 1, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 1, colSpan: 3, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 2, col: 4, colSpan: 1, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 1, colSpan: 3, rowSpan: 1),
+
+            // Row 5 intentionally empty: tactile breathing separator between D-Pad and Nav controls
+
+            // Rows 6..7: Huge Back (2×2) + empty center divider (6..7, 2) + Huge Home (2×2)
+            stableWidget(.shortcut(.navigateBack), row: 6, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.shortcut(.home), row: 6, col: 3, colSpan: 2, rowSpan: 2),
+
+            // Rows 8..9: Big Play/Pause (3×2) on left + Vertical Right-Thumb Volume Rocker on right
+            stableWidget(.media(.playPause), row: 8, col: 0, colSpan: 3, rowSpan: 2),
+            stableWidget(.media(.volumeUp), row: 8, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeDown), row: 9, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 10: Track skip + breathing cell (10,2) + Wide Mute (2×1)
+            stableWidget(.media(.previousTrack), row: 10, col: 0),
+            stableWidget(.media(.nextTrack), row: 10, col: 1),
+            stableWidget(.media(.mute), row: 10, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 11: Recent Apps (2×1) + Backspace + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.shortcut(.appSwitch), row: 11, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 11, col: 2),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
+        ]
+
+        return ModularPanelPreset(
+            id: Self.androidTVBuiltInID,
+            name: "Android TV",
+            systemImage: "tv.fill",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 5,
+            gridRows: 12,
             widgets: widgets,
             radarSwipes: .default
         )
@@ -1523,7 +1671,6 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     // MARK: - Expanded Form Factor Built-In Presets (iPhone Duo Unfolded 669×951 & iPad: 8×10 Portrait / 10×7 Landscape)
 
     private static func defaultExpandedComboPreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
             // Rows 0..4 (8×5): Full-width spacious Trackpad
             stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
@@ -1533,43 +1680,35 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
 
-            // Row 6: Full Keyboard (2×1) + complete editing bar
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.selectAll), row: 6, col: 2),
-            stableWidget(.shortcut(.copy), row: 6, col: 3),
-            stableWidget(.shortcut(.paste), row: 6, col: 4),
-            stableWidget(.shortcut(.cut), row: 6, col: 5),
-            stableWidget(.shortcut(.undo), row: 6, col: 6),
-            stableWidget(.shortcut(.redo), row: 6, col: 7),
+            // Row 6: Spacious Hero Keyboard (3×1) + App Switch (2×1) + Spotlight (2×1) + Screenshot
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 6, col: 5, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.screenshot), row: 6, col: 7),
 
-            // Row 7: System & quick actions + Backspace / Return
-            stableWidget(.shortcut(.appSwitch), row: 7, col: 0),
-            stableWidget(.shortcut(.spotlight), row: 7, col: 1),
-            stableWidget(.shortcut(.screenshot), row: 7, col: 2),
-            stableWidget(.shortcut(.showDesktop), row: 7, col: 3),
-            stableWidget(.shortcut(.switchInputMethod), row: 7, col: 4),
-            stableWidget(.module(.quickShortcutsMenu), row: 7, col: 5),
+            // Row 7: Clean Editing Strip + breathing gap (7,5) + Backspace + Tall 1×2 Enter
+            stableWidget(.shortcut(.selectAll), row: 7, col: 0),
+            stableWidget(.shortcut(.copy), row: 7, col: 1),
+            stableWidget(.shortcut(.paste), row: 7, col: 2),
+            stableWidget(.shortcut(.cut), row: 7, col: 3),
+            stableWidget(.shortcut(.undo), row: 7, col: 4),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
 
-            // Row 8: Esc / Tab / Mod + Inverted-T Up Arrow + Devices + Media cluster
+            // Row 8: Esc / Tab + Isolated Inverted-T Up (empty shoulders at (8,2) and (8,4)) + Play/Mute
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 8, col: 0),
             stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 8, col: 1),
-            stableWidget(.plainModifier(primaryMod), row: 8, col: 2),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 8, col: 3),
-            stableWidget(.module(.openDevices), row: 8, col: 4),
-            stableWidget(.media(.previousTrack), row: 8, col: 5),
-            stableWidget(.media(.playPause), row: 8, col: 6),
-            stableWidget(.media(.nextTrack), row: 8, col: 7),
+            stableWidget(.media(.playPause), row: 8, col: 5),
+            stableWidget(.media(.mute), row: 8, col: 6),
 
-            // Row 9: Fn + Space + Inverted-T Left/Down/Right + Vol-/Mute + Fixed Customize at (9, 7)
-            stableWidget(.plainFn, row: 9, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 1),
+            // Row 9: Wide Space (2×1) + Inverted-T Left/Down/Right + Input Method + Lightning + Fixed Customize at (9, 7)
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0, colSpan: 2, rowSpan: 1),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 4),
-            stableWidget(.media(.volumeDown), row: 9, col: 5),
-            stableWidget(.media(.mute), row: 9, col: 6)
+            stableWidget(.shortcut(.switchInputMethod), row: 9, col: 5),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
         ]
         return ModularPanelPreset(
             id: Self.comboBuiltInID,
@@ -1585,7 +1724,6 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     }
 
     private static func defaultExpandedComboLandscapePreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
             // Left 6×7: Massive Trackpad (6×6) + Mouse Left (2×1) | Wheel (2×1) | Right (2×1)
             stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 6),
@@ -1595,33 +1733,31 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
             // Right 4×7 (cols 6..9, reserved Customize at (6, 9))
             stableWidget(.module(.fullKeyboard), row: 0, col: 6, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 0, col: 8),
-            stableWidget(.module(.openDevices), row: 0, col: 9),
+            stableWidget(.shortcut(.appSwitch), row: 0, col: 8),
+            stableWidget(.shortcut(.spotlight), row: 0, col: 9),
 
-            stableWidget(.shortcut(.selectAll), row: 1, col: 6),
-            stableWidget(.shortcut(.copy), row: 1, col: 7),
-            stableWidget(.shortcut(.paste), row: 1, col: 8),
-            stableWidget(.shortcut(.cut), row: 1, col: 9),
+            stableWidget(.shortcut(.copy), row: 1, col: 6),
+            stableWidget(.shortcut(.paste), row: 1, col: 7),
+            stableWidget(.shortcut(.undo), row: 1, col: 8),
+            stableWidget(.shortcut(.screenshot), row: 1, col: 9),
 
-            stableWidget(.shortcut(.undo), row: 2, col: 6),
-            stableWidget(.shortcut(.redo), row: 2, col: 7),
-            stableWidget(.shortcut(.screenshot), row: 2, col: 8),
-            stableWidget(.module(.quickShortcutsMenu), row: 2, col: 9),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 2, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 2, col: 8),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 9, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.shortcut(.appSwitch), row: 3, col: 6),
-            stableWidget(.shortcut(.switchInputMethod), row: 3, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 3, col: 8),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 3, col: 9),
+            stableWidget(.shortcut(.switchInputMethod), row: 3, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 3, col: 7),
+            stableWidget(.module(.quickShortcutsMenu), row: 3, col: 8),
 
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 4, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 4, col: 7),
-            stableWidget(.plainModifier(primaryMod), row: 4, col: 8),
-            stableWidget(.media(.mute), row: 4, col: 9),
+            // Row 4: Media breathing bar
+            stableWidget(.media(.volumeDown), row: 4, col: 6),
+            stableWidget(.media(.playPause), row: 4, col: 7, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 4, col: 9),
 
-            stableWidget(.plainFn, row: 5, col: 6),
+            // Row 5..6: Isolated Inverted-T arrows (empty shoulders at (5,6), (5,8))
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 5, col: 7),
-            stableWidget(.media(.playPause), row: 5, col: 8),
-            stableWidget(.media(.nextTrack), row: 5, col: 9),
+            stableWidget(.media(.mute), row: 5, col: 9),
 
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 6, col: 6),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 6, col: 7),
@@ -1641,7 +1777,6 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     }
 
     private static func defaultExpandedAirMousePreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
-        let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
             // Rows 0..3 (8×4): Spacious Air Mouse Laser Radar
             stableWidget(.interactive(.airMouseRadar), row: 0, col: 0, colSpan: 8, rowSpan: 4),
@@ -1651,43 +1786,30 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 3, colSpan: 2, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 4, col: 5, colSpan: 3, rowSpan: 2),
 
-            // Row 6: Full Keyboard (2×1) + complete editing bar
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.selectAll), row: 6, col: 2),
-            stableWidget(.shortcut(.copy), row: 6, col: 3),
-            stableWidget(.shortcut(.paste), row: 6, col: 4),
-            stableWidget(.shortcut(.cut), row: 6, col: 5),
-            stableWidget(.shortcut(.undo), row: 6, col: 6),
-            stableWidget(.shortcut(.redo), row: 6, col: 7),
+            // Row 6: Big Keyboard (3×1) + Big Esc (2×1) + App Switch (2×1) + Spotlight
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 5, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 6, col: 7),
 
-            // Row 7: System & quick actions + Backspace / Return
-            stableWidget(.shortcut(.appSwitch), row: 7, col: 0),
-            stableWidget(.shortcut(.spotlight), row: 7, col: 1),
-            stableWidget(.shortcut(.screenshot), row: 7, col: 2),
-            stableWidget(.module(.openDevices), row: 7, col: 3),
-            stableWidget(.module(.quickShortcutsMenu), row: 7, col: 4),
-            stableWidget(.media(.mute), row: 7, col: 5),
+            // Row 7: Clean Editing + breathing gap (7,4..5) + Backspace + Tall 1×2 Return
+            stableWidget(.shortcut(.copy), row: 7, col: 0),
+            stableWidget(.shortcut(.paste), row: 7, col: 1),
+            stableWidget(.shortcut(.undo), row: 7, col: 2),
+            stableWidget(.shortcut(.navigateBack), row: 7, col: 3),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
 
-            // Row 8: Esc / Tab / Mod + Up + Media
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 8, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 8, col: 1),
-            stableWidget(.plainModifier(primaryMod), row: 8, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 8, col: 3),
-            stableWidget(.media(.previousTrack), row: 8, col: 4),
-            stableWidget(.media(.playPause), row: 8, col: 5),
-            stableWidget(.media(.nextTrack), row: 8, col: 6),
-            stableWidget(.media(.volumeUp), row: 8, col: 7),
+            // Row 8: Generous Media Playback
+            stableWidget(.media(.previousTrack), row: 8, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.playPause), row: 8, col: 2, colSpan: 3, rowSpan: 1),
+            stableWidget(.media(.nextTrack), row: 8, col: 5, colSpan: 2, rowSpan: 1),
 
-            // Row 9: Fn + Space + Left/Down/Right + Home/Vol- + Fixed Customize at (9, 7)
-            stableWidget(.plainFn, row: 9, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 1),
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 4),
-            stableWidget(.shortcut(.home), row: 9, col: 5),
-            stableWidget(.media(.volumeDown), row: 9, col: 6)
+            // Row 9: Generous Volume + Lightning + Fixed Customize at (9, 7)
+            stableWidget(.media(.volumeDown), row: 9, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.mute), row: 9, col: 2, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 9, col: 4, colSpan: 2, rowSpan: 1),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
         ]
         return ModularPanelPreset(
             id: Self.airMouseBuiltInID,
@@ -1712,37 +1834,30 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
             // Right 4×7 (cols 6..9, reserved Customize at (6, 9))
             stableWidget(.module(.fullKeyboard), row: 0, col: 6, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 0, col: 8),
-            stableWidget(.module(.openDevices), row: 0, col: 9),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 0, col: 8, colSpan: 2, rowSpan: 1),
 
-            stableWidget(.shortcut(.selectAll), row: 1, col: 6),
-            stableWidget(.shortcut(.copy), row: 1, col: 7),
-            stableWidget(.shortcut(.paste), row: 1, col: 8),
-            stableWidget(.shortcut(.cut), row: 1, col: 9),
+            stableWidget(.shortcut(.appSwitch), row: 1, col: 6, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 1, col: 8),
+            stableWidget(.shortcut(.navigateBack), row: 1, col: 9),
 
-            stableWidget(.shortcut(.undo), row: 2, col: 6),
-            stableWidget(.shortcut(.redo), row: 2, col: 7),
-            stableWidget(.shortcut(.screenshot), row: 2, col: 8),
-            stableWidget(.module(.quickShortcutsMenu), row: 2, col: 9),
+            stableWidget(.shortcut(.copy), row: 2, col: 6),
+            stableWidget(.shortcut(.paste), row: 2, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 2, col: 8),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 9, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.shortcut(.appSwitch), row: 3, col: 6),
-            stableWidget(.plainFn, row: 3, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 3, col: 8),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 3, col: 9),
+            stableWidget(.shortcut(.undo), row: 3, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 3, col: 7, colSpan: 2, rowSpan: 1),
 
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 4, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 4, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 8),
-            stableWidget(.media(.mute), row: 4, col: 9),
+            stableWidget(.media(.volumeDown), row: 4, col: 6),
+            stableWidget(.media(.mute), row: 4, col: 7, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 4, col: 9),
 
             stableWidget(.media(.previousTrack), row: 5, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 5, col: 7),
-            stableWidget(.media(.playPause), row: 5, col: 8),
+            stableWidget(.media(.playPause), row: 5, col: 7, colSpan: 2, rowSpan: 1),
             stableWidget(.media(.nextTrack), row: 5, col: 9),
 
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 6, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 6, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 6, col: 8)
+            stableWidget(.shortcut(.home), row: 6, col: 6, colSpan: 2, rowSpan: 1),
+            stableWidget(.module(.quickShortcutsMenu), row: 6, col: 8)
         ]
         return ModularPanelPreset(
             id: Self.airMouseLandscapeBuiltInID,
@@ -1752,6 +1867,146 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             lockedOrientation: .landscape,
             gridColumns: 10,
             gridRows: 7,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    private static func defaultExpandedIPadPreset() -> ModularPanelPreset {
+        let widgets: [ModularWidgetPlacement] = [
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
+            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
+
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 6, col: 5, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.home), row: 6, col: 7),
+
+            stableWidget(.shortcut(.copy), row: 7, col: 0),
+            stableWidget(.shortcut(.paste), row: 7, col: 1),
+            stableWidget(.shortcut(.undo), row: 7, col: 2),
+            stableWidget(.shortcut(.navigateBack), row: 7, col: 3),
+            stableWidget(.shortcut(.screenshot), row: 7, col: 4),
+            stableWidget(.shortcut(.switchInputMethod), row: 7, col: 5),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
+
+            stableWidget(.media(.brightnessDown), row: 8, col: 0),
+            stableWidget(.media(.brightnessUp), row: 8, col: 1),
+            stableWidget(.media(.volumeDown), row: 8, col: 3),
+            stableWidget(.media(.mute), row: 8, col: 4),
+            stableWidget(.media(.volumeUp), row: 8, col: 5),
+            stableWidget(.media(.playPause), row: 8, col: 6),
+
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 5),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
+        ]
+        return ModularPanelPreset(
+            id: Self.iPadBuiltInID,
+            name: "iPad 随行台",
+            systemImage: "ipad.landscape",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 8,
+            gridRows: 10,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    private static func defaultExpandedAndroidTabletPreset() -> ModularPanelPreset {
+        let widgets: [ModularWidgetPlacement] = [
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
+            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
+
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.navigateBack), row: 6, col: 5),
+            stableWidget(.shortcut(.home), row: 6, col: 6),
+            stableWidget(.shortcut(.screenshot), row: 6, col: 7),
+
+            stableWidget(.shortcut(.copy), row: 7, col: 0),
+            stableWidget(.shortcut(.paste), row: 7, col: 1),
+            stableWidget(.shortcut(.undo), row: 7, col: 2),
+            stableWidget(.shortcut(.selectAll), row: 7, col: 3),
+            stableWidget(.shortcut(.switchInputMethod), row: 7, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
+
+            stableWidget(.media(.previousTrack), row: 8, col: 0),
+            stableWidget(.media(.playPause), row: 8, col: 1, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.nextTrack), row: 8, col: 3),
+            stableWidget(.media(.volumeDown), row: 8, col: 4),
+            stableWidget(.media(.mute), row: 8, col: 5),
+            stableWidget(.media(.volumeUp), row: 8, col: 6),
+
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 5),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
+        ]
+        return ModularPanelPreset(
+            id: Self.androidTabletBuiltInID,
+            name: "Android 平板",
+            systemImage: "apps.ipad.landscape",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 8,
+            gridRows: 10,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    private static func defaultExpandedAndroidTVPreset() -> ModularPanelPreset {
+        let widgets: [ModularWidgetPlacement] = [
+            stableWidget(.module(.fullKeyboard), row: 0, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 0, col: 5, colSpan: 2, rowSpan: 1),
+            stableWidget(.module(.openDevices), row: 0, col: 7),
+
+            // Giant floating D-Pad with empty corners
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 1, col: 2, colSpan: 4, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 2, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 2, colSpan: 4, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 2, col: 6, colSpan: 2, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 2, colSpan: 4, rowSpan: 1),
+
+            // Giant Back & Home flanking center breathing space
+            stableWidget(.shortcut(.navigateBack), row: 5, col: 0, colSpan: 3, rowSpan: 2),
+            stableWidget(.shortcut(.home), row: 5, col: 5, colSpan: 3, rowSpan: 2),
+
+            // Media Playback + Vertical Volume Rocker
+            stableWidget(.media(.playPause), row: 7, col: 0, colSpan: 3, rowSpan: 2),
+            stableWidget(.media(.previousTrack), row: 7, col: 3),
+            stableWidget(.media(.nextTrack), row: 7, col: 4),
+            stableWidget(.media(.mute), row: 8, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 7, col: 5, colSpan: 3, rowSpan: 1),
+            stableWidget(.media(.volumeDown), row: 8, col: 5, colSpan: 3, rowSpan: 1),
+
+            // Bottom utility bar + Fixed Customize at (9, 7)
+            stableWidget(.shortcut(.appSwitch), row: 9, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 9, col: 3),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
+        ]
+        return ModularPanelPreset(
+            id: Self.androidTVBuiltInID,
+            name: "Android TV",
+            systemImage: "tv.fill",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 8,
+            gridRows: 10,
             widgets: widgets,
             radarSwipes: .default
         )
@@ -1946,9 +2201,14 @@ public final class ModularPanelStore: ObservableObject {
         }
     }
 
+    /// Current built-in preset layout revision. Bumping this automatically refreshes persisted built-in
+    /// defaults on existing installs while preserving 100% of user-created custom panels.
+    public static let currentBuiltInLayoutRevision = 2
+
     private let defaults: UserDefaults
     private let keyPrefix: String
     private let activeCustomKey: String
+    private var cachedPresets: [String: [ModularPanelPreset]] = [:]
 
     public init(
         defaults: UserDefaults = .standard,
@@ -1960,6 +2220,7 @@ public final class ModularPanelStore: ObservableObject {
         self.activeScreenClass = screenClass
         self.activeCustomKey = keyPrefix + "activeCustomPanelID"
         self.activeCustomPanelID = defaults.string(forKey: self.activeCustomKey)
+        migrateStoredBuiltInsIfNeeded()
     }
 
     public func updateScreenClass(canvasWidth: Double, canvasHeight: Double) {
@@ -1969,32 +2230,56 @@ public final class ModularPanelStore: ObservableObject {
         }
     }
 
-    public func presets(for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> [ModularPanelPreset] {
-        let sc = screenClass ?? activeScreenClass
-        guard let data = defaults.data(forKey: storageKey(for: deviceType, screenClass: sc)),
-              let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
-              !decoded.isEmpty else {
-            return defaultPresets(for: deviceType, screenClass: sc)
-        }
-        var result = decoded.filter { $0.id != "builtin.gamepad" }
-        let requiredDefaults: [(String, ModularPanelPreset)] = [
-            (ModularPanelPreset.comboBuiltInID, ModularPanelPreset.defaultComboPreset(for: deviceType, screenClass: sc)),
-            (ModularPanelPreset.comboLandscapeBuiltInID, ModularPanelPreset.defaultComboLandscapePreset(for: deviceType, screenClass: sc)),
-            (ModularPanelPreset.airMouseBuiltInID, ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: sc)),
-            (ModularPanelPreset.airMouseLandscapeBuiltInID, ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)),
-            (ModularPanelPreset.mediaPresenterBuiltInID, ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)),
-            (ModularPanelPreset.xboxGamepadBuiltInID, ModularPanelPreset.defaultXboxGamepadPreset()),
-            (ModularPanelPreset.switchGamepadBuiltInID, ModularPanelPreset.defaultSwitchGamepadPreset()),
-            (ModularPanelPreset.joyConLeftGamepadBuiltInID, ModularPanelPreset.defaultJoyConLeftGamepadPreset()),
-            (ModularPanelPreset.joyConRightGamepadBuiltInID, ModularPanelPreset.defaultJoyConRightGamepadPreset()),
-            (ModularPanelPreset.pspGamepadBuiltInID, ModularPanelPreset.defaultPSPGamepadPreset())
-        ]
-        for (idx, entry) in requiredDefaults.enumerated() {
-            if !result.contains(where: { $0.id == entry.0 }) {
-                result.insert(entry.1, at: min(idx, result.count))
+    /// Runs once on store initialization to upgrade any persisted pre-v2 built-in presets while
+    /// preserving all user-created custom panels. Never called from `View.body` getters so
+    /// reading presets never fires `UserDefaults.didChangeNotification` during SwiftUI layout.
+    private func migrateStoredBuiltInsIfNeeded() {
+        for sc in ModularScreenClass.allCases {
+            for deviceType in HostDeviceType.allCases {
+                let key = storageKey(for: deviceType, screenClass: sc)
+                let revKey = key + ".builtInRev"
+                guard let data = defaults.data(forKey: key),
+                      let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
+                      !decoded.isEmpty else {
+                    continue
+                }
+                if defaults.integer(forKey: revKey) < Self.currentBuiltInLayoutRevision {
+                    let userCustom = decoded.filter { !$0.isBuiltIn }
+                    let migrated = defaultPresets(for: deviceType, screenClass: sc) + userCustom
+                    if let encoded = try? JSONEncoder().encode(migrated) {
+                        defaults.set(encoded, forKey: key)
+                    }
+                    defaults.set(Self.currentBuiltInLayoutRevision, forKey: revKey)
+                    cachedPresets[key] = migrated
+                }
             }
         }
-        return result
+    }
+
+    public func presets(for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> [ModularPanelPreset] {
+        let sc = screenClass ?? activeScreenClass
+        let key = storageKey(for: deviceType, screenClass: sc)
+        if let cached = cachedPresets[key] {
+            return cached
+        }
+
+        let resolved: [ModularPanelPreset]
+        if let data = defaults.data(forKey: key),
+           let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
+           !decoded.isEmpty {
+            var result = decoded.filter { $0.id != "builtin.gamepad" }
+            let freshBuiltIns = defaultPresets(for: deviceType, screenClass: sc)
+            for (idx, builtIn) in freshBuiltIns.enumerated() {
+                if !result.contains(where: { $0.id == builtIn.id }) {
+                    result.insert(builtIn, at: min(idx, result.count))
+                }
+            }
+            resolved = result
+        } else {
+            resolved = defaultPresets(for: deviceType, screenClass: sc)
+        }
+        cachedPresets[key] = resolved
+        return resolved
     }
 
     public func customPresets(for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> [ModularPanelPreset] {
@@ -2016,6 +2301,12 @@ public final class ModularPanelStore: ObservableObject {
             return ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.mediaPresenterBuiltInID:
             return ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.iPadBuiltInID:
+            return ModularPanelPreset.defaultIPadPreset(screenClass: sc)
+        case ModularPanelPreset.androidTabletBuiltInID:
+            return ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc)
+        case ModularPanelPreset.androidTVBuiltInID:
+            return ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
         case ModularPanelPreset.xboxGamepadBuiltInID, "builtin.gamepad":
             return ModularPanelPreset.defaultXboxGamepadPreset()
         case ModularPanelPreset.switchGamepadBuiltInID:
@@ -2146,6 +2437,67 @@ public final class ModularPanelStore: ObservableObject {
         save(all, for: deviceType, screenClass: sc)
     }
 
+    public func defaultBuiltInPreset(
+        id: String,
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass? = nil
+    ) -> ModularPanelPreset? {
+        let sc = screenClass ?? activeScreenClass
+        switch id {
+        case ModularPanelPreset.comboBuiltInID:
+            return ModularPanelPreset.defaultComboPreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.comboLandscapeBuiltInID:
+            return ModularPanelPreset.defaultComboLandscapePreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.airMouseBuiltInID:
+            return ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.airMouseLandscapeBuiltInID:
+            return ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.mediaPresenterBuiltInID:
+            return ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.iPadBuiltInID:
+            return ModularPanelPreset.defaultIPadPreset(screenClass: sc)
+        case ModularPanelPreset.androidTabletBuiltInID:
+            return ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc)
+        case ModularPanelPreset.androidTVBuiltInID:
+            return ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
+        case ModularPanelPreset.xboxGamepadBuiltInID:
+            return ModularPanelPreset.defaultXboxGamepadPreset()
+        case ModularPanelPreset.switchGamepadBuiltInID:
+            return ModularPanelPreset.defaultSwitchGamepadPreset()
+        case ModularPanelPreset.joyConLeftGamepadBuiltInID:
+            return ModularPanelPreset.defaultJoyConLeftGamepadPreset()
+        case ModularPanelPreset.joyConRightGamepadBuiltInID:
+            return ModularPanelPreset.defaultJoyConRightGamepadPreset()
+        case ModularPanelPreset.pspGamepadBuiltInID:
+            return ModularPanelPreset.defaultPSPGamepadPreset()
+        default:
+            return nil
+        }
+    }
+
+    public func isBuiltInPresetModified(
+        id: String,
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass? = nil
+    ) -> Bool {
+        let sc = screenClass ?? activeScreenClass
+        guard let factory = defaultBuiltInPreset(id: id, for: deviceType, screenClass: sc) else {
+            return false
+        }
+        let current = preset(id: id, for: deviceType, screenClass: sc)
+        guard current.radarSwipes == factory.radarSwipes,
+              current.widgets.count == factory.widgets.count else {
+            return true
+        }
+        for (a, b) in zip(current.widgets, factory.widgets) {
+            if a.item != b.item || a.row != b.row || a.col != b.col ||
+                a.colSpan != b.colSpan || a.rowSpan != b.rowSpan {
+                return true
+            }
+        }
+        return false
+    }
+
     public func resetBuiltInPreset(
         id: String,
         for deviceType: HostDeviceType,
@@ -2153,32 +2505,31 @@ public final class ModularPanelStore: ObservableObject {
     ) {
         let sc = screenClass ?? activeScreenClass
         var all = presets(for: deviceType, screenClass: sc)
-        guard let idx = all.firstIndex(where: { $0.id == id }) else { return }
-        switch id {
-        case ModularPanelPreset.comboBuiltInID:
-            all[idx] = ModularPanelPreset.defaultComboPreset(for: deviceType, screenClass: sc)
-        case ModularPanelPreset.comboLandscapeBuiltInID:
-            all[idx] = ModularPanelPreset.defaultComboLandscapePreset(for: deviceType, screenClass: sc)
-        case ModularPanelPreset.airMouseBuiltInID:
-            all[idx] = ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: sc)
-        case ModularPanelPreset.airMouseLandscapeBuiltInID:
-            all[idx] = ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
-        case ModularPanelPreset.mediaPresenterBuiltInID:
-            all[idx] = ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
-        case ModularPanelPreset.xboxGamepadBuiltInID:
-            all[idx] = ModularPanelPreset.defaultXboxGamepadPreset()
-        case ModularPanelPreset.switchGamepadBuiltInID:
-            all[idx] = ModularPanelPreset.defaultSwitchGamepadPreset()
-        case ModularPanelPreset.joyConLeftGamepadBuiltInID:
-            all[idx] = ModularPanelPreset.defaultJoyConLeftGamepadPreset()
-        case ModularPanelPreset.joyConRightGamepadBuiltInID:
-            all[idx] = ModularPanelPreset.defaultJoyConRightGamepadPreset()
-        case ModularPanelPreset.pspGamepadBuiltInID:
-            all[idx] = ModularPanelPreset.defaultPSPGamepadPreset()
-        default:
+        guard let idx = all.firstIndex(where: { $0.id == id }),
+              let factory = defaultBuiltInPreset(id: id, for: deviceType, screenClass: sc) else {
             return
         }
+        all[idx] = factory
         save(all, for: deviceType, screenClass: sc)
+    }
+
+    /// Resets every built-in preset across all OS device types and screen classes back to factory defaults,
+    /// while preserving all user-created custom panels untouched.
+    public func resetAllBuiltInPresets() {
+        for sc in ModularScreenClass.allCases {
+            for deviceType in HostDeviceType.allCases {
+                let existing = presets(for: deviceType, screenClass: sc)
+                let userCustom = existing.filter { !$0.isBuiltIn }
+                let refreshed = defaultPresets(for: deviceType, screenClass: sc) + userCustom
+                let key = storageKey(for: deviceType, screenClass: sc)
+                if let data = try? JSONEncoder().encode(refreshed) {
+                    defaults.set(data, forKey: key)
+                }
+                defaults.set(Self.currentBuiltInLayoutRevision, forKey: key + ".builtInRev")
+                cachedPresets[key] = refreshed
+            }
+        }
+        version &+= 1
     }
 
     private func defaultPresets(for deviceType: HostDeviceType, screenClass: ModularScreenClass) -> [ModularPanelPreset] {
@@ -2188,6 +2539,9 @@ public final class ModularPanelStore: ObservableObject {
             ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: screenClass),
             ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: screenClass),
             ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: screenClass),
+            ModularPanelPreset.defaultIPadPreset(screenClass: screenClass),
+            ModularPanelPreset.defaultAndroidTabletPreset(screenClass: screenClass),
+            ModularPanelPreset.defaultAndroidTVPreset(screenClass: screenClass),
             ModularPanelPreset.defaultXboxGamepadPreset(),
             ModularPanelPreset.defaultSwitchGamepadPreset(),
             ModularPanelPreset.defaultJoyConLeftGamepadPreset(),
@@ -2197,9 +2551,12 @@ public final class ModularPanelStore: ObservableObject {
     }
 
     private func save(_ all: [ModularPanelPreset], for deviceType: HostDeviceType, screenClass: ModularScreenClass) {
+        let key = storageKey(for: deviceType, screenClass: screenClass)
+        cachedPresets[key] = all
         if let data = try? JSONEncoder().encode(all) {
-            defaults.set(data, forKey: storageKey(for: deviceType, screenClass: screenClass))
+            defaults.set(data, forKey: key)
         }
+        defaults.set(Self.currentBuiltInLayoutRevision, forKey: key + ".builtInRev")
         version &+= 1
     }
 

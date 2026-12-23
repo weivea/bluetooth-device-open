@@ -3,6 +3,76 @@ import CoreBluetooth
 import Foundation
 import os
 
+public struct BLEConnectionErrorAssessment: Equatable, Sendable {
+    public let userMessage: String
+    public let isPairingRemoved: Bool
+
+    public init(userMessage: String, isPairingRemoved: Bool) {
+        self.userMessage = userMessage
+        self.isPairingRemoved = isPairingRemoved
+    }
+}
+
+/// Translates low-level CoreBluetooth connection errors (especially CBError 14
+/// `peerRemovedPairingInformation` from HCI 0x06 PIN/Key Missing) into clear, actionable
+/// Simplified Chinese guidance instead of exposing raw English system error strings.
+public enum BLEConnectionErrorFormatter {
+    public static func assess(error: Error, hostDeviceType: HostDeviceType? = nil) -> BLEConnectionErrorAssessment {
+        let nsError = error as NSError
+        if nsError.domain == CBErrorDomain, let cbCode = CBError.Code(rawValue: nsError.code) {
+            return assess(cbErrorCode: cbCode, hostDeviceType: hostDeviceType, fallback: error.localizedDescription)
+        }
+        if error.localizedDescription.localizedCaseInsensitiveContains("removed pairing information") {
+            return assess(
+                cbErrorCode: .peerRemovedPairingInformation,
+                hostDeviceType: hostDeviceType,
+                fallback: error.localizedDescription
+            )
+        }
+        return BLEConnectionErrorAssessment(userMessage: error.localizedDescription, isPairingRemoved: false)
+    }
+
+    public static func assess(
+        cbErrorCode: CBError.Code,
+        hostDeviceType: HostDeviceType? = nil,
+        fallback: String = ""
+    ) -> BLEConnectionErrorAssessment {
+        switch cbErrorCode {
+        case .peerRemovedPairingInformation:
+            let message: String
+            if hostDeviceType == .macOS {
+                message = "Mac 端配对缓存异常（Peer removed pairing information）：请先在 Mac 关闭再打开蓝牙；若仍失败，请在 Mac 和本机蓝牙设置中各自「忽略此设备」后重新配对。"
+            } else {
+                message = "目标设备配对密钥已失效（Peer removed pairing information）：请在目标设备和本机「系统设置 → 蓝牙」中各自「忽略此设备」，然后重新配对。"
+            }
+            return BLEConnectionErrorAssessment(userMessage: message, isPairingRemoved: true)
+        case .encryptionTimedOut:
+            return BLEConnectionErrorAssessment(
+                userMessage: "蓝牙加密协商超时，请确认目标设备已解锁，或关闭再打开目标设备蓝牙后重试。",
+                isPairingRemoved: false
+            )
+        case .connectionTimeout:
+            return BLEConnectionErrorAssessment(
+                userMessage: "连接超时，请确认目标设备已解锁并开启蓝牙，或在目标设备蓝牙列表中直接点选本机连接。",
+                isPairingRemoved: false
+            )
+        case .connectionFailed:
+            return BLEConnectionErrorAssessment(
+                userMessage: "蓝牙建连失败，请重试，或在目标设备的蓝牙设置中直接点选本机连接。",
+                isPairingRemoved: false
+            )
+        case .peripheralDisconnected:
+            return BLEConnectionErrorAssessment(
+                userMessage: "目标设备主动断开了蓝牙连接，如需恢复请在目标设备蓝牙列表中点选本机。",
+                isPairingRemoved: false
+            )
+        default:
+            let text = fallback.isEmpty ? "蓝牙连接异常（代码 \(cbErrorCode.rawValue)），请重试。" : fallback
+            return BLEConnectionErrorAssessment(userMessage: text, isPairingRemoved: false)
+        }
+    }
+}
+
 public struct NearbyBLEDevice: Identifiable, Sendable, Equatable {
     public let id: UUID
     public var name: String
@@ -32,6 +102,9 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     @Published public private(set) var connectingPeerIDs: Set<UUID> = []
     @Published public private(set) var connectedPeerIDs: Set<UUID> = []
     @Published public private(set) var lastError: String?
+    @Published public private(set) var pairingRepairPromptHostID: UUID?
+    public var hostDeviceTypeLookup: (@MainActor (UUID) -> HostDeviceType?)?
+    public var onPairingRemovedDetected: (@MainActor (UUID) -> Void)?
     public var onConnectionEnded: (@MainActor (UUID) -> Void)?
     public var onPeerConnected: (@MainActor (UUID) -> Void)?
     public var onSystemPeerConnected: (@MainActor (UUID) -> Void)?
@@ -205,8 +278,21 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     /// Called when a host subscribes to our `0x1812` HID service, allowing any active temporary
     /// Reverse-BLE companion handshake link to cleanly release shortly after Windows `HidBthLE` attaches.
     public func notifyHostSubscribedToHID(_ hostID: UUID) {
+        clearPairingRepairPrompt(for: hostID)
         guard companionHandshakePeers.contains(hostID) else { return }
         scheduleCompanionPeerRelease(for: hostID, delayNanoseconds: Self.companionPostHIDSubscribeHoldNanoseconds)
+    }
+
+    public func clearPairingRepairPrompt(for hostID: UUID? = nil) {
+        if let hostID {
+            if pairingRepairPromptHostID == hostID {
+                pairingRepairPromptHostID = nil
+                lastError = nil
+            }
+        } else {
+            pairingRepairPromptHostID = nil
+            lastError = nil
+        }
     }
 
     public func startScanning() {
@@ -531,7 +617,7 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
             nearbyDevices[index].isConnected = false
         }
         if let error {
-            lastError = error.localizedDescription
+            handleConnectionError(error, for: peripheral.identifier)
         }
     }
 
@@ -546,9 +632,19 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
         cancelCompanionRelease(for: peripheral.identifier)
         companionHandshakePeers.remove(peripheral.identifier)
         if let error {
-            lastError = error.localizedDescription
+            handleConnectionError(error, for: peripheral.identifier)
         } else if wasConnectingManually {
             lastError = "无法连接附近主机，请重新扫描后重试。"
+        }
+    }
+
+    private func handleConnectionError(_ error: Error, for peerID: UUID) {
+        let deviceType = hostDeviceTypeLookup?(peerID)
+        let assessment = BLEConnectionErrorFormatter.assess(error: error, hostDeviceType: deviceType)
+        lastError = assessment.userMessage
+        if assessment.isPairingRemoved {
+            pairingRepairPromptHostID = peerID
+            onPairingRemovedDetected?(peerID)
         }
     }
 }

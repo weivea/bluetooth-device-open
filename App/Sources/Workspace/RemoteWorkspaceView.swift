@@ -43,6 +43,12 @@ struct RemoteWorkspaceView: View {
             return ModularPanelPreset.airMouseLandscapeBuiltInID
         case .mediaPresenter:
             return ModularPanelPreset.mediaPresenterBuiltInID
+        case .iPadWorkspace:
+            return ModularPanelPreset.iPadBuiltInID
+        case .androidTabletWorkspace:
+            return ModularPanelPreset.androidTabletBuiltInID
+        case .androidTVRemote:
+            return ModularPanelPreset.androidTVBuiltInID
         case .gamepadXbox:
             return ModularPanelPreset.xboxGamepadBuiltInID
         case .gamepadSwitch:
@@ -104,6 +110,7 @@ struct RemoteWorkspaceView: View {
         )
         .sheet(item: $presentedSheet) { destination in
             ControlCenterSheet(initialSection: destination)
+                .environmentObject(panelStore)
         }
         .onAppear {
             syncResolvedBLEProfile()
@@ -223,6 +230,15 @@ struct RemoteWorkspaceView: View {
         case ModularPanelPreset.mediaPresenterBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.mediaPresenter.rawValue
+        case ModularPanelPreset.iPadBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.iPadWorkspace.rawValue
+        case ModularPanelPreset.androidTabletBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.androidTabletWorkspace.rawValue
+        case ModularPanelPreset.androidTVBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.androidTVRemote.rawValue
         case ModularPanelPreset.xboxGamepadBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.gamepadXbox.rawValue

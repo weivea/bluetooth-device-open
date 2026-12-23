@@ -364,6 +364,12 @@ struct FloatingOverlayLayer: View {
             return panelStore.preset(id: ModularPanelPreset.airMouseLandscapeBuiltInID, for: deviceType)
         case .mediaPresenter:
             return panelStore.preset(id: ModularPanelPreset.mediaPresenterBuiltInID, for: deviceType)
+        case .iPadWorkspace:
+            return panelStore.preset(id: ModularPanelPreset.iPadBuiltInID, for: deviceType)
+        case .androidTabletWorkspace:
+            return panelStore.preset(id: ModularPanelPreset.androidTabletBuiltInID, for: deviceType)
+        case .androidTVRemote:
+            return panelStore.preset(id: ModularPanelPreset.androidTVBuiltInID, for: deviceType)
         case .gamepadXbox:
             return panelStore.preset(id: ModularPanelPreset.xboxGamepadBuiltInID, for: deviceType)
         case .gamepadSwitch:
@@ -554,9 +560,13 @@ struct FloatingOverlayLayer: View {
 
     private func surfaceSwitcherSection(columnsCount: Int, compact: Bool = false) -> some View {
         let primaryColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(2, min(columnsCount, 3)))
+        let devicePresetColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
         let gamepadColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: columnsCount)
         let deviceType = controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
         let customPanels = panelStore.customPresets(for: deviceType)
+        let devicePresetSurfaces: [ControlSurfaceKind] = [
+            .iPadWorkspace, .androidTabletWorkspace, .androidTVRemote
+        ]
         let gamepadSurfaces: [ControlSurfaceKind] = [
             .gamepadXbox, .gamepadSwitch, .gamepadJoyConLeft, .gamepadJoyConRight, .gamepadPSP
         ]
@@ -611,6 +621,18 @@ struct FloatingOverlayLayer: View {
                         )
                     }
                     mediaPresenterFullWidthRow(compact: compact)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+                Text("平板与电视 · 专属预设")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: devicePresetColumns, spacing: 8) {
+                    ForEach(devicePresetSurfaces) { surface in
+                        surfaceTile(surface, compact: true)
+                    }
                 }
             }
 

@@ -98,6 +98,7 @@ struct ModularPanelSurfaceView: View {
     @State private var showNewPanelSheet = false
     @State private var showRenamePanelAlert = false
     @State private var showDeletePanelAlert = false
+    @State private var showResetBuiltInAlert = false
     @State private var panelNameDraft = ""
     @State private var lastCanvasSize: CGSize = .zero
 
@@ -284,6 +285,9 @@ struct ModularPanelSurfaceView: View {
                 motion.bind(controller: controller)
                 syncAirMouseLifecycle()
                 syncOrientationLock()
+                if let activeID = controller.activeHost?.id {
+                    evaluateAutoPresetRecommendation(for: activeID)
+                }
             }
             .onDisappear {
                 feedbackTask?.cancel()
@@ -381,18 +385,23 @@ struct ModularPanelSurfaceView: View {
                 if !enabled { resetTrackpadDragState(releaseMouseButton: true) }
             }
             .onChange(of: controller.activeHost?.id) { _, newHostID in
-                guard let newHostID,
-                      !didShowWindowsKeepAliveTip,
-                      controller.hostDeviceType(for: newHostID) == .windows else {
-                    return
+                guard let newHostID else { return }
+                evaluateAutoPresetRecommendation(for: newHostID)
+                if !didShowWindowsKeepAliveTip,
+                   controller.hostDeviceType(for: newHostID) == .windows {
+                    didShowWindowsKeepAliveTip = true
+                    let winName = hostAliases.displayName(
+                        for: newHostID,
+                        fallbackName: controller.suggestedHostName(for: newHostID)
+                    )
+                    showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
+                        windowsGuideTarget = (.recommended, winName)
+                    }
                 }
-                didShowWindowsKeepAliveTip = true
-                let winName = hostAliases.displayName(
-                    for: newHostID,
-                    fallbackName: controller.suggestedHostName(for: newHostID)
-                )
-                showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
-                    windowsGuideTarget = (.recommended, winName)
+            }
+            .onChange(of: controller.activeHostDeviceType) { _, _ in
+                if let activeID = controller.activeHost?.id {
+                    evaluateAutoPresetRecommendation(for: activeID)
                 }
             }
     }
@@ -502,6 +511,20 @@ struct ModularPanelSurfaceView: View {
             } message: {
                 Text("将永久删除「\(currentPreset.name)」，此操作不可撤销。")
             }
+            .alert("恢复「\(currentPreset.name)」出厂默认？", isPresented: $showResetBuiltInAlert) {
+                Button("恢复出厂默认", role: .destructive) {
+                    HapticFeedback.medium()
+                    panelStore.resetBuiltInPreset(id: currentPreset.id, for: deviceType)
+                    selectedWidgetID = nil
+                    if isCustomizing {
+                        editingSnapshot = panelStore.preset(id: currentPreset.id, for: deviceType)
+                    }
+                    showFeedback("已恢复「\(currentPreset.name)」为出厂默认")
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将还原该预设的出厂按键布局与空鼠轻扫设置，已创建的自定义面板不受影响。")
+            }
     }
 
     // MARK: - Top 40pt Native 3-Segment Control Bar (Link Status + Preset Picker + Fixed Control Trigger)
@@ -532,6 +555,39 @@ struct ModularPanelSurfaceView: View {
                 }
 
                 Spacer(minLength: 4)
+
+                if currentPreset.isBuiltIn {
+                    let modified = panelStore.isBuiltInPresetModified(id: currentPreset.id, for: deviceType)
+                    Button {
+                        HapticFeedback.light()
+                        showResetBuiltInAlert = true
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("恢复默认")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .background(
+                            Capsule().fill(
+                                modified
+                                    ? Color.orange.opacity(0.16)
+                                    : Color(uiColor: .secondarySystemGroupedBackground)
+                            )
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(
+                                modified ? Color.orange.opacity(0.45) : Color(uiColor: .separator).opacity(0.35),
+                                lineWidth: 0.8
+                            )
+                        )
+                        .foregroundStyle(modified ? Color.orange : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("恢复当前内置预设为出厂默认")
+                }
 
                 presetManageMenu
 
@@ -750,6 +806,14 @@ struct ModularPanelSurfaceView: View {
                 } label: {
                     Label("删除「\(currentPreset.name)」", systemImage: "trash")
                 }
+            } else {
+                Divider()
+
+                Button(role: .destructive) {
+                    showResetBuiltInAlert = true
+                } label: {
+                    Label("恢复「\(currentPreset.name)」出厂默认", systemImage: "arrow.counterclockwise")
+                }
             }
         } label: {
             HStack(spacing: 3) {
@@ -798,11 +862,9 @@ struct ModularPanelSurfaceView: View {
             } else {
                 Divider()
                 Button(role: .destructive) {
-                    HapticFeedback.medium()
-                    panelStore.resetBuiltInPreset(id: currentPreset.id, for: deviceType)
-                    selectedWidgetID = nil
+                    showResetBuiltInAlert = true
                 } label: {
-                    Label("恢复「\(currentPreset.name)」默认组件", systemImage: "arrow.counterclockwise")
+                    Label("恢复「\(currentPreset.name)」出厂默认", systemImage: "arrow.counterclockwise")
                 }
             }
         } label: {
@@ -2016,6 +2078,37 @@ struct ModularPanelSurfaceView: View {
         case .joyConLeftController: return .joyConLeft
         case .joyConRightController: return .joyConRight
         case .pspController: return .psp
+        }
+    }
+
+    private func evaluateAutoPresetRecommendation(for hostID: UUID) {
+        guard let detected = controller.hostDeviceType(for: hostID),
+              detected == .iPadOS || detected == .androidTablet || detected == .androidTV else {
+            return
+        }
+
+        let key = "\(hostID.uuidString):\(detected.rawValue)"
+        let storeKey = "settings.autoRecommendedHostPresetKeys.v1"
+        var seen = Set(UserDefaults.standard.stringArray(forKey: storeKey) ?? [])
+        guard !seen.contains(key) else { return }
+
+        // Respect active editing, user custom panels, and full-screen gamepads.
+        guard !isCustomizing,
+              currentPreset.isBuiltIn,
+              currentPreset.fullScreenGamepadConsole == nil else {
+            return
+        }
+
+        let recommendedID = ModularPanelPreset.recommendedBuiltInPresetID(for: detected)
+        seen.insert(key)
+        UserDefaults.standard.set(Array(seen), forKey: storeKey)
+
+        guard activePresetID != recommendedID else { return }
+        let previousID = activePresetID
+        let targetPreset = panelStore.preset(id: recommendedID, for: detected)
+        onSelectPreset(recommendedID)
+        showFeedback("已为你切换至「\(targetPreset.name)」", actionLabel: "切回原面板") {
+            onSelectPreset(previousID)
         }
     }
 

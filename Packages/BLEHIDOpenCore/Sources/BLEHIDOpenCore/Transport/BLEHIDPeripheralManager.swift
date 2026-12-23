@@ -105,6 +105,57 @@ public enum BLEStartupServiceChangedPolicy {
     }
 }
 
+public struct BLEPeerWakeRecoveryStep: Equatable, Sendable {
+    public let delayNanoseconds: UInt64
+    public let ignoreCooldown: Bool
+
+    public init(delayNanoseconds: UInt64, ignoreCooldown: Bool) {
+        self.delayNanoseconds = delayNanoseconds
+        self.ignoreCooldown = ignoreCooldown
+    }
+}
+
+/// Pure policy determining the bounded GATT Service Changed retry schedule when a BLE peer
+/// connects or exits suspend without subscribing to HID input reports (e.g., Android Pixel 7
+/// waking from sleep and reusing cached CCCDs without re-writing 0x2902).
+///
+/// Protects healthy Windows `mshidumdf` sessions from repeated mid-session Service Changed
+/// indications while guaranteeing a reliable 2-step wake recovery when no Windows host is
+/// simultaneously subscribed (or when the user explicitly requests a sync).
+public enum BLEPeerWakeRecoveryPolicy {
+    public static func retrySchedule(
+        enableWorkaround: Bool,
+        isSubscribedToHID: Bool,
+        isExplicitConnect: Bool,
+        isKnownHost: Bool,
+        isWakeExitSuspend: Bool,
+        hasHealthySubscribedWindowsHost: Bool
+    ) -> [BLEPeerWakeRecoveryStep] {
+        guard enableWorkaround, !isSubscribedToHID else { return [] }
+        if !isExplicitConnect && !isKnownHost && !isWakeExitSuspend {
+            return []
+        }
+        if isExplicitConnect {
+            return [
+                BLEPeerWakeRecoveryStep(delayNanoseconds: 600_000_000, ignoreCooldown: true),
+                BLEPeerWakeRecoveryStep(delayNanoseconds: 2_500_000_000, ignoreCooldown: true)
+            ]
+        }
+        if !hasHealthySubscribedWindowsHost {
+            return [
+                BLEPeerWakeRecoveryStep(
+                    delayNanoseconds: isWakeExitSuspend ? 800_000_000 : 1_000_000_000,
+                    ignoreCooldown: true
+                ),
+                BLEPeerWakeRecoveryStep(delayNanoseconds: 2_800_000_000, ignoreCooldown: true)
+            ]
+        }
+        return [
+            BLEPeerWakeRecoveryStep(delayNanoseconds: 1_200_000_000, ignoreCooldown: false)
+        ]
+    }
+}
+
 /// Pure routing helper deciding which Boot Protocol subscribers should receive a report.
 ///
 /// In Report Protocol (`protocolMode != 0x00`), hosts such as Android `bta_hh_le` subscribe to BOTH
@@ -1837,57 +1888,79 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
             return
         }
         staleCacheRefreshedHosts.removeAll()
+        serviceChangedArmedHosts.removeAll()
         cycleServiceChanged(reason: "manual refresh requested", ignoreCooldown: true)
     }
 
+    public func isHostTrackedWithoutHID(_ hostID: UUID) -> Bool {
+        connectedHosts.contains { $0.id == hostID && !$0.isSubscribedToHID }
+    }
+
+    public func refreshAdvertisingForReconnect(reason: String) {
+        guard peripheralManager != nil, bluetoothState == .poweredOn, isServiceReady else { return }
+        shouldAdvertiseWhenReady = true
+        wasExplicitlyStoppedByUser = false
+        bounceForegroundAdvertising(reason: reason)
+    }
+
     /// Schedules a bounded GATT Service Changed check when a peer connects over BLE ACL
-    /// (either via explicit Central connect or iOS system connection event) without subscribing to HID.
-    /// Android's `bta_hh_le` caches bonded CCCDs across iOS app restarts and sends zero ATT writes on
-    /// reconnect until iOS emits a Service Changed indication over the live link.
-    public func handleBLEPeerConnected(_ hostID: UUID, isExplicitConnect: Bool) {
+    /// (either via explicit Central connect, iOS system connection event, or HID Exit Suspend)
+    /// without subscribing to HID. Android's `bta_hh_le` caches bonded CCCDs across sleep/wake
+    /// and iOS app restarts and sends zero ATT writes on reconnect until iOS emits Service Changed.
+    public func handleBLEPeerConnected(
+        _ hostID: UUID,
+        isExplicitConnect: Bool,
+        isWakeExitSuspend: Bool = false
+    ) {
         if isUnsupportedHost(hostID) {
             evictUnsupportedHost(hostID, name: peerNameLookup?(hostID))
             return
         }
-        guard enableServiceChangedWorkaround, !isHostSubscribedToHID(hostID) else { return }
-        if !isExplicitConnect && knownHost(for: hostID) == nil {
-            return
+        let hasHealthySubscribedWindowsHost = connectedHosts.contains { host in
+            host.id != hostID && host.isSubscribedToHID && hostDeviceType(for: host.id) == .windows
         }
+        let schedule = BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: enableServiceChangedWorkaround,
+            isSubscribedToHID: isHostSubscribedToHID(hostID),
+            isExplicitConnect: isExplicitConnect,
+            isKnownHost: knownHost(for: hostID) != nil,
+            isWakeExitSuspend: isWakeExitSuspend,
+            hasHealthySubscribedWindowsHost: hasHealthySubscribedWindowsHost
+        )
+        guard !schedule.isEmpty else { return }
+
         peerServiceChangedTasks[hostID]?.cancel()
-        let initialDelay = isExplicitConnect
-            ? Self.explicitPeerServiceChangedDelayNanoseconds
-            : Self.passivePeerServiceChangedDelayNanoseconds
         peerServiceChangedTasks[hostID] = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: initialDelay)
-            guard let self, !Task.isCancelled else { return }
-            guard !self.isHostSubscribedToHID(hostID) else {
-                self.peerServiceChangedTasks.removeValue(forKey: hostID)
-                return
+            for (index, step) in schedule.enumerated() {
+                try? await Task.sleep(nanoseconds: step.delayNanoseconds)
+                guard let self, !Task.isCancelled else { return }
+                guard !self.isHostSubscribedToHID(hostID) else {
+                    self.peerServiceChangedTasks.removeValue(forKey: hostID)
+                    return
+                }
+                if self.isServiceReady {
+                    let triggerKind = isWakeExitSuspend
+                        ? "woke from suspend"
+                        : (isExplicitConnect ? "explicit sync" : "BLE-connected")
+                    self.cycleServiceChanged(
+                        reason: "peer \(self.shortID(hostID)) \(triggerKind) without HID subscription (attempt \(index + 1)/\(schedule.count))",
+                        ignoreCooldown: step.ignoreCooldown
+                    )
+                }
             }
-            if self.isServiceReady {
-                self.cycleServiceChanged(
-                    reason: "peer \(self.shortID(hostID)) BLE-connected without HID subscription",
-                    ignoreCooldown: isExplicitConnect
-                )
-            }
-            guard isExplicitConnect else {
-                self.peerServiceChangedTasks.removeValue(forKey: hostID)
-                return
-            }
-            try? await Task.sleep(nanoseconds: Self.explicitPeerServiceChangedRetryDelayNanoseconds)
-            guard !Task.isCancelled else { return }
-            self.peerServiceChangedTasks.removeValue(forKey: hostID)
-            guard self.isServiceReady, !self.isHostSubscribedToHID(hostID) else { return }
-            self.cycleServiceChanged(
-                reason: "peer \(self.shortID(hostID)) still waiting for HID subscription",
-                ignoreCooldown: true
-            )
+            self?.peerServiceChangedTasks.removeValue(forKey: hostID)
         }
     }
 
     public func handleBLEPeerDisconnected(_ hostID: UUID) {
         peerServiceChangedTasks[hostID]?.cancel()
         peerServiceChangedTasks.removeValue(forKey: hostID)
+        serviceChangedArmedHosts.remove(hostID)
+        if let index = connectedHosts.firstIndex(where: { $0.id == hostID && !$0.isSubscribedToHID }) {
+            connectedHosts.remove(at: index)
+            centralInstances.removeValue(forKey: hostID)
+            recordLog("Host", "Cleared unsubscribed BLE peer \(shortID(hostID)) on disconnect")
+        }
     }
 
     private func scheduleStartupServiceChangedCheckIfNeeded() {
@@ -2173,6 +2246,14 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
         case HIDUUID.hidControlPoint:
             if let command = payload.first {
                 recordLog("GATT", "HID Control Point command: \(command == 0 ? "Suspend" : "Exit Suspend")")
+                if command == 0x01 && !isHostSubscribedToHID(request.central.identifier) {
+                    serviceChangedArmedHosts.remove(request.central.identifier)
+                    handleBLEPeerConnected(
+                        request.central.identifier,
+                        isExplicitConnect: false,
+                        isWakeExitSuspend: true
+                    )
+                }
             }
         default:
             break

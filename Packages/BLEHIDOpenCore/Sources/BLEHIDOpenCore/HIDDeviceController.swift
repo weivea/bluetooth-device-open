@@ -82,6 +82,12 @@ public final class HIDDeviceController: ObservableObject {
         peripheral.peerNameLookup = { [weak self] id in
             self?.monitor.knownName(for: id)
         }
+        monitor.hostDeviceTypeLookup = { [weak self] id in
+            self?.hostDeviceType(for: id)
+        }
+        monitor.onPairingRemovedDetected = { [weak self] hostID in
+            self?.peripheral.refreshAdvertisingForReconnect(reason: "peer removed pairing info (\(hostID.uuidString.prefix(8)))")
+        }
         monitor.onCentralPoweredOn = { [weak self] in
             guard let self else { return }
             self.peripheral.purgeUnsupportedKnownHosts { id in
@@ -174,6 +180,11 @@ public final class HIDDeviceController: ObservableObject {
     public var hostLEDState: KeyboardLEDState { peripheral.hostLEDState }
     public var batteryLevel: UInt8 { peripheral.batteryLevel }
     public var lastError: String? { peripheral.lastError ?? monitor.lastError }
+    public var pairingRepairPromptHostID: UUID? { monitor.pairingRepairPromptHostID }
+
+    public func dismissPairingRepairPrompt() {
+        monitor.clearPairingRepairPrompt()
+    }
     public var diagnosticLogs: [DiagnosticEntry] { peripheral.diagnosticLogs }
 
     public var effectiveModifiers: KeyboardModifiers {
@@ -216,6 +227,7 @@ public final class HIDDeviceController: ObservableObject {
     /// Opens a 60-second discoverable window so a new host can discover and pair,
     /// and immediately scans for any Reverse-BLE Windows Companion wakeup beacons.
     public func startDiscoverableForNewHost() {
+        monitor.clearPairingRepairPrompt()
         monitor.stopScanning()
         monitor.start()
         peripheral.startDiscoverableForNewHost()
@@ -260,9 +272,13 @@ public final class HIDDeviceController: ObservableObject {
             peripheral.start()
         }
         pendingHostSelection = deviceID
-        if monitor.connectedPeerIDs.contains(deviceID) {
+        if monitor.connectedPeerIDs.contains(deviceID) || peripheral.isHostTrackedWithoutHID(deviceID) {
             peripheral.triggerServiceChangedRefresh()
+            peripheral.handleBLEPeerConnected(deviceID, isExplicitConnect: true)
             return
+        }
+        if peripheral.knownHost(for: deviceID) != nil {
+            peripheral.refreshAdvertisingForReconnect(reason: "manual reconnect \(deviceID.uuidString.prefix(8))")
         }
         monitor.connect(to: deviceID)
         if !monitor.connectingPeerIDs.contains(deviceID) && !monitor.connectedPeerIDs.contains(deviceID) {
@@ -276,7 +292,11 @@ public final class HIDDeviceController: ObservableObject {
         if pendingHostSelection == deviceID { pendingHostSelection = nil }
         if activeHost?.id == deviceID { resetLocalInputState() }
         monitor.disconnect(from: deviceID)
-        peripheral.setHostPaused(deviceID, paused: true)
+        if peripheral.isHostTrackedWithoutHID(deviceID) {
+            peripheral.handleBLEPeerDisconnected(deviceID)
+        } else {
+            peripheral.setHostPaused(deviceID, paused: true)
+        }
     }
 
     public func removeKnownHost(_ hostID: UUID) {

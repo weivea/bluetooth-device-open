@@ -1,4 +1,5 @@
 import CoreBluetooth
+import CoreBluetooth
 import Foundation
 import Testing
 @testable import BLEHIDOpenCore
@@ -363,11 +364,11 @@ struct BLEAutoReconnectAndRoutingTests {
         #expect(manager.hostDeviceType(for: customAndroidID) == .androidTablet)
 
         // User manual selection locks deviceType so later signals or aliases never overwrite it
-        manager.setHostDeviceType(.macOS, for: weiveaID)
-        manager.updateHostSignals(HostDeviceSignals(isCompanionBeaconPeer: true, isSubscribedToHID: true), for: weiveaID)
-        manager.inferDeviceTypeFromAliasIfUnset("Windows 办公机", for: weiveaID)
-        #expect(manager.hostDeviceType(for: weiveaID) == .macOS)
-        #expect(BLEHIDPeripheralManager(defaults: defaults).hostDeviceType(for: weiveaID) == .macOS)
+        manager.setHostDeviceType(.macOS, for: workstationID)
+        manager.updateHostSignals(HostDeviceSignals(isCompanionBeaconPeer: true, isSubscribedToHID: true), for: workstationID)
+        manager.inferDeviceTypeFromAliasIfUnset("Windows 办公机", for: workstationID)
+        #expect(manager.hostDeviceType(for: workstationID) == .macOS)
+        #expect(BLEHIDPeripheralManager(defaults: defaults).hostDeviceType(for: workstationID) == .macOS)
     }
 
     @Test("Stale GATT cache policy refreshes once when host subscribes without reading live Report Map")
@@ -654,5 +655,67 @@ struct BLEAutoReconnectAndRoutingTests {
             nameLookup: { $0 == watchID ? "Alex’s Apple Watch" : "MacBook Pro" }
         )
         #expect(entries.map(\.id) == [macID])
+    }
+
+    @Test("BLEPeerWakeRecoveryPolicy schedules 2-step wake recovery for Android sleep/wake while protecting healthy Windows sessions")
+    func peerWakeRecoveryPolicyScheduleAndWindowsGuard() {
+        #expect(BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: true,
+            isSubscribedToHID: true,
+            isExplicitConnect: false,
+            isKnownHost: true,
+            isWakeExitSuspend: true,
+            hasHealthySubscribedWindowsHost: false
+        ).isEmpty)
+
+        let wakeSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: true,
+            isSubscribedToHID: false,
+            isExplicitConnect: false,
+            isKnownHost: true,
+            isWakeExitSuspend: true,
+            hasHealthySubscribedWindowsHost: false
+        )
+        #expect(wakeSteps.count == 2)
+        #expect(wakeSteps.allSatisfy { $0.ignoreCooldown })
+
+        let guardedSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: true,
+            isSubscribedToHID: false,
+            isExplicitConnect: false,
+            isKnownHost: true,
+            isWakeExitSuspend: false,
+            hasHealthySubscribedWindowsHost: true
+        )
+        #expect(guardedSteps.count == 1)
+        #expect(!guardedSteps[0].ignoreCooldown)
+
+        let explicitSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: true,
+            isSubscribedToHID: false,
+            isExplicitConnect: true,
+            isKnownHost: true,
+            isWakeExitSuspend: false,
+            hasHealthySubscribedWindowsHost: true
+        )
+        #expect(explicitSteps.count == 2)
+        #expect(explicitSteps.allSatisfy { $0.ignoreCooldown })
+    }
+
+    @Test("BLEConnectionErrorFormatter localizes Peer removed pairing information with OS-specific guidance")
+    func connectionErrorFormatterTranslatesPairingRemoved() {
+        let cbErr = NSError(
+            domain: CBErrorDomain,
+            code: CBError.Code.peerRemovedPairingInformation.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "Peer removed pairing information"]
+        )
+        let macAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .macOS)
+        #expect(macAssessment.isPairingRemoved)
+        #expect(macAssessment.userMessage.contains("关闭再打开蓝牙"))
+        #expect(macAssessment.userMessage.contains("忽略此设备"))
+
+        let androidAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .androidTablet)
+        #expect(androidAssessment.isPairingRemoved)
+        #expect(androidAssessment.userMessage.contains("忽略此设备"))
     }
 }

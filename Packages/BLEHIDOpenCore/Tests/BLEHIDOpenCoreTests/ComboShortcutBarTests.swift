@@ -275,14 +275,14 @@ struct ComboShortcutBarTests {
             #expect(combo.hasTrackpadWidget)
             #expect(comboLand.hasTrackpadWidget && comboLand.effectiveOrientationLock == .landscape)
             #expect(comboLand.gridColumns == 12 && comboLand.gridRows == 5)
-            #expect(combo.widgets.contains { $0.item == .module(.fullKeyboard) })
-            #expect(combo.widgets.contains { $0.item == .module(.openDevices) })
+            #expect(combo.widgets.contains { $0.item == .module(.fullKeyboard) && $0.colSpan >= 3 })
+            #expect(!combo.emptyCells().isEmpty)
             #expect(!combo.requiresAirMouseSensor && !combo.requiresGamepadCapability && !combo.requiresLandscapeOnly)
             #expect(air.requiresAirMouseSensor && !air.hasTrackpadWidget && !air.requiresGamepadCapability)
             #expect(airLand.requiresAirMouseSensor && !airLand.hasTrackpadWidget && airLand.effectiveOrientationLock == .landscape)
             #expect(airLand.gridColumns == 12 && airLand.gridRows == 5)
-            #expect(air.widgets.contains { $0.item == .module(.fullKeyboard) })
-            #expect(air.widgets.contains { $0.item == .module(.openDevices) })
+            #expect(air.widgets.contains { $0.item == .module(.fullKeyboard) && $0.colSpan >= 2 })
+            #expect(!air.emptyCells().isEmpty)
             #expect(!media.requiresAirMouseSensor && !media.requiresGamepadCapability)
 
             #expect(xbox.fullScreenGamepadConsole == .xboxController && xbox.requiresLandscapeOnly)
@@ -539,5 +539,116 @@ struct ComboShortcutBarTests {
         // Unfolding again brings back the saved expanded custom panel.
         store.updateScreenClass(canvasWidth: 669, canvasHeight: 951)
         #expect(store.customPresets(for: .macOS).count == 1)
+    }
+
+    @Test("Dedicated iPad, Android Tablet, and Android TV presets have breathing room, valid geometry, OS recommendation, and v2 built-in migration preserves custom panels")
+    @MainActor
+    func dedicatedDevicePresetsAndBuiltInMigration() throws {
+        // OS -> recommended built-in preset mapping
+        #expect(ModularPanelPreset.recommendedBuiltInPresetID(for: .iPadOS) == ModularPanelPreset.iPadBuiltInID)
+        #expect(ModularPanelPreset.recommendedBuiltInPresetID(for: .androidTablet) == ModularPanelPreset.androidTabletBuiltInID)
+        #expect(ModularPanelPreset.recommendedBuiltInPresetID(for: .androidTV) == ModularPanelPreset.androidTVBuiltInID)
+        #expect(ModularPanelPreset.recommendedBuiltInPresetID(for: .macOS) == ModularPanelPreset.comboBuiltInID)
+        #expect(ModularPanelPreset.recommendedBuiltInPresetID(for: .windows) == ModularPanelPreset.comboBuiltInID)
+
+        for sc in ModularScreenClass.allCases {
+            let expectedCols = (sc == .compact) ? 5 : 8
+            let expectedRows = (sc == .compact) ? 12 : 10
+            let allPortrait = [
+                ModularPanelPreset.defaultComboPreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultAirMousePreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultIPadPreset(screenClass: sc),
+                ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc),
+                ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
+            ]
+            for preset in allPortrait {
+                #expect(preset.gridColumns == expectedCols && preset.gridRows == expectedRows)
+                #expect(preset.effectiveOrientationLock == .portrait)
+                #expect(preset.widget(atRow: preset.customizeRow, col: preset.customizeCol) == nil)
+                // Every redesigned preset intentionally leaves breathing room (not crammed 100% full).
+                #expect(!preset.emptyCells().isEmpty)
+                for i in 0..<preset.widgets.count {
+                    let w = preset.widgets[i]
+                    #expect(preset.isValidRect(row: w.row, col: w.col, colSpan: w.colSpan, rowSpan: w.rowSpan))
+                    for j in (i + 1)..<preset.widgets.count {
+                        #expect(!w.overlaps(preset.widgets[j]))
+                    }
+                }
+            }
+
+            // Android TV remote has no trackpad, features a huge multi-cell OK/Return center button & Back/Home.
+            let tv = ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
+            #expect(!tv.hasTrackpadWidget)
+            let okKey = try #require(tv.widgets.first { $0.item == .plainKey(HIDKeyCode.return.rawValue) })
+            #expect(okKey.colSpan >= 3 && okKey.rowSpan >= 2)
+            #expect(tv.widgets.contains { $0.item == .shortcut(.navigateBack) })
+            #expect(tv.widgets.contains { $0.item == .shortcut(.home) })
+        }
+
+        // Built-in v2 migration refreshes old cached built-in defaults while preserving user custom panels.
+        let suite = "test.open.v2.migration.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let oldBuiltIn = ModularPanelPreset(
+            id: ModularPanelPreset.comboBuiltInID,
+            name: "旧版键鼠一体",
+            isBuiltIn: true,
+            widgets: [ModularWidgetPlacement(item: .interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 4)]
+        )
+        let userCustom = ModularPanelPreset(
+            id: "custom.keep-me",
+            name: "我的剪辑台",
+            isBuiltIn: false,
+            widgets: [ModularWidgetPlacement(item: .shortcut(.copy), row: 0, col: 0)]
+        )
+        let storageKey = "settings.modularPanels.v1.macOS"
+        defaults.set(try JSONEncoder().encode([oldBuiltIn, userCustom]), forKey: storageKey)
+        // Simulate pre-v2 install (no builtInRev stored -> 0 < 2)
+        let store = ModularPanelStore(defaults: defaults)
+        let migrated = store.presets(for: .macOS)
+        #expect(migrated.first(where: { $0.id == ModularPanelPreset.comboBuiltInID })?.widgets.first?.rowSpan == 6)
+        #expect(migrated.contains(where: { $0.id == ModularPanelPreset.androidTVBuiltInID }))
+        #expect(migrated.contains(where: { $0.id == ModularPanelPreset.iPadBuiltInID }))
+        #expect(migrated.contains(where: { $0.id == ModularPanelPreset.androidTabletBuiltInID }))
+        #expect(migrated.first(where: { $0.id == "custom.keep-me" })?.name == "我的剪辑台")
+
+        // Built-in modification detection + single & global factory reset (preserving user custom panels).
+        #expect(!store.isBuiltInPresetModified(id: ModularPanelPreset.comboBuiltInID, for: .macOS))
+        store.updatePreset(id: ModularPanelPreset.comboBuiltInID, for: .macOS) { preset in
+            _ = preset.insert(.shortcut(.screenshot), atRow: 9, col: 1)
+        }
+        #expect(store.isBuiltInPresetModified(id: ModularPanelPreset.comboBuiltInID, for: .macOS))
+        store.resetBuiltInPreset(id: ModularPanelPreset.comboBuiltInID, for: .macOS)
+        #expect(!store.isBuiltInPresetModified(id: ModularPanelPreset.comboBuiltInID, for: .macOS))
+
+        store.updatePreset(id: ModularPanelPreset.androidTVBuiltInID, for: .androidTV) { preset in
+            preset.radarSwipes[.up] = .none
+        }
+        #expect(store.isBuiltInPresetModified(id: ModularPanelPreset.androidTVBuiltInID, for: .androidTV))
+        store.resetAllBuiltInPresets()
+        #expect(!store.isBuiltInPresetModified(id: ModularPanelPreset.androidTVBuiltInID, for: .androidTV))
+        #expect(store.customPresets(for: .macOS).first?.id == "custom.keep-me")
+
+        // Regression guard: reading presets during SwiftUI body evaluation must never write to UserDefaults.
+        let cleanSuite = "test.open.readonly.presets.\(UUID().uuidString)"
+        let cleanDefaults = UserDefaults(suiteName: cleanSuite)!
+        defer { cleanDefaults.removePersistentDomain(forName: cleanSuite) }
+        let readOnlyStore = ModularPanelStore(defaults: cleanDefaults)
+        var didChangeCount = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: cleanDefaults,
+            queue: nil
+        ) { _ in
+            didChangeCount += 1
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        for os in HostDeviceType.allCases {
+            _ = readOnlyStore.presets(for: os)
+            _ = readOnlyStore.preset(id: ModularPanelPreset.comboBuiltInID, for: os)
+            _ = readOnlyStore.isBuiltInPresetModified(id: ModularPanelPreset.comboBuiltInID, for: os)
+        }
+        #expect(didChangeCount == 0)
     }
 }
