@@ -228,7 +228,7 @@ struct DevicesView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("尚无已保存设备")
                         .font(.subheadline.weight(.medium))
-                    Text("点上方「允许新设备配对」后在电脑蓝牙中搜索「\(controller.peripheral.effectiveAdvertisedName)」，或点「扫描附近设备」直连同账号 Apple 设备。")
+                    Text("点上方「允许新设备配对」后在电脑蓝牙中搜索「\(controller.peripheral.effectiveAdvertisedName)」；同 Apple 账号的 Mac / iPad 请点下方「同账号免配对直连」。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -306,86 +306,119 @@ struct DevicesView: View {
         let canScan = controller.monitor.state == .poweredOn && controller.monitor.connectingPeerIDs.isEmpty
         let canBroadcast = controller.bluetoothState == .poweredOn
 
-        return HStack(spacing: 8) {
-            discoveryActionCard(
-                title: isDiscoverable ? "停止配对广播" : "允许新设备配对",
-                subtitle: isDiscoverable ? "等待电脑搜索连接" : "Win / Mac / Android",
-                icon: isDiscoverable ? "stop.circle.fill" : "antenna.radiowaves.left.and.right",
-                isActive: isDiscoverable,
-                isDisabled: !canBroadcast
-            ) {
+        return VStack(spacing: 8) {
+            // Primary CTA: Universal BLE HID pairing broadcast (Windows / Android / Linux / other Apple ID)
+            Button {
+                HapticFeedback.medium()
                 if isDiscoverable {
                     controller.stopDiscoverableForNewHost()
                 } else {
                     controller.startDiscoverableForNewHost()
                 }
-            }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: isDiscoverable ? "stop.circle.fill" : "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(isDiscoverable ? .orange : .white)
 
-            discoveryActionCard(
-                title: isScanning ? "停止扫描" : "扫描附近设备",
-                subtitle: isScanning ? "搜索附近主机..." : "同账号 Mac / iPad",
-                icon: isScanning ? "stop.circle.fill" : "magnifyingglass",
-                isActive: isScanning,
-                isDisabled: !canScan
-            ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isDiscoverable ? "正在对外配对广播（点此停止）" : "允许新设备配对")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(isDiscoverable ? .orange : .white)
+                        Text(isDiscoverable ? "保持本 App 在前台 · 在电脑蓝牙选择「\(controller.peripheral.effectiveAdvertisedName)」" : "供 Windows / Android / Linux / 异账号电脑蓝牙搜索")
+                            .font(.caption2)
+                            .foregroundStyle(isDiscoverable ? Color.orange.opacity(0.85) : Color.white.opacity(0.86))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if isDiscoverable {
+                        ProgressView()
+                            .tint(.orange)
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.82))
+                    }
+                }
+                .padding(.horizontal, 13)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            isDiscoverable
+                                ? AnyShapeStyle(Color.orange.opacity(0.14))
+                                : AnyShapeStyle(Color.accentColor.gradient)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(isDiscoverable ? Color.orange.opacity(0.50) : Color.clear, lineWidth: 1.2)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canBroadcast)
+            .opacity(canBroadcast ? 1 : 0.45)
+
+            // Secondary subtle shortcut: Same-Apple-ID Mac / iPad direct scan (macOS/iPadOS hide same-iCloud iPhones in Settings)
+            Button {
+                HapticFeedback.selection()
                 if isScanning {
                     controller.monitor.stopScanning()
                 } else {
                     controller.scanForNearbyHosts()
                 }
-            }
-        }
-    }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "laptopcomputer.and.ipad")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isScanning ? Color.orange : Color.secondary)
 
-    private func discoveryActionCard(
-        title: String,
-        subtitle: String,
-        icon: String,
-        isActive: Bool,
-        isDisabled: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        let tint: Color = isActive ? .orange : Color.accentColor
-        return Button {
-            HapticFeedback.selection()
-            action()
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(tint)
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isActive ? tint : .primary)
+                    Text(isScanning ? "正在搜索附近的同账号 Mac / iPad..." : "同账号 Mac / iPad 搜不到本机？点此免配对直连")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(isScanning ? .orange : .secondary)
                         .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if isActive {
-                        ProgressView()
-                            .controlSize(.mini)
+                        .minimumScaleFactor(0.85)
+
+                    Spacer(minLength: 4)
+
+                    if isScanning {
+                        HStack(spacing: 5) {
+                            ProgressView()
+                                .controlSize(.mini)
+                            Text("停止")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.orange)
+                        }
+                    } else {
+                        Text("直连")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .foregroundStyle(.secondary)
                     }
                 }
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            isScanning ? Color.orange.opacity(0.45) : Color.primary.opacity(0.12),
+                            style: StrokeStyle(lineWidth: 0.9, dash: isScanning ? [] : [4, 3])
+                        )
+                )
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isActive ? tint.opacity(0.14) : Color(uiColor: .tertiarySystemFill))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isActive ? tint.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .disabled(!canScan)
+            .opacity(canScan ? 1 : 0.45)
         }
-        .buttonStyle(.plain)
-        .disabled(isDisabled)
-        .opacity(isDisabled ? 0.45 : 1)
     }
 
     // MARK: - Windows Keep-Alive Helper Section
@@ -550,8 +583,8 @@ struct DevicesView: View {
 
             DisclosureGroup(isExpanded: $showPairingGuide) {
                 VStack(alignment: .leading, spacing: 8) {
-                    guideStep(1, "同 Apple 账户的 Mac / iPad：解锁目标设备，点「扫描附近设备」后在列表中点「连接」。")
-                    guideStep(2, "其他设备（Windows / Linux / Android / 异账号）：点「允许新设备配对」，在目标设备系统蓝牙设置中搜索「\(controller.peripheral.effectiveAdvertisedName)」并确认配对。")
+                    guideStep(1, "其他设备（Windows / Linux / Android / 异账号）：保持本 App 在前台并点「允许新设备配对」，在目标设备系统蓝牙设置中搜索「\(controller.peripheral.effectiveAdvertisedName)」并确认配对。")
+                    guideStep(2, "同 Apple 账户的 Mac / iPad（系统蓝牙会隐藏同账号 iPhone）：解锁目标设备，点「同账号 Mac / iPad 搜不到本机？点此免配对直连」后在列表中点「连接」。")
                     Text("提示：如果重装 App 后出现“对方显示已连上，但无法输入”，先点「重新同步连接」；若仍无反应，请在目标设备与 iPhone 系统蓝牙设置中同时忽略旧配对后重新配对。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
