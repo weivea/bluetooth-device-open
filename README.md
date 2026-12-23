@@ -33,8 +33,8 @@
 - **多主机独占路由与 OS 自动识别**：可同时保持多台主机蓝牙连接，但输入始终仅路由至当前选中的唯一主机，并按 `macOS` / `iPadOS` / `Windows` / `Android 平板` / `Android 电视` 自动适配快捷键与多指手势。
 - **纯前台低权限运行**：仅申请蓝牙权限，不声明后台运行模式，不采集任何个人数据（详见 [隐私政策](./PRIVACY.md)）。
 
-### 3. Windows 蓝牙保护/唤醒守护程序（`WindowsCompanion/`）
-Windows 10/11 原生 `BthLEEnum` 在手机 App 强退或重新打开后容易让 HID 设备节点进入 `CM_PROB_PHANTOM` 幽灵状态。开源配套的 `.NET 8` Windows 托盘程序通过 `cfgmgr32` 检测幽灵节点、按需广播 Reverse-BLE 唤醒信标（`7E57C0DE-1812-4A4B-9C5D-B7D3E1000099`），并在隔离子进程中触发 WinRT 未缓存 GATT 枚举，自动恢复蓝牙键鼠连接（无需管理员安装器）。详情见 [`WindowsCompanion/README.md`](./WindowsCompanion/README.md)。
+### 3. Windows 蓝牙保活助手 — 「BT 外设助手」（`WindowsCompanion/`）
+Windows 10/11 原生 `BthLEEnum` 在手机 App 强退、休眠或 iOS 15 分钟蓝牙地址轮换后，容易让 HID 设备节点进入 `CM_PROB_PHANTOM` 幽灵状态或 `Code 10` 驱动异常。开源配套的 `.NET 8` 托盘应用 **「BT 外设助手」** 提供首次引导与实时状态面板、蓝牙开关动态感知、反向 BLE 唤醒信标（`7E57C0DE-1812-4A4B-9C5D-B7D3E1000099`）、连续超时主动重配指引（一键直达 Windows 蓝牙设置）及一键复制诊断报告，支持免装运行时的单文件打包。详情见 [`WindowsCompanion/README.md`](./WindowsCompanion/README.md)。
 
 ---
 
@@ -79,10 +79,10 @@ open BluetoothDevicesOpen.xcodeproj
 xcodebuild -project BluetoothDevicesOpen.xcodeproj -scheme BluetoothDevicesOpen -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-### 构建并测试 Windows 守护程序（Windows + .NET 8 SDK）
+### 构建、测试并打包 Windows「BT 外设助手」（Windows + .NET 8 SDK）
 ```powershell
 dotnet test WindowsCompanion\BTDevicesCompanion.sln
-dotnet build WindowsCompanion\BTDevicesCompanion.sln -c Release
+.\WindowsCompanion\scripts\publish.ps1
 ```
 
 ---

@@ -170,6 +170,10 @@ struct ModularPanelSurfaceView: View {
     }
 
     var body: some View {
+        sheetsAttachedContent
+    }
+
+    private var baseSurfaceContent: some View {
         ZStack {
             if let console = currentPreset.fullScreenGamepadConsole, !isCustomizing {
                 GamepadSurfaceView(
@@ -217,44 +221,7 @@ struct ModularPanelSurfaceView: View {
             }
 
             if let feedbackBanner, !isKeyboardPresented {
-                VStack {
-                    HStack(spacing: 8) {
-                        Text(feedbackBanner)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-
-                        if let actionLabel = feedbackActionLabel, let action = feedbackAction {
-                            Button {
-                                HapticFeedback.selection()
-                                self.feedbackBanner = nil
-                                self.feedbackActionLabel = nil
-                                self.feedbackAction = nil
-                                action()
-                            } label: {
-                                Text(actionLabel)
-                                    .font(.caption2.weight(.bold))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(Color.white.opacity(0.24)))
-                                    .foregroundStyle(.white)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(
-                        Capsule()
-                            .fill(Color.accentColor.opacity(0.94))
-                            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                    )
-                    .padding(.top, 46)
-                    Spacer()
-                }
-                .allowsHitTesting(feedbackAction != nil)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .zIndex(10)
+                feedbackBannerOverlay(feedbackBanner)
             }
 
             if isKeyboardPresented {
@@ -268,220 +235,273 @@ struct ModularPanelSurfaceView: View {
         .animation(.spring(response: 0.26, dampingFraction: 0.86), value: isKeyboardPresented)
         .animation(.spring(response: 0.26, dampingFraction: 0.86), value: isCustomizing)
         .animation(.easeInOut(duration: 0.16), value: feedbackBanner)
-        .onAppear {
-            motion.bind(controller: controller)
-            syncAirMouseLifecycle()
-            syncOrientationLock()
+    }
+
+    private func feedbackBannerOverlay(_ text: String) -> some View {
+        VStack {
+            HStack(spacing: 8) {
+                Text(text)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                if let actionLabel = feedbackActionLabel, let action = feedbackAction {
+                    Button {
+                        HapticFeedback.selection()
+                        self.feedbackBanner = nil
+                        self.feedbackActionLabel = nil
+                        self.feedbackAction = nil
+                        action()
+                    } label: {
+                        Text(actionLabel)
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.white.opacity(0.24)))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                Capsule()
+                    .fill(Color.accentColor.opacity(0.94))
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+            )
+            .padding(.top, 46)
+            Spacer()
         }
-        .onDisappear {
-            feedbackTask?.cancel()
-            feedbackTask = nil
-            isKeyboardPresented = false
-            isCustomizing = false
-            pickerTarget = nil
-            activeRadarSwipeDirection = nil
-            motion.setTypingPaused(false)
-            motion.stop()
-            AppOrientationDelegate.apply(orientationLock: nil)
-            controller.cancelTaskSwitcher()
-            controller.releaseAllInputs()
-        }
-        .onChange(of: externalCreatePanelTrigger) { _, triggered in
-            guard triggered else { return }
-            externalCreatePanelTrigger = false
-            showNewPanelSheet = true
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                isCustomizing = false
-                pickerTarget = nil
-                activeRadarSwipeDirection = nil
-                isClutchHeld = false
-                isHoldAimPressed = false
-                trackpadResetToken &+= 1
-                motion.stop()
-                controller.cancelTaskSwitcher()
-                resetTrackpadDragState(releaseMouseButton: true)
-            } else {
+        .allowsHitTesting(feedbackAction != nil)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .zIndex(10)
+    }
+
+    private var lifecycleAttachedContent: some View {
+        baseSurfaceContent
+            .onAppear {
+                motion.bind(controller: controller)
                 syncAirMouseLifecycle()
                 syncOrientationLock()
             }
-        }
-        .onChange(of: currentPreset.requiresAirMouseSensor) { _, _ in
-            syncAirMouseLifecycle()
-        }
-        .onChange(of: currentPreset.effectiveOrientationLock) { _, _ in
-            syncOrientationLock()
-        }
-        .onChange(of: panelStore.activeScreenClass) { _, _ in
-            selectedWidgetID = nil
-            resizeDrag = nil
-            syncOrientationLock()
-        }
-        .onChange(of: activePresetID) { _, newID in
-            selectedWidgetID = nil
-            resizeDrag = nil
-            if pendingEditPresetID == newID {
-                pendingEditPresetID = nil
-                enterCustomization(snapshotOverride: panelStore.preset(id: newID, for: deviceType))
-            } else {
-                editingSnapshot = nil
+            .onDisappear {
+                feedbackTask?.cancel()
+                feedbackTask = nil
+                isKeyboardPresented = false
                 isCustomizing = false
-            }
-            syncAirMouseLifecycle()
-            syncOrientationLock()
-        }
-        .onChange(of: isKeyboardPresented) { _, presented in
-            if presented {
-                isCustomizing = false
-                pickerTarget = nil
-                controller.cancelTaskSwitcher()
-                resetTrackpadDragState(releaseMouseButton: true)
-            }
-            syncAirMouseLifecycle()
-        }
-        .onChange(of: isCustomizing) { _, editing in
-            if !editing {
-                selectedWidgetID = nil
-                resizeDrag = nil
                 pickerTarget = nil
                 activeRadarSwipeDirection = nil
+                motion.setTypingPaused(false)
+                motion.stop()
+                AppOrientationDelegate.apply(orientationLock: nil)
+                controller.cancelTaskSwitcher()
+                controller.releaseAllInputs()
             }
-            syncAirMouseLifecycle()
-            syncOrientationLock()
-        }
-        .onChange(of: isAllActionsDrawerPresented) { _, _ in
-            syncAirMouseLifecycle()
-        }
-        .onChange(of: airMouseModeRaw) { syncAirMouseConfiguration() }
-        .onChange(of: horizontalFOV) { syncAirMouseConfiguration() }
-        .onChange(of: relativeSensitivity) { syncAirMouseConfiguration() }
-        .onChange(of: smoothing) { syncAirMouseConfiguration() }
-        .onChange(of: shakeRecenter) { syncAirMouseConfiguration() }
-        .onChange(of: holdToAim) { syncAirMouseConfiguration() }
-        .onChange(of: deviceType) { syncAirMouseConfiguration() }
-        .onChange(of: controller.activeHost?.id) { _, newHostID in
-            guard let newHostID,
-                  !didShowWindowsKeepAliveTip,
-                  controller.hostDeviceType(for: newHostID) == .windows else {
-                return
+            .onChange(of: externalCreatePanelTrigger) { _, triggered in
+                guard triggered else { return }
+                externalCreatePanelTrigger = false
+                showNewPanelSheet = true
             }
-            didShowWindowsKeepAliveTip = true
-            let winName = hostAliases.displayName(
-                for: newHostID,
-                fallbackName: controller.suggestedHostName(for: newHostID)
-            )
-            showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
-                windowsGuideTarget = (.recommended, winName)
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    isCustomizing = false
+                    pickerTarget = nil
+                    activeRadarSwipeDirection = nil
+                    isClutchHeld = false
+                    isHoldAimPressed = false
+                    trackpadResetToken &+= 1
+                    motion.stop()
+                    controller.cancelTaskSwitcher()
+                    resetTrackpadDragState(releaseMouseButton: true)
+                } else {
+                    syncAirMouseLifecycle()
+                    syncOrientationLock()
+                }
             }
-        }
-        .sheet(
-            isPresented: Binding(
-                get: { windowsGuideTarget != nil },
-                set: { if !$0 { windowsGuideTarget = nil } }
-            )
-        ) {
-            if let target = windowsGuideTarget {
-                WindowsKeepAliveGuideSheet(mode: target.mode, hostDisplayName: target.hostName)
-                    .environmentObject(controller)
+            .onChange(of: currentPreset.requiresAirMouseSensor) { _, _ in
+                syncAirMouseLifecycle()
             }
-        }
-        .onChange(of: controller.activeProfile.kind) { syncAirMouseConfiguration() }
-        .onChange(of: threeFingerDragEnabled) { _, enabled in
-            if !enabled { resetTrackpadDragState(releaseMouseButton: true) }
-        }
-        .sheet(isPresented: $isAllActionsDrawerPresented) {
-            ModularAllActionsDrawer(
-                deviceType: deviceType,
-                gamepadMotionModeRaw: $gamepadMotionModeRaw,
-                onOpenKeyboard: {
-                    isAllActionsDrawerPresented = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                        openFullKeyboard()
-                    }
-                },
-                onTriggerFeatureModule: { module, shouldDismissFirst in
-                    if shouldDismissFirst {
+            .onChange(of: currentPreset.effectiveOrientationLock) { _, _ in
+                syncOrientationLock()
+            }
+            .onChange(of: panelStore.activeScreenClass) { _, _ in
+                selectedWidgetID = nil
+                resizeDrag = nil
+                syncOrientationLock()
+            }
+            .onChange(of: activePresetID) { _, newID in
+                selectedWidgetID = nil
+                resizeDrag = nil
+                if pendingEditPresetID == newID {
+                    pendingEditPresetID = nil
+                    enterCustomization(snapshotOverride: panelStore.preset(id: newID, for: deviceType))
+                } else {
+                    editingSnapshot = nil
+                    isCustomizing = false
+                }
+                syncAirMouseLifecycle()
+                syncOrientationLock()
+            }
+    }
+
+    private var observersAttachedContent: some View {
+        lifecycleAttachedContent
+            .onChange(of: isKeyboardPresented) { _, presented in
+                if presented {
+                    isCustomizing = false
+                    pickerTarget = nil
+                    controller.cancelTaskSwitcher()
+                    resetTrackpadDragState(releaseMouseButton: true)
+                }
+                syncAirMouseLifecycle()
+            }
+            .onChange(of: isCustomizing) { _, editing in
+                if !editing {
+                    selectedWidgetID = nil
+                    resizeDrag = nil
+                    pickerTarget = nil
+                    activeRadarSwipeDirection = nil
+                }
+                syncAirMouseLifecycle()
+                syncOrientationLock()
+            }
+            .onChange(of: isAllActionsDrawerPresented) { _, _ in
+                syncAirMouseLifecycle()
+            }
+            .onChange(of: airMouseModeRaw) { syncAirMouseConfiguration() }
+            .onChange(of: horizontalFOV) { syncAirMouseConfiguration() }
+            .onChange(of: relativeSensitivity) { syncAirMouseConfiguration() }
+            .onChange(of: smoothing) { syncAirMouseConfiguration() }
+            .onChange(of: shakeRecenter) { syncAirMouseConfiguration() }
+            .onChange(of: holdToAim) { syncAirMouseConfiguration() }
+            .onChange(of: deviceType) { syncAirMouseConfiguration() }
+            .onChange(of: controller.activeProfile.kind) { syncAirMouseConfiguration() }
+            .onChange(of: threeFingerDragEnabled) { _, enabled in
+                if !enabled { resetTrackpadDragState(releaseMouseButton: true) }
+            }
+            .onChange(of: controller.activeHost?.id) { _, newHostID in
+                guard let newHostID,
+                      !didShowWindowsKeepAliveTip,
+                      controller.hostDeviceType(for: newHostID) == .windows else {
+                    return
+                }
+                didShowWindowsKeepAliveTip = true
+                let winName = hostAliases.displayName(
+                    for: newHostID,
+                    fallbackName: controller.suggestedHostName(for: newHostID)
+                )
+                showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
+                    windowsGuideTarget = (.recommended, winName)
+                }
+            }
+    }
+
+    private var sheetsAttachedContent: some View {
+        observersAttachedContent
+            .sheet(
+                isPresented: Binding(
+                    get: { windowsGuideTarget != nil },
+                    set: { if !$0 { windowsGuideTarget = nil } }
+                )
+            ) {
+                if let target = windowsGuideTarget {
+                    WindowsKeepAliveGuideSheet(mode: target.mode, hostDisplayName: target.hostName)
+                        .environmentObject(controller)
+                }
+            }
+            .sheet(isPresented: $isAllActionsDrawerPresented) {
+                ModularAllActionsDrawer(
+                    deviceType: deviceType,
+                    gamepadMotionModeRaw: $gamepadMotionModeRaw,
+                    onOpenKeyboard: {
                         isAllActionsDrawerPresented = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                            openFullKeyboard()
+                        }
+                    },
+                    onTriggerFeatureModule: { module, shouldDismissFirst in
+                        if shouldDismissFirst {
+                            isAllActionsDrawerPresented = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                                onTriggerFeatureModule(module)
+                            }
+                        } else {
                             onTriggerFeatureModule(module)
                         }
-                    } else {
-                        onTriggerFeatureModule(module)
+                    },
+                    onExecutePresenter: { action in
+                        executePresenterAction(action)
                     }
-                },
-                onExecutePresenter: { action in
-                    executePresenterAction(action)
-                }
-            )
-            .environmentObject(controller)
-        }
-        .sheet(isPresented: $isTuningSheetPresented) {
-            AirMouseTuningSheet(
-                trackingMode: airMouseTrackingMode,
-                horizontalFOV: $horizontalFOV,
-                relativeSensitivity: $relativeSensitivity,
-                smoothing: $smoothing,
-                shakeRecenter: $shakeRecenter,
-                holdToAim: $holdToAim
-            )
-        }
-        .sheet(item: $pickerTarget) { target in
-            ModularComponentPickerSheet(
-                target: target,
-                deviceType: deviceType
-            ) { pickedItem in
-                applyPickedComponent(pickedItem, to: target)
-            }
-        }
-        .sheet(item: $activeRadarSwipeDirection) { direction in
-            RadarSwipePickerSheet(
-                direction: direction,
-                currentAction: currentPreset.radarSwipes[direction],
-                deviceType: deviceType
-            ) { action in
-                panelStore.updatePreset(id: currentPreset.id, for: deviceType) { preset in
-                    preset.radarSwipes[direction] = action
-                }
-            }
-        }
-        .sheet(isPresented: $showNewPanelSheet) {
-            CreateCustomPanelSheet(
-                currentPreset: currentPreset,
-                canvasSize: lastCanvasSize,
-                defaultOrientation: .portrait
-            ) { name, orientation, gridDimensions, duplicateCurrent in
-                let created = panelStore.createCustomPreset(
-                    name: name,
-                    duplicating: duplicateCurrent ? currentPreset.id : nil,
-                    orientation: orientation,
-                    gridDimensions: gridDimensions,
-                    for: deviceType
                 )
-                pendingEditPresetID = created.id
-                onSelectPreset(created.id)
+                .environmentObject(controller)
             }
-        }
-        .alert("重命名面板", isPresented: $showRenamePanelAlert) {
-            TextField("面板名称", text: $panelNameDraft)
-            Button("保存") {
-                panelStore.renamePreset(id: currentPreset.id, to: panelNameDraft, for: deviceType)
-                panelNameDraft = ""
+            .sheet(isPresented: $isTuningSheetPresented) {
+                AirMouseTuningSheet(
+                    trackingMode: airMouseTrackingMode,
+                    horizontalFOV: $horizontalFOV,
+                    relativeSensitivity: $relativeSensitivity,
+                    smoothing: $smoothing,
+                    shakeRecenter: $shakeRecenter,
+                    holdToAim: $holdToAim
+                )
             }
-            Button("取消", role: .cancel) { panelNameDraft = "" }
-        }
-        .alert("删除自定义面板？", isPresented: $showDeletePanelAlert) {
-            Button("删除", role: .destructive) {
-                let deletingID = currentPreset.id
-                editingSnapshot = nil
-                exitCustomization()
-                panelStore.deleteCustomPreset(id: deletingID, for: deviceType)
-                onSelectPreset(ModularPanelPreset.comboBuiltInID)
+            .sheet(item: $pickerTarget) { target in
+                ModularComponentPickerSheet(
+                    target: target,
+                    deviceType: deviceType
+                ) { pickedItem in
+                    applyPickedComponent(pickedItem, to: target)
+                }
             }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("将永久删除「\(currentPreset.name)」，此操作不可撤销。")
-        }
+            .sheet(item: $activeRadarSwipeDirection) { direction in
+                RadarSwipePickerSheet(
+                    direction: direction,
+                    currentAction: currentPreset.radarSwipes[direction],
+                    deviceType: deviceType
+                ) { action in
+                    panelStore.updatePreset(id: currentPreset.id, for: deviceType) { preset in
+                        preset.radarSwipes[direction] = action
+                    }
+                }
+            }
+            .sheet(isPresented: $showNewPanelSheet) {
+                CreateCustomPanelSheet(
+                    currentPreset: currentPreset,
+                    canvasSize: lastCanvasSize,
+                    defaultOrientation: .portrait
+                ) { name, orientation, gridDimensions, duplicateCurrent in
+                    let created = panelStore.createCustomPreset(
+                        name: name,
+                        duplicating: duplicateCurrent ? currentPreset.id : nil,
+                        orientation: orientation,
+                        gridDimensions: gridDimensions,
+                        for: deviceType
+                    )
+                    pendingEditPresetID = created.id
+                    onSelectPreset(created.id)
+                }
+            }
+            .alert("重命名面板", isPresented: $showRenamePanelAlert) {
+                TextField("面板名称", text: $panelNameDraft)
+                Button("保存") {
+                    panelStore.renamePreset(id: currentPreset.id, to: panelNameDraft, for: deviceType)
+                    panelNameDraft = ""
+                }
+                Button("取消", role: .cancel) { panelNameDraft = "" }
+            }
+            .alert("删除自定义面板？", isPresented: $showDeletePanelAlert) {
+                Button("删除", role: .destructive) {
+                    let deletingID = currentPreset.id
+                    editingSnapshot = nil
+                    exitCustomization()
+                    panelStore.deleteCustomPreset(id: deletingID, for: deviceType)
+                    onSelectPreset(ModularPanelPreset.comboBuiltInID)
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将永久删除「\(currentPreset.name)」，此操作不可撤销。")
+            }
     }
 
     // MARK: - Top 40pt Native 3-Segment Control Bar (Link Status + Preset Picker + Fixed Control Trigger)
