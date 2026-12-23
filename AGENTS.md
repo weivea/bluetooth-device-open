@@ -1,0 +1,52 @@
+# AGENTS.md — BT 外设 (Open-Source Pure BLE HID)
+
+Repository guide for AI coding agents working on `weivea/bluetooth-device-open`.
+
+## Overview
+
+`BT 外设` (`io.github.weivea.bluetooth-devices-open`, GPL-3.0) is an open-source iOS 17+ SwiftUI application and Swift Package (`BLEHIDCore`) that turns an iPhone / iPad into a standard Bluetooth Low Energy HID over GATT Profile (HOGP) peripheral (keyboard, relative/absolute mouse & trackpad, air mouse, media/presentation remote, and gamepad) for macOS, iPadOS, Windows, Linux, Android tablets, and Android TV.
+
+It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permission only) and pairs with the open-source `.NET 8` Windows reconnection tray helper (`WindowsCompanion/`) to recover Windows `CM_PROB_PHANTOM` `HidBthLE` nodes via Reverse-BLE wakeup beacons.
+
+## Repository Layout
+
+- `Packages/BLEHIDCore/`: Core Swift Package (pure Swift + CoreBluetooth/Foundation, tested on macOS via `swift test`):
+  - `Sources/BLEHIDCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
+  - `Sources/BLEHIDCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
+  - `Sources/BLEHIDCore/Motion/`: `AirMouseProcessor.swift`, `GamepadMotionProcessor.swift`.
+  - `Sources/BLEHIDCore/`: `HIDDeviceController.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
+  - `Tests/BLEHIDCoreTests/`: Swift Testing unit test suite.
+- `App/`: Pure-BLE iOS SwiftUI app generated from `project.yml` via XcodeGen (`BluetoothDevicesOpen`):
+  - `Sources/AppSettings.swift`: Per-host metadata & persisted settings.
+  - `Sources/Workspace/`: `RemoteWorkspaceView`, `FloatingOverlayLayer`, `ControlCenterSheet`, `ControlSurface`.
+  - `Sources/Surfaces/`: `ModularPanelSurfaceView`, `ComboSurfaceView`, `AirMouseSurfaceView`, `FullKeyboardOverlayView`, `PhysicalKeyboardView`, `MediaPresenterSurfaceView`, `GamepadSurfaceView`, `ComboShortcutCustomizationViews`.
+  - `Sources/Views/`: `DevicesView`, `SettingsView`, `ConnectionBanner`.
+- `WindowsCompanion/`: Windows 10 2004+ `.NET 8` tray helper (`BTDevicesCompanion.Core`, WinForms `BTDevicesCompanion`, xUnit `BTDevicesCompanion.Tests`) for `cfgmgr32` phantom-HID detection, isolated `--revive-id` WinRT GATT uncached revival, and Reverse-BLE wakeup beacon (`7E57C0DE-...0099`).
+- `docs/platform-compatibility.md`: Packet-level verified Windows, Android (ColorOS 14), iPadOS, macOS, and CoreBluetooth issues & workarounds.
+- `.github/instructions/ble-hid-invariants.instructions.md`: Mandatory BLE HOGP invariants.
+
+## Build, Test & Verify Commands
+
+- **Run iOS core unit tests (always run after editing `BLEHIDCore`)**:
+  ```bash
+  swift test --package-path Packages/BLEHIDCore
+  ```
+- **Run Windows helper unit tests (Windows / .NET 8 SDK)**:
+  ```bash
+  dotnet test WindowsCompanion/BTDevicesCompanion.sln
+  ```
+- **Regenerate Xcode project after adding/removing Swift files in `App/` or editing `project.yml`**:
+  ```bash
+  ./scripts/generate.sh
+  ```
+- **Build iOS app for Simulator / generic iOS**:
+  ```bash
+  xcodebuild -project BluetoothDevicesOpen.xcodeproj -scheme BluetoothDevicesOpen -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  xcodebuild -project BluetoothDevicesOpen.xcodeproj -scheme BluetoothDevicesOpen -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+  ```
+
+## Conventions
+
+- Keep this repository **100% pure BLE HID + Windows BLE helper**: do not introduce LAN/USB/AWDL companion networking, audio bridges, camera/microphone permissions, Live Activities, or `UIBackgroundModes`.
+- Keep pure protocol/state-machine logic inside `Packages/BLEHIDCore` so it remains unit-testable with `swift test` on macOS.
+- Keep Swift identifiers/comments in English, user-facing UI strings in Simplified Chinese (`zh-Hans`), and commit messages in Conventional Commit format.

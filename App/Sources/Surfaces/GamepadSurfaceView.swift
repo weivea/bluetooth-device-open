@@ -1,0 +1,1941 @@
+import BLEHIDCore
+import SwiftUI
+import UIKit
+
+/// Full-screen physical-inspired BLE HID Gamepad surface supporting Xbox Series X|S,
+/// Nintendo Switch (Dual Joy-Con), and PSP-3000 layouts with CoreMotion gyro/tilt
+/// and CoreHaptics dual-motor rumble.
+struct GamepadSurfaceView: View {
+    var forcedPreset: GamepadPreset? = nil
+    var activePanelTitle: String? = nil
+    var availablePresets: [ModularPanelPreset] = []
+    var activePresetID: String? = nil
+    var onSelectPreset: ((String) -> Void)? = nil
+    var onEditCustomPanel: (() -> Void)? = nil
+
+    @EnvironmentObject private var controller: HIDDeviceController
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var motion = GamepadMotionController()
+
+    @AppStorage(AppSettingsKey.hidProfileKind) private var hidProfileKindRaw = AppSettingsDefault.hidProfileKind
+    @AppStorage(AppSettingsKey.gamepadPreset) private var presetRaw = AppSettingsDefault.gamepadPreset
+    @AppStorage(AppSettingsKey.switchNativeABLayout) private var switchNativeAB = AppSettingsDefault.switchNativeABLayout
+    @AppStorage(AppSettingsKey.gamepadMotionMode) private var motionModeRaw = AppSettingsDefault.gamepadMotionMode
+    @AppStorage(AppSettingsKey.gamepadMotionSensitivity) private var motionSensitivity = AppSettingsDefault.gamepadMotionSensitivity
+    @AppStorage(AppSettingsKey.gamepadGyroOnlyWhenAiming) private var gyroOnlyWhenAiming = AppSettingsDefault.gamepadGyroOnlyWhenAiming
+    @AppStorage(AppSettingsKey.gamepadRumbleEnabled) private var rumbleEnabled = AppSettingsDefault.gamepadRumbleEnabled
+
+    @State private var showDedicatedGamepadGuide = false
+
+    private var isDedicatedGamepadProfile: Bool {
+        controller.activeProfile.kind == .gamepadOnly || controller.activeProfile.kind == .xboxSeriesXNative
+    }
+
+    private var preset: GamepadPreset {
+        forcedPreset ?? (GamepadPreset(rawValue: presetRaw) ?? .xbox)
+    }
+
+    private var motionMode: GamepadMotionMode {
+        GamepadMotionMode(rawValue: motionModeRaw) ?? .off
+    }
+
+    // Authentic hardware color palette
+    private static let shellDark = Color(red: 0.08, green: 0.09, blue: 0.11)
+    private static let shellElevated = Color(red: 0.14, green: 0.15, blue: 0.18)
+    private static let xboxGreen = Color(red: 0.09, green: 0.65, blue: 0.14)
+    private static let xboxYellow = Color(red: 0.96, green: 0.78, blue: 0.18)
+    private static let xboxBlue = Color(red: 0.18, green: 0.56, blue: 0.98)
+    private static let xboxRed = Color(red: 0.92, green: 0.24, blue: 0.22)
+    private static let joyConBlue = Color(red: 0.04, green: 0.72, blue: 0.90)
+    private static let joyConRed = Color(red: 0.99, green: 0.25, blue: 0.20)
+    private static let pspSilver = Color(red: 0.74, green: 0.77, blue: 0.82)
+    private static let pspTriangle = Color(red: 0.24, green: 0.85, blue: 0.62)
+    private static let pspCircle = Color(red: 0.98, green: 0.36, blue: 0.36)
+    private static let pspCross = Color(red: 0.34, green: 0.62, blue: 1.00)
+    private static let pspSquare = Color(red: 0.96, green: 0.45, blue: 0.74)
+
+    var body: some View {
+        GeometryReader { geo in
+            let isLandscape = geo.size.width > geo.size.height
+            ZStack {
+                Self.shellDark.ignoresSafeArea()
+
+                if forcedPreset != nil && !isLandscape {
+                    landscapeOnlyWaitingOverlay
+                } else {
+                    Group {
+                        switch preset {
+                        case .xbox:
+                            xboxControllerShell(size: geo.size, isLandscape: true)
+                        case .nintendoSwitch:
+                            switchControllerShell(size: geo.size, isLandscape: true)
+                        case .psp:
+                            pspControllerShell(size: geo.size, isLandscape: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .onAppear {
+            motion.bind(controller: controller)
+            GamepadHapticsEngine.shared.prepare()
+            syncMotionConfiguration()
+            if forcedPreset != nil {
+                AppOrientationDelegate.apply(landscapeOnly: true)
+            }
+        }
+        .onChange(of: motionModeRaw) { syncMotionConfiguration() }
+        .onChange(of: motionSensitivity) { syncMotionConfiguration() }
+        .onChange(of: gyroOnlyWhenAiming) { syncMotionConfiguration() }
+        .onDisappear {
+            motion.stop()
+            GamepadHapticsEngine.shared.stopRumble()
+            controller.resetGamepad()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                motion.stop()
+                GamepadHapticsEngine.shared.stopRumble()
+                controller.resetGamepad()
+            } else {
+                GamepadHapticsEngine.shared.prepare()
+                syncMotionConfiguration()
+            }
+        }
+        .alert("已切换为纯净标准游戏手柄模式", isPresented: $showDedicatedGamepadGuide) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("当前已切换为纯净单手柄 HID 协议（SDL3 标准 16 键位 + 6 根无冲突独立轴 X/Y/Z/Rz/Rx/Ry，广播名「BT Gamepad」）。\n\n请在 Windows 和 iPhone 蓝牙设置两端忽略旧设备后重新配对，打开 lichii 模拟器即可精准对应全部 Switch 按键与双摇杆。")
+        }
+    }
+
+    private func syncMotionConfiguration() {
+        motion.configure(
+            mode: motionMode,
+            sensitivity: motionSensitivity,
+            onlyWhenAiming: gyroOnlyWhenAiming
+        )
+    }
+
+    // MARK: - 1. Xbox Series X|S Physical Shell
+
+    private func xboxControllerShell(size: CGSize, isLandscape: Bool) -> some View {
+        ZStack {
+            // Subtle carbon-matte console gradient
+            RoundedRectangle(cornerRadius: isLandscape ? 32 : 24, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.13, green: 0.14, blue: 0.17), Color(red: 0.08, green: 0.09, blue: 0.11)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: isLandscape ? 32 : 24, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                )
+                .padding(4)
+
+            if isLandscape {
+                xboxLandscapeBody(size: size)
+            } else {
+                xboxPortraitBody(size: size)
+            }
+        }
+    }
+
+    private func xboxLandscapeBody(size: CGSize) -> some View {
+        let stickSize = min(118, max(92, size.height * 0.32))
+        let dpadSize = min(106, max(84, size.height * 0.29))
+        let faceBtn = min(46, max(38, size.height * 0.125))
+
+        return VStack(spacing: 4) {
+            // Top stacked shoulders: Left [LT / LB] — Center Xbox Guide — Right [RT / RB] (cleared of top-right FAB)
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 4) {
+                    AnalogTriggerButton(title: "LT", value: controller.gamepadState.leftTrigger, tint: Self.xboxGreen) {
+                        controller.setLeftTrigger($0)
+                    }
+                    .frame(width: 96, height: 34)
+
+                    hardwarePill("LB", button: .leftShoulder, activeColor: Self.xboxGreen, width: 96, height: 24, fontSize: 11)
+                }
+
+                Spacer(minLength: 6)
+
+                // Authentic center Xbox Guide jewel + View / Share / Menu directly beneath
+                VStack(spacing: 6) {
+                    xboxGuideJewel(diameter: 40)
+                    HStack(spacing: 10) {
+                        hardwareIconCircle("square.on.square", label: "View", button: .select, activeColor: Self.xboxGreen, size: 28)
+                        shareIconCircle("square.and.arrow.up", label: "Share", activeColor: Self.xboxGreen, size: 26, square: false)
+                        hardwareIconCircle("line.3.horizontal", label: "Menu", button: .start, activeColor: Self.xboxGreen, size: 28)
+                    }
+                }
+                .padding(.top, 2)
+
+                Spacer(minLength: 6)
+
+                VStack(spacing: 4) {
+                    AnalogTriggerButton(title: "RT", value: controller.gamepadState.rightTrigger, tint: Self.xboxGreen) {
+                        controller.setRightTrigger($0)
+                    }
+                    .frame(width: 96, height: 34)
+
+                    hardwarePill("RB", button: .rightShoulder, activeColor: Self.xboxGreen, width: 96, height: 24, fontSize: 11)
+                }
+                // Explicit top-right clearance so default floating settings button never overlaps RT/RB
+                .padding(.trailing, 52)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+
+            // Main asymmetric Xbox ergonomics:
+            // Left Wing: Upper-Outer LS + Lower-Inner Hybrid Dish D-Pad
+            // Center: Compact console preset & motion HUD
+            // Right Wing: Upper-Outer Y/X/B/A + Lower-Inner RS
+            HStack(alignment: .center, spacing: 8) {
+                // Left Wing (diagonal asymmetric)
+                ZStack {
+                    VStack(spacing: 4) {
+                        ThumbstickControl(
+                            label: "LS",
+                            accent: Self.xboxGreen,
+                            isClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                            onClickChange: { pressed in
+                                controller.setGamepadButton(.leftThumb, pressed: pressed)
+                            }
+                        ) { x, y in
+                            motion.updateManualLeftStick(x: x, y: y)
+                        }
+                        .frame(width: stickSize, height: stickSize)
+                        hardwarePill("L3", button: .leftThumb, activeColor: Self.xboxGreen, width: 42, height: 20, fontSize: 10)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.leading, 10)
+
+                    DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.xboxGreen, style: .xboxDish) { dir in
+                        controller.setGamepadHat(dir)
+                    }
+                    .frame(width: dpadSize, height: dpadSize)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 4)
+                    .padding(.bottom, 6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Compact Center Console HUD (Preset + Gyro/Tilt + Rumble)
+                centerConsoleHUD(compact: true)
+                    .frame(width: min(176, size.width * 0.23))
+
+                // Right Wing (diagonal asymmetric mirror)
+                ZStack {
+                    faceDiamond(
+                        top: ("Y", .north, Self.xboxYellow),
+                        left: ("X", .west, Self.xboxBlue),
+                        right: ("B", .east, Self.xboxRed),
+                        bottom: ("A", .south, Self.xboxGreen),
+                        buttonSize: faceBtn,
+                        hardwareBlackCap: true
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.trailing, 10)
+
+                    VStack(spacing: 4) {
+                        ThumbstickControl(
+                            label: "RS",
+                            accent: Self.xboxGreen,
+                            isClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                            onClickChange: { pressed in
+                                controller.setGamepadButton(.rightThumb, pressed: pressed)
+                            }
+                        ) { x, y in
+                            motion.updateManualRightStick(x: x, y: y)
+                        }
+                        .frame(width: stickSize, height: stickSize)
+                        hardwarePill("R3", button: .rightThumb, activeColor: Self.xboxGreen, width: 42, height: 20, fontSize: 10)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 4)
+                    .padding(.bottom, 6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private func xboxPortraitBody(size: CGSize) -> some View {
+        VStack(spacing: 12) {
+            centerConsoleHUD(compact: false)
+                .padding(.trailing, 50)
+
+            HStack(spacing: 10) {
+                VStack(spacing: 4) {
+                    AnalogTriggerButton(title: "LT", value: controller.gamepadState.leftTrigger, tint: Self.xboxGreen) {
+                        controller.setLeftTrigger($0)
+                    }
+                    .frame(width: 82, height: 34)
+                    hardwarePill("LB", button: .leftShoulder, activeColor: Self.xboxGreen, width: 82, height: 26, fontSize: 11)
+                }
+
+                Spacer()
+
+                VStack(spacing: 6) {
+                    xboxGuideJewel(diameter: 40)
+                    HStack(spacing: 8) {
+                        hardwareIconCircle("square.on.square", label: "View", button: .select, activeColor: Self.xboxGreen, size: 28)
+                        shareIconCircle("square.and.arrow.up", label: "Share", activeColor: Self.xboxGreen, size: 26, square: false)
+                        hardwareIconCircle("line.3.horizontal", label: "Menu", button: .start, activeColor: Self.xboxGreen, size: 28)
+                    }
+                }
+
+                Spacer()
+
+                VStack(spacing: 4) {
+                    AnalogTriggerButton(title: "RT", value: controller.gamepadState.rightTrigger, tint: Self.xboxGreen) {
+                        controller.setRightTrigger($0)
+                    }
+                    .frame(width: 82, height: 34)
+                    hardwarePill("RB", button: .rightShoulder, activeColor: Self.xboxGreen, width: 82, height: 26, fontSize: 11)
+                }
+            }
+
+            HStack {
+                VStack(spacing: 5) {
+                    ThumbstickControl(
+                        label: "LS",
+                        accent: Self.xboxGreen,
+                        isClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                        onClickChange: { pressed in
+                            controller.setGamepadButton(.leftThumb, pressed: pressed)
+                        }
+                    ) { x, y in
+                        motion.updateManualLeftStick(x: x, y: y)
+                    }
+                    .frame(width: 128, height: 128)
+                    hardwarePill("L3", button: .leftThumb, activeColor: Self.xboxGreen, width: 48, height: 22, fontSize: 10)
+                }
+                Spacer()
+                faceDiamond(
+                    top: ("Y", .north, Self.xboxYellow),
+                    left: ("X", .west, Self.xboxBlue),
+                    right: ("B", .east, Self.xboxRed),
+                    bottom: ("A", .south, Self.xboxGreen),
+                    buttonSize: 48,
+                    hardwareBlackCap: true
+                )
+            }
+
+            Spacer(minLength: 4)
+
+            HStack {
+                DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.xboxGreen, style: .xboxDish) { dir in
+                    controller.setGamepadHat(dir)
+                }
+                .frame(width: 122, height: 122)
+                Spacer()
+                VStack(spacing: 5) {
+                    ThumbstickControl(
+                        label: "RS",
+                        accent: Self.xboxGreen,
+                        isClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                        onClickChange: { pressed in
+                            controller.setGamepadButton(.rightThumb, pressed: pressed)
+                        }
+                    ) { x, y in
+                        motion.updateManualRightStick(x: x, y: y)
+                    }
+                    .frame(width: 128, height: 128)
+                    hardwarePill("R3", button: .rightThumb, activeColor: Self.xboxGreen, width: 48, height: 22, fontSize: 10)
+                }
+            }
+
+            Text("横屏旋转可还原 1:1 实体 Xbox 手柄握持布局")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.45))
+        }
+        .padding(14)
+    }
+
+    private func xboxGuideJewel(diameter: CGFloat) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(.home)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.45, intensity: 0.85) }
+                controller.setGamepadButton(.home, pressed: pressed)
+            }
+        ) {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: isPressed ? [Self.xboxGreen, Self.xboxGreen.opacity(0.7)] : [Color(white: 0.25), Color(white: 0.12)],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: diameter * 0.55
+                    )
+                )
+                .overlay(Circle().strokeBorder(isPressed ? Color.white : Self.xboxGreen.opacity(0.8), lineWidth: 1.5))
+                .shadow(color: Self.xboxGreen.opacity(isPressed ? 0.8 : 0.35), radius: 8)
+                .overlay {
+                    Image(systemName: "xbox.logo")
+                        .font(.system(size: diameter * 0.46, weight: .bold))
+                        .foregroundStyle(isPressed ? .white : Color.white.opacity(0.92))
+                }
+        }
+        .frame(width: diameter, height: diameter)
+    }
+
+    // MARK: - 2. Nintendo Switch Handheld Shell (Authentic Blue Joy-Con L | Black Screen | Red Joy-Con R)
+
+    private func switchControllerShell(size: CGSize, isLandscape: Bool) -> some View {
+        let topBtn: GamepadButtons = switchNativeAB ? .north : .west
+        let leftBtn: GamepadButtons = switchNativeAB ? .west : .north
+        let rightBtn: GamepadButtons = switchNativeAB ? .east : .south
+        let bottomBtn: GamepadButtons = switchNativeAB ? .south : .east
+
+        if isLandscape {
+            let joyConWidth = min(215, max(168, size.width * 0.285))
+            let stickSize = min(104, max(82, size.height * 0.29))
+            let dpadSize = min(106, max(84, size.height * 0.30))
+            let faceBtn = min(38, max(32, size.height * 0.105))
+
+            return AnyView(
+                HStack(spacing: 6) {
+                    // LEFT JOY-CON (Neon Blue, authentic vertical column: ZL/L -> (-) -> Left Stick -> 4-dot D-Pad -> Square Capture)
+                    ZStack {
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 34,
+                            bottomLeadingRadius: 34,
+                            bottomTrailingRadius: 10,
+                            topTrailingRadius: 10,
+                            style: .continuous
+                        )
+                        .fill(
+                            LinearGradient(
+                                colors: [Self.joyConBlue, Color(red: 0.02, green: 0.58, blue: 0.78)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: 34,
+                                bottomLeadingRadius: 34,
+                                bottomTrailingRadius: 10,
+                                topTrailingRadius: 10,
+                                style: .continuous
+                            )
+                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+
+                        VStack(spacing: 6) {
+                            // Top shoulders + inner-right Minus button
+                            HStack(spacing: 6) {
+                                switchTriggerShoulder("ZL", isLeft: true, width: 58)
+                                switchShoulder("L", button: .leftShoulder, width: 52)
+                                Spacer(minLength: 2)
+                                switchSmallButton("minus", label: "-", button: .select, square: false)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.top, 8)
+
+                            // Upper-center Left Stick (pressable directly for L3: tap to click, double-tap & hold while moving)
+                            VStack(spacing: 3) {
+                                ThumbstickControl(
+                                    label: "L",
+                                    accent: .white,
+                                    isClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                                    onClickChange: { pressed in
+                                        controller.setGamepadButton(.leftThumb, pressed: pressed)
+                                    }
+                                ) { x, y in
+                                    motion.updateManualLeftStick(x: x, y: y)
+                                }
+                                .frame(width: stickSize, height: stickSize)
+                                hardwarePill("L3", button: .leftThumb, activeColor: .black, width: 38, height: 18, fontSize: 9)
+                            }
+
+                            Spacer(minLength: 2)
+
+                            // Directly below Left Stick: Joy-Con 4 discrete circular directional buttons
+                            DPadControl(activeDirection: controller.gamepadState.hat, accent: .white, style: .joyConDots) { dir in
+                                controller.setGamepadHat(dir)
+                            }
+                            .frame(width: dpadSize, height: dpadSize)
+
+                            // Bottom-inner Square Capture Button
+                            HStack {
+                                Spacer()
+                                shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 8)
+                        }
+                    }
+                    .frame(width: joyConWidth)
+
+                    // CENTER SWITCH SCREEN BEZEL (Zero clutter, hosts preset switcher, A/B mode, Gyro HUD & Rumble)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color(red: 0.05, green: 0.06, blue: 0.08))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 1.5)
+                            )
+
+                        VStack(spacing: 10) {
+                            Text("NINTENDO SWITCH")
+                                .font(.caption2.monospaced().weight(.bold))
+                                .tracking(2)
+                                .foregroundStyle(.white.opacity(0.55))
+
+                            centerConsoleHUD(compact: false)
+
+                            Button {
+                                GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.8, intensity: 0.6)
+                                controller.resetGamepad()
+                                switchNativeAB.toggle()
+                            } label: {
+                                Label(
+                                    switchNativeAB ? "键位：任天堂原生（右 A 确认）" : "键位：PC 通用（下 B 位确认）",
+                                    systemImage: "arrow.left.arrow.right"
+                                )
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.white.opacity(0.10)))
+                                .foregroundStyle(.white.opacity(0.9))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(12)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    // RIGHT JOY-CON (Neon Red, authentic vertical column: R/ZR -> (+) -> X/Y/A/B -> Right Stick -> Circle Home)
+                    ZStack {
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 10,
+                            bottomLeadingRadius: 10,
+                            bottomTrailingRadius: 34,
+                            topTrailingRadius: 34,
+                            style: .continuous
+                        )
+                        .fill(
+                            LinearGradient(
+                                colors: [Self.joyConRed, Color(red: 0.84, green: 0.14, blue: 0.12)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: 10,
+                                bottomLeadingRadius: 10,
+                                bottomTrailingRadius: 34,
+                                topTrailingRadius: 34,
+                                style: .continuous
+                            )
+                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+
+                        VStack(spacing: 6) {
+                            // Inner-left Plus button + top shoulders (shifted left of top-right FAB so ZR is NEVER blocked)
+                            HStack(spacing: 5) {
+                                switchSmallButton("plus", label: "+", button: .start, square: false)
+                                switchShoulder("R", button: .rightShoulder, width: 46)
+                                switchTriggerShoulder("ZR", isLeft: false, width: 48)
+                                Spacer(minLength: 42)
+                            }
+                            .padding(.leading, 8)
+                            .padding(.top, 8)
+
+                            // Upper-center Nintendo X / Y / A / B black circular buttons
+                            faceDiamond(
+                                top: ("X", topBtn, .white),
+                                left: ("Y", leftBtn, .white),
+                                right: ("A", rightBtn, .white),
+                                bottom: ("B", bottomBtn, .white),
+                                buttonSize: faceBtn,
+                                hardwareBlackCap: true
+                            )
+
+                            Spacer(minLength: 2)
+
+                            // Directly below ABXY: Right Stick (pressable directly for R3: tap to click, double-tap & hold while moving)
+                            VStack(spacing: 3) {
+                                ThumbstickControl(
+                                    label: "R",
+                                    accent: .white,
+                                    isClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                                    onClickChange: { pressed in
+                                        controller.setGamepadButton(.rightThumb, pressed: pressed)
+                                    }
+                                ) { x, y in
+                                    motion.updateManualRightStick(x: x, y: y)
+                                }
+                                .frame(width: stickSize, height: stickSize)
+                                hardwarePill("R3", button: .rightThumb, activeColor: .black, width: 38, height: 18, fontSize: 9)
+                            }
+
+                            // Bottom-inner Circle Home Button
+                            HStack {
+                                switchSmallButton("house.fill", label: "Home", button: .home, square: false)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 8)
+                        }
+                    }
+                    .frame(width: joyConWidth)
+                }
+                .padding(6)
+            )
+        } else {
+            return AnyView(
+                VStack(spacing: 12) {
+                    centerConsoleHUD(compact: false)
+                        .padding(.trailing, 50)
+
+                    HStack(spacing: 10) {
+                        // Blue Left Joy-Con Card
+                        VStack(spacing: 14) {
+                            HStack(spacing: 6) {
+                                switchTriggerShoulder("ZL", isLeft: true, width: 54)
+                                switchShoulder("L", button: .leftShoulder, width: 48)
+                                Spacer()
+                                switchSmallButton("minus", label: "-", button: .select, square: false)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            VStack(spacing: 6) {
+                                ThumbstickControl(
+                                    label: "L",
+                                    accent: .white,
+                                    isClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                                    onClickChange: { pressed in
+                                        controller.setGamepadButton(.leftThumb, pressed: pressed)
+                                    }
+                                ) { x, y in
+                                    motion.updateManualLeftStick(x: x, y: y)
+                                }
+                                .frame(width: 118, height: 118)
+                                hardwarePill("L3", button: .leftThumb, activeColor: .black, width: 44, height: 22, fontSize: 10)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            DPadControl(activeDirection: controller.gamepadState.hat, accent: .white, style: .joyConDots) { dir in
+                                controller.setGamepadHat(dir)
+                            }
+                            .frame(width: 122, height: 122)
+
+                            Spacer(minLength: 4)
+
+                            HStack {
+                                Spacer()
+                                shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                .fill(Self.joyConBlue)
+                        )
+
+                        // Red Right Joy-Con Card
+                        VStack(spacing: 14) {
+                            HStack(spacing: 6) {
+                                switchSmallButton("plus", label: "+", button: .start, square: false)
+                                Spacer()
+                                switchShoulder("R", button: .rightShoulder, width: 48)
+                                switchTriggerShoulder("ZR", isLeft: false, width: 54)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            faceDiamond(
+                                top: ("X", topBtn, .white),
+                                left: ("Y", leftBtn, .white),
+                                right: ("A", rightBtn, .white),
+                                bottom: ("B", bottomBtn, .white),
+                                buttonSize: 42,
+                                hardwareBlackCap: true
+                            )
+
+                            Spacer(minLength: 4)
+
+                            VStack(spacing: 6) {
+                                ThumbstickControl(
+                                    label: "R",
+                                    accent: .white,
+                                    isClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                                    onClickChange: { pressed in
+                                        controller.setGamepadButton(.rightThumb, pressed: pressed)
+                                    }
+                                ) { x, y in
+                                    motion.updateManualRightStick(x: x, y: y)
+                                }
+                                .frame(width: 118, height: 118)
+                                hardwarePill("R3", button: .rightThumb, activeColor: .black, width: 44, height: 22, fontSize: 10)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            HStack {
+                                switchSmallButton("house.fill", label: "Home", button: .home, square: false)
+                                Spacer()
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                .fill(Self.joyConRed)
+                        )
+                    }
+                }
+                .padding(10)
+            )
+        }
+    }
+
+    private func switchShoulder(_ title: String, button: GamepadButtons, width: CGFloat) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.78, intensity: 0.65) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Capsule().fill(isPressed ? Color.white : Color.black.opacity(0.72))
+                )
+                .foregroundStyle(isPressed ? .black : .white)
+        }
+        .frame(width: width, height: 30)
+    }
+
+    private func switchTriggerShoulder(_ title: String, isLeft: Bool, width: CGFloat) -> some View {
+        let isPressed = isLeft ? controller.gamepadState.isLeftTriggerPressed : controller.gamepadState.isRightTriggerPressed
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.65, intensity: 0.72) }
+                if isLeft {
+                    controller.setLeftTrigger(pressed ? 1.0 : 0.0)
+                } else {
+                    controller.setRightTrigger(pressed ? 1.0 : 0.0)
+                }
+            }
+        ) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Capsule().fill(isPressed ? Color.white : Color.black.opacity(0.72))
+                )
+                .foregroundStyle(isPressed ? .black : .white)
+        }
+        .frame(width: width, height: 30)
+    }
+
+    private func switchSmallButton(_ symbol: String, label: String, button: GamepadButtons, square: Bool) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Group {
+                if square {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isPressed ? Color.white : Color.black.opacity(0.78))
+                } else {
+                    Circle()
+                        .fill(isPressed ? Color.white : Color.black.opacity(0.78))
+                }
+            }
+            .overlay {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(isPressed ? .black : .white)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - 3. PSP-3000 Piano-Black & Silver Physical Shell
+
+    private func pspControllerShell(size: CGSize, isLandscape: Bool) -> some View {
+        ZStack {
+            // Piano-black body with iconic PSP silver-rimmed outer shell
+            RoundedRectangle(cornerRadius: isLandscape ? 42 : 28, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.11, green: 0.12, blue: 0.15), Color(red: 0.04, green: 0.05, blue: 0.07)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: isLandscape ? 42 : 28, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Self.pspSilver.opacity(0.85), Color.white.opacity(0.25), Self.pspSilver.opacity(0.75)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2.5
+                        )
+                )
+                .padding(5)
+
+            if isLandscape {
+                pspLandscapeBody(size: size)
+            } else {
+                pspPortraitBody(size: size)
+            }
+        }
+    }
+
+    private func pspLandscapeBody(size: CGSize) -> some View {
+        let sideWidth = min(195, max(156, size.width * 0.24))
+        let dpadSize = min(118, max(92, size.height * 0.34))
+        let nubSize = min(84, max(66, size.height * 0.24))
+        let faceBtn = min(46, max(38, size.height * 0.13))
+
+        return VStack(spacing: 6) {
+            // Top iconic wide crystal L / R shoulders (R shifted clear of top-right FAB)
+            HStack {
+                pspCrystalShoulder("L", button: .leftShoulder, width: 136)
+                Spacer()
+                Text("S O N Y  ·  P S P")
+                    .font(.caption2.monospaced().weight(.bold))
+                    .tracking(2)
+                    .foregroundStyle(Self.pspSilver.opacity(0.65))
+                Spacer()
+                pspCrystalShoulder("R", button: .rightShoulder, width: 136)
+                    .padding(.trailing, 52)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+
+            // Main body: [Left: Vertical D-Pad OVER Analog Nub] | [Center: 16:9 XMB-styled Screen] | [Right: Large △□○×]
+            HStack(spacing: 10) {
+                // Authentic PSP Left Grip: D-Pad strictly ABOVE Analog Nub
+                VStack(spacing: 10) {
+                    DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.pspCross, style: .pspSplit) { dir in
+                        controller.setGamepadHat(dir)
+                    }
+                    .frame(width: dpadSize, height: dpadSize)
+
+                    ThumbstickControl(label: "NUB", accent: Self.pspCross, isPSPNub: true, darkHardware: true) { x, y in
+                        motion.updateManualLeftStick(x: x, y: y)
+                    }
+                    .frame(width: nubSize, height: nubSize)
+                }
+                .frame(width: sideWidth)
+                .frame(maxHeight: .infinity)
+
+                // Center PSP Screen Area (XMB dark wave tint + preset & motion HUD)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(red: 0.05, green: 0.09, blue: 0.18), Color(red: 0.03, green: 0.05, blue: 0.10)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Self.pspSilver.opacity(0.35), lineWidth: 1.5)
+                        )
+
+                    centerConsoleHUD(compact: false)
+                        .padding(10)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Authentic PSP Right Grip: Large PlayStation △ □ ○ × crystal buttons
+                VStack {
+                    faceDiamond(
+                        top: ("△", .north, Self.pspTriangle),
+                        left: ("□", .west, Self.pspSquare),
+                        right: ("○", .east, Self.pspCircle),
+                        bottom: ("×", .south, Self.pspCross),
+                        buttonSize: faceBtn,
+                        hardwareBlackCap: true
+                    )
+                }
+                .frame(width: sideWidth)
+                .frame(maxHeight: .infinity)
+            }
+            .padding(.horizontal, 12)
+
+            // Authentic PSP-3000 bottom slim silver-trimmed control strip
+            pspBottomStrip
+                .padding(.horizontal, 22)
+                .padding(.bottom, 10)
+        }
+    }
+
+    private func pspPortraitBody(size: CGSize) -> some View {
+        VStack(spacing: 12) {
+            centerConsoleHUD(compact: false)
+                .padding(.trailing, 50)
+
+            HStack {
+                pspCrystalShoulder("L", button: .leftShoulder, width: 112)
+                Spacer()
+                Text("PSP")
+                    .font(.caption.monospaced().weight(.bold))
+                    .tracking(4)
+                    .foregroundStyle(Self.pspSilver.opacity(0.75))
+                Spacer()
+                pspCrystalShoulder("R", button: .rightShoulder, width: 112)
+            }
+
+            HStack(alignment: .center) {
+                // Authentic PSP vertical Left column: D-Pad directly above Analog Nub
+                VStack(spacing: 18) {
+                    DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.pspCross, style: .pspSplit) { dir in
+                        controller.setGamepadHat(dir)
+                    }
+                    .frame(width: 136, height: 136)
+
+                    ThumbstickControl(label: "NUB", accent: Self.pspCross, isPSPNub: true, darkHardware: true) { x, y in
+                        motion.updateManualLeftStick(x: x, y: y)
+                    }
+                    .frame(width: 102, height: 102)
+                }
+
+                Spacer()
+
+                faceDiamond(
+                    top: ("△", .north, Self.pspTriangle),
+                    left: ("□", .west, Self.pspSquare),
+                    right: ("○", .east, Self.pspCircle),
+                    bottom: ("×", .south, Self.pspCross),
+                    buttonSize: 52,
+                    hardwareBlackCap: true
+                )
+            }
+            .padding(.horizontal, 8)
+
+            Spacer(minLength: 4)
+
+            pspBottomStrip
+        }
+        .padding(14)
+    }
+
+    private func pspCrystalShoulder(_ title: String, button: GamepadButtons, width: CGFloat) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.72, intensity: 0.65) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Text(title)
+                .font(.subheadline.weight(.bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            isPressed
+                                ? Self.pspCross
+                                : Color.white.opacity(0.14)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Self.pspSilver.opacity(0.65), lineWidth: 1.2)
+                )
+                .foregroundStyle(.white)
+        }
+        .frame(width: width, height: 32)
+    }
+
+    private var pspBottomStrip: some View {
+        HStack(spacing: 8) {
+            hardwarePill("PS", button: .home, activeColor: Self.pspCross, width: 46, height: 24, fontSize: 10)
+            Spacer(minLength: 4)
+            pspMediaPill("VOL -") { controller.tapConsumer(.volumeDown) }
+            pspMediaPill("VOL +") { controller.tapConsumer(.volumeUp) }
+            pspMediaPill("♪") { controller.tapConsumer(.mute) }
+            Spacer(minLength: 4)
+            hardwarePill("SELECT", button: .select, activeColor: Self.pspCross, width: 56, height: 24, fontSize: 10)
+            hardwarePill("START", button: .start, activeColor: Self.pspCross, width: 54, height: 24, fontSize: 10)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(
+            Capsule()
+                .fill(Color.white.opacity(0.06))
+                .overlay(Capsule().strokeBorder(Self.pspSilver.opacity(0.35), lineWidth: 1))
+        )
+    }
+
+    private func pspMediaPill(_ title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.45)
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .padding(.horizontal, 9)
+                .frame(height: 22)
+                .background(Capsule().fill(Color.white.opacity(0.11)))
+                .foregroundStyle(.white.opacity(0.9))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Center Console HUD (Preset + Live Gyro/Tilt + Rumble)
+
+    private var landscapeOnlyWaitingOverlay: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "iphone.landscape")
+                .font(.system(size: 46, weight: .light))
+                .foregroundStyle(.white.opacity(0.88))
+            Text("\(activePanelTitle ?? preset.title) · 仅支持横屏")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
+            Text("正在切换至横屏整机手柄视图，请横持设备以获得完整摇杆与肩键手感。")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.7))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 36)
+
+            HStack(spacing: 10) {
+                Button {
+                    HapticFeedback.selection()
+                    AppOrientationDelegate.apply(landscapeOnly: true)
+                } label: {
+                    Label("立即横屏", systemImage: "rotate.right")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(Color.accentColor))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                if let onSelectPreset {
+                    Button {
+                        HapticFeedback.selection()
+                        onSelectPreset(ModularPanelPreset.comboBuiltInID)
+                    } label: {
+                        Text("切回键鼠一体")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func centerConsoleHUD(compact: Bool) -> some View {
+        VStack(spacing: compact ? 8 : 10) {
+            if forcedPreset != nil, let onSelectPreset, !availablePresets.isEmpty {
+                HStack(spacing: 6) {
+                    Menu {
+                        ForEach(availablePresets) { panel in
+                            Button {
+                                HapticFeedback.selection()
+                                onSelectPreset(panel.id)
+                            } label: {
+                                if panel.id == activePresetID {
+                                    Label(panel.name, systemImage: "checkmark")
+                                } else {
+                                    Label(panel.name, systemImage: panel.systemImage)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "gamecontroller.fill")
+                                .font(.caption2)
+                            Text(activePanelTitle ?? preset.title)
+                                .font(.caption2.weight(.bold))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.9))
+                        .foregroundStyle(.white)
+                    }
+
+                    if let onEditCustomPanel {
+                        Button {
+                            HapticFeedback.selection()
+                            onEditCustomPanel()
+                        } label: {
+                            Image(systemName: "slider.horizontal.2.square.on.square")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(Color.purple.opacity(0.32)))
+                                .overlay(Capsule().strokeBorder(Color.purple.opacity(0.65), lineWidth: 0.9))
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } else {
+                Picker("手柄预设", selection: $presetRaw) {
+                    ForEach(GamepadPreset.allCases) { item in
+                        Text(item.title).tag(item.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: presetRaw) {
+                    HapticFeedback.selection()
+                    controller.resetGamepad()
+                }
+            }
+
+            // Dedicated Standard SDL3 Gamepad protocol toggle (clean single-collection gamepad for Windows/lichii)
+            Button {
+                HapticFeedback.medium()
+                if isDedicatedGamepadProfile {
+                    hidProfileKindRaw = HIDDeviceProfileKind.universalComposite.rawValue
+                    controller.switchProfile(.universalComposite)
+                } else {
+                    hidProfileKindRaw = HIDDeviceProfileKind.gamepadOnly.rawValue
+                    controller.switchProfile(.gamepadOnly)
+                    showDedicatedGamepadGuide = true
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: isDedicatedGamepadProfile ? "checkmark.seal.fill" : "bolt.fill")
+                        .font(.caption2)
+                    Text(isDedicatedGamepadProfile ? "\(controller.activeProfile.kind.shortName)模式已开" : "切纯净手柄模式(Win推荐)")
+                        .font(.system(size: 10, weight: .bold))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity)
+                .background(
+                    Capsule()
+                        .fill(isDedicatedGamepadProfile ? Self.xboxGreen.opacity(0.28) : Color.orange.opacity(0.25))
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isDedicatedGamepadProfile ? Self.xboxGreen : Color.orange, lineWidth: 1)
+                )
+                .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+
+            // Motion & Rumble quick pills
+            HStack(spacing: 6) {
+                Button {
+                    HapticFeedback.selection()
+                    let modes = GamepadMotionMode.allCases
+                    if let idx = modes.firstIndex(of: motionMode) {
+                        motionModeRaw = modes[(idx + 1) % modes.count].rawValue
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: motionMode == .off ? "gyroscope" : "gyroscope")
+                            .font(.caption2)
+                        Text(motionMode.shortLabel)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        Capsule()
+                            .fill(motionMode == .off ? Color.white.opacity(0.08) : Color.accentColor.opacity(0.28))
+                    )
+                    .overlay(
+                        Capsule().strokeBorder(motionMode == .off ? Color.white.opacity(0.12) : Color.accentColor, lineWidth: 1)
+                    )
+                    .foregroundStyle(motionMode == .off ? Color.white.opacity(0.75) : .white)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    rumbleEnabled.toggle()
+                    if rumbleEnabled {
+                        GamepadHapticsEngine.shared.playTestRumble()
+                    }
+                } label: {
+                    Image(systemName: rumbleEnabled ? "iphone.radiowaves.left.and.right" : "bell.slash")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(rumbleEnabled ? Self.xboxGreen.opacity(0.28) : Color.white.opacity(0.08))
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(rumbleEnabled ? Self.xboxGreen : Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                        .foregroundStyle(rumbleEnabled ? .white : Color.white.opacity(0.55))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(rumbleEnabled ? "关闭震动反馈" : "开启震动反馈")
+            }
+
+            if motionMode != .off {
+                // Live mini IMU attitude indicator + center calibration button
+                HStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.06))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 8, height: 8)
+                            .offset(
+                                x: motion.previewVector.x * 11,
+                                y: motion.previewVector.y * 11
+                            )
+                    }
+                    .frame(width: 30, height: 30)
+
+                    if motionMode == .tiltSteer {
+                        Button("校准水平") {
+                            motion.calibrateCenter()
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(.white)
+                        .buttonStyle(.plain)
+                    } else {
+                        Button(gyroOnlyWhenAiming ? "按LT瞄准" : "常开陀螺") {
+                            HapticFeedback.selection()
+                            gyroOnlyWhenAiming.toggle()
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(.white)
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Shared Reusable Hardware Face & Pill Buttons
+
+    private func faceDiamond(
+        top: (String, GamepadButtons, Color),
+        left: (String, GamepadButtons, Color),
+        right: (String, GamepadButtons, Color),
+        bottom: (String, GamepadButtons, Color),
+        buttonSize: CGFloat,
+        hardwareBlackCap: Bool
+    ) -> some View {
+        let gap: CGFloat = 5
+        return VStack(spacing: gap) {
+            hardwareFaceCap(top.0, button: top.1, tint: top.2, size: buttonSize, blackCap: hardwareBlackCap)
+            HStack(spacing: buttonSize + gap * 2) {
+                hardwareFaceCap(left.0, button: left.1, tint: left.2, size: buttonSize, blackCap: hardwareBlackCap)
+                hardwareFaceCap(right.0, button: right.1, tint: right.2, size: buttonSize, blackCap: hardwareBlackCap)
+            }
+            hardwareFaceCap(bottom.0, button: bottom.1, tint: bottom.2, size: buttonSize, blackCap: hardwareBlackCap)
+        }
+    }
+
+    private func hardwareFaceCap(
+        _ title: String,
+        button: GamepadButtons,
+        tint: Color,
+        size: CGFloat,
+        blackCap: Bool
+    ) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.78, intensity: 0.65) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Text(title)
+                .font(.system(size: size * 0.42, weight: .bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Circle()
+                        .fill(
+                            isPressed
+                                ? tint
+                                : (blackCap
+                                    ? Color(red: 0.10, green: 0.11, blue: 0.13)
+                                    : tint.opacity(0.20))
+                        )
+                        .shadow(color: .black.opacity(0.45), radius: 4, x: 0, y: 2)
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            isPressed ? Color.white.opacity(0.85) : tint.opacity(0.65),
+                            lineWidth: 1.5
+                        )
+                )
+                .foregroundStyle(isPressed ? (tint == .white ? .black : .white) : tint)
+                .scaleEffect(isPressed ? 0.91 : 1.0)
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func hardwarePill(
+        _ title: String,
+        button: GamepadButtons,
+        activeColor: Color,
+        width: CGFloat,
+        height: CGFloat,
+        fontSize: CGFloat
+    ) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.75, intensity: 0.58) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Text(title)
+                .font(.system(size: fontSize, weight: .bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Capsule()
+                        .fill(isPressed ? activeColor : Color.white.opacity(0.11))
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isPressed ? Color.white.opacity(0.6) : Color.white.opacity(0.16), lineWidth: 1)
+                )
+                .foregroundStyle(.white)
+        }
+        .frame(width: width, height: height)
+    }
+
+    private func hardwareIconCircle(
+        _ systemImage: String,
+        label: String,
+        button: GamepadButtons,
+        activeColor: Color,
+        size: CGFloat
+    ) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.50) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            Circle()
+                .fill(isPressed ? activeColor : Color.white.opacity(0.12))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                .overlay {
+                    Image(systemName: systemImage)
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(label)
+    }
+
+    private func shareIconCircle(
+        _ systemImage: String,
+        label: String,
+        activeColor: Color,
+        size: CGFloat,
+        square: Bool
+    ) -> some View {
+        let isPressed = controller.gamepadState.sharePressed
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadShare(pressed: pressed)
+            }
+        ) {
+            Group {
+                if square {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isPressed ? activeColor : Color.black.opacity(0.78))
+                } else {
+                    Circle()
+                        .fill(isPressed ? activeColor : Color.white.opacity(0.12))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                }
+            }
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(isPressed && activeColor == .white ? .black : .white)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Analog Linear Trigger (Xbox LT / RT)
+
+struct AnalogTriggerButton: View {
+    let title: String
+    let value: UInt16
+    let tint: Color
+    let onChange: (Double) -> Void
+
+    private var ratio: CGFloat {
+        CGFloat(value) / CGFloat(GamepadReport.triggerMax)
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Color.white.opacity(0.10))
+                .overlay(alignment: .bottom) {
+                    GeometryReader { geo in
+                        Rectangle()
+                            .fill(tint.opacity(0.88))
+                            .frame(height: geo.size.height * ratio)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(value > 0 ? tint : Color.white.opacity(0.20), lineWidth: 1.2)
+                )
+
+            HStack(spacing: 3) {
+                Text(title)
+                    .font(.caption.weight(.bold))
+                if value > 0 && value < GamepadReport.triggerMax {
+                    Text("\(Int((ratio * 100).rounded()))%")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                }
+            }
+            .foregroundStyle(.white)
+            .allowsHitTesting(false)
+
+            AnalogTriggerReceiver { normalized in
+                onChange(normalized)
+            }
+        }
+    }
+}
+
+private struct AnalogTriggerReceiver: UIViewRepresentable {
+    let onChange: (Double) -> Void
+
+    func makeUIView(context: Context) -> AnalogTriggerUIView {
+        let view = AnalogTriggerUIView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateUIView(_ uiView: AnalogTriggerUIView, context: Context) {
+        uiView.onChange = onChange
+    }
+
+    @MainActor
+    final class AnalogTriggerUIView: UIView {
+        var onChange: (Double) -> Void = { _ in }
+        private var activeTouch: UITouch?
+        private var startY: CGFloat = 0
+        private var hasDragged = false
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isMultipleTouchEnabled = false
+            isExclusiveTouch = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard activeTouch == nil, let touch = touches.first else { return }
+            activeTouch = touch
+            startY = touch.location(in: self).y
+            hasDragged = false
+            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.45, intensity: 0.72)
+            onChange(1.0)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            let dy = activeTouch.location(in: self).y - startY
+            if !hasDragged && abs(dy) < 10 { return }
+            hasDragged = true
+            let travel: CGFloat = 70.0
+            let normalized = min(1.0, max(0.05, 0.55 + Double(dy / travel) * 0.55))
+            onChange(normalized)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            hasDragged = false
+            onChange(0.0)
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            hasDragged = false
+            onChange(0.0)
+        }
+    }
+}
+
+// MARK: - Native Concurrent Multi-Touch Building Blocks
+
+struct MultiTouchPadButton<Label: View>: View {
+    let isPressed: Bool
+    let onPressChange: (Bool) -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        ZStack {
+            label()
+                .allowsHitTesting(false)
+            TouchPressReceiver(onPressChange: onPressChange)
+        }
+    }
+}
+
+private struct TouchPressReceiver: UIViewRepresentable {
+    let onPressChange: (Bool) -> Void
+
+    func makeUIView(context: Context) -> TouchPressUIView {
+        let view = TouchPressUIView()
+        view.onPressChange = onPressChange
+        return view
+    }
+
+    func updateUIView(_ uiView: TouchPressUIView, context: Context) {
+        uiView.onPressChange = onPressChange
+    }
+
+    @MainActor
+    final class TouchPressUIView: UIView {
+        var onPressChange: (Bool) -> Void = { _ in }
+        private var activeTouch: UITouch?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isMultipleTouchEnabled = false
+            isExclusiveTouch = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard activeTouch == nil, let touch = touches.first else { return }
+            activeTouch = touch
+            onPressChange(true)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            onPressChange(false)
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            onPressChange(false)
+        }
+    }
+}
+
+struct ThumbstickControl: View {
+    let label: String
+    let accent: Color
+    var isPSPNub: Bool = false
+    var darkHardware: Bool = true
+    var isClicked: Bool = false
+    var onClickChange: ((Bool) -> Void)? = nil
+    let onChange: (Double, Double) -> Void
+
+    @State private var normalizedOffset: CGPoint = .zero
+    @State private var isActive = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let diameter = min(geo.size.width, geo.size.height)
+            let knobDiameter = diameter * (isPSPNub ? 0.54 : 0.48)
+            let maxTravel = (diameter - knobDiameter) * 0.5
+
+            ZStack {
+                // Recessed socket ring
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color.black.opacity(0.85), Color.black.opacity(0.55)],
+                            center: .center,
+                            startRadius: diameter * 0.1,
+                            endRadius: diameter * 0.5
+                        )
+                    )
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                isClicked
+                                    ? Color.orange
+                                    : (isActive ? accent.opacity(0.85) : Color.white.opacity(0.16)),
+                                lineWidth: (isActive || isClicked) ? 2.2 : 1.2
+                            )
+                    )
+
+                // Textured thumbstick cap (visibly depresses when L3/R3 clicked)
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: isClicked
+                                ? [accent.opacity(0.85), accent.opacity(0.45)]
+                                : (isActive
+                                    ? [Color(white: 0.28), Color(white: 0.13)]
+                                    : [Color(white: 0.22), Color(white: 0.09)]),
+                            center: .topLeading,
+                            startRadius: 2,
+                            endRadius: knobDiameter * 0.65
+                        )
+                    )
+                    .frame(width: knobDiameter, height: knobDiameter)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                isClicked ? Color.white : (isActive ? accent : Color.white.opacity(isPSPNub ? 0.35 : 0.22)),
+                                style: StrokeStyle(lineWidth: isClicked ? 2.2 : 1.8, dash: isPSPNub ? [3, 2] : [])
+                            )
+                    )
+                    .shadow(color: .black.opacity(0.6), radius: isClicked ? 2 : 6, x: 0, y: isClicked ? 1 : 3)
+                    .overlay {
+                        Text(isClicked ? "\(label)3" : label)
+                            .font(.system(size: isPSPNub ? 9 : 11, weight: .bold))
+                            .foregroundStyle(isClicked ? .black : (isActive ? accent : Color.white.opacity(0.55)))
+                    }
+                    .scaleEffect(isClicked ? 0.90 : 1.0)
+                    .offset(
+                        x: normalizedOffset.x * maxTravel,
+                        y: normalizedOffset.y * maxTravel
+                    )
+                    .animation(.interactiveSpring(response: 0.12, dampingFraction: 0.80), value: normalizedOffset)
+                    .animation(.easeOut(duration: 0.09), value: isClicked)
+
+                ThumbstickTouchReceiver(
+                    onUpdate: { point, active in
+                        isActive = active
+                        normalizedOffset = point
+                        onChange(Double(point.x), Double(point.y))
+                    },
+                    onClickChange: onClickChange
+                )
+            }
+            .frame(width: diameter, height: diameter)
+        }
+    }
+}
+
+private struct ThumbstickTouchReceiver: UIViewRepresentable {
+    let onUpdate: (CGPoint, Bool) -> Void
+    var onClickChange: ((Bool) -> Void)? = nil
+
+    func makeUIView(context: Context) -> ThumbstickTouchUIView {
+        let view = ThumbstickTouchUIView()
+        view.onUpdate = onUpdate
+        view.onClickChange = onClickChange
+        return view
+    }
+
+    func updateUIView(_ uiView: ThumbstickTouchUIView, context: Context) {
+        uiView.onUpdate = onUpdate
+        uiView.onClickChange = onClickChange
+    }
+
+    @MainActor
+    final class ThumbstickTouchUIView: UIView {
+        var onUpdate: (CGPoint, Bool) -> Void = { _, _ in }
+        var onClickChange: ((Bool) -> Void)?
+        private var activeTouch: UITouch?
+        private var startPoint: CGPoint = .zero
+        private var startTime: TimeInterval = 0
+        private var maxTravel: CGFloat = 0
+        private var lastTapEndTime: TimeInterval = 0
+        private var isClickHeld = false
+        private var pulseTask: Task<Void, Never>?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isMultipleTouchEnabled = false
+            isExclusiveTouch = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard activeTouch == nil, let touch = touches.first else { return }
+            activeTouch = touch
+            startPoint = touch.location(in: self)
+            startTime = touch.timestamp
+            maxTravel = 0
+
+            // Double-tap & hold on the thumbstick engages continuous L3/R3 click while moving!
+            if onClickChange != nil && (touch.timestamp - lastTapEndTime) <= 0.30 {
+                pulseTask?.cancel()
+                isClickHeld = true
+                GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.90, intensity: 0.80)
+                onClickChange?(true)
+            }
+
+            // Do not snap axis to extreme if tapping the center cap; emit smoothly once offset > tiny deadzone.
+            emit(for: touch, active: true)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            let loc = activeTouch.location(in: self)
+            maxTravel = max(maxTravel, hypot(loc.x - startPoint.x, loc.y - startPoint.y))
+            emit(for: activeTouch, active: true)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            let duration = activeTouch.timestamp - startTime
+            self.activeTouch = nil
+            onUpdate(.zero, false)
+
+            if isClickHeld {
+                isClickHeld = false
+                onClickChange?(false)
+                lastTapEndTime = 0
+                return
+            }
+
+            // Quick single tap on the thumbstick cap fires a crisp L3/R3 click pulse.
+            if let onClickChange, maxTravel <= 10.0 && duration <= 0.24 {
+                lastTapEndTime = activeTouch.timestamp
+                GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.90, intensity: 0.78)
+                pulseTask?.cancel()
+                onClickChange(true)
+                pulseTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 90_000_000)
+                    guard !Task.isCancelled else { return }
+                    onClickChange(false)
+                }
+            }
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            onUpdate(.zero, false)
+            if isClickHeld {
+                isClickHeld = false
+                onClickChange?(false)
+            }
+        }
+
+        private func emit(for touch: UITouch, active: Bool) {
+            let radius = max(1, min(bounds.width, bounds.height) * 0.36)
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            let location = touch.location(in: self)
+            var dx = (location.x - center.x) / radius
+            var dy = (location.y - center.y) / radius
+            let dist = hypot(dx, dy)
+            // Tiny inner deadzone so tapping the center cap for L3/R3 does not nudge the camera/character.
+            if onClickChange != nil && dist < 0.14 && maxTravel < 6.0 {
+                onUpdate(.zero, active)
+                return
+            }
+            if dist > 1.0 {
+                dx /= dist
+                dy /= dist
+            }
+            onUpdate(CGPoint(x: dx, y: dy), active)
+        }
+    }
+}
+
+enum DPadVisualStyle {
+    case xboxDish
+    case joyConDots
+    case pspSplit
+}
+
+struct DPadControl: View {
+    let activeDirection: GamepadHatDirection
+    let accent: Color
+    let style: DPadVisualStyle
+    let onChange: (GamepadHatDirection) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            let armWidth = size * 0.30
+            ZStack {
+                switch style {
+                case .xboxDish:
+                    // Authentic Xbox Series X|S faceted circular hybrid D-Pad dish
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [Color(white: 0.16), Color(white: 0.08)],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: size * 0.5
+                            )
+                        )
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1.5))
+
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color(white: 0.22))
+                        .frame(width: armWidth, height: size * 0.78)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color(white: 0.22))
+                        .frame(width: size * 0.78, height: armWidth)
+                    Circle()
+                        .fill(Color(white: 0.13))
+                        .frame(width: armWidth * 0.7, height: armWidth * 0.7)
+
+                    directionGlyph("chevron.up", active: isUpActive).offset(y: -size * 0.28)
+                    directionGlyph("chevron.down", active: isDownActive).offset(y: size * 0.28)
+                    directionGlyph("chevron.left", active: isLeftActive).offset(x: -size * 0.28)
+                    directionGlyph("chevron.right", active: isRightActive).offset(x: size * 0.28)
+
+                case .joyConDots:
+                    let dotSize = size * 0.30
+                    joyConDot("arrowtriangle.up.fill", active: isUpActive, size: dotSize).offset(y: -size * 0.31)
+                    joyConDot("arrowtriangle.down.fill", active: isDownActive, size: dotSize).offset(y: size * 0.31)
+                    joyConDot("arrowtriangle.left.fill", active: isLeftActive, size: dotSize).offset(x: -size * 0.31)
+                    joyConDot("arrowtriangle.right.fill", active: isRightActive, size: dotSize).offset(x: size * 0.31)
+
+                case .pspSplit:
+                    Circle()
+                        .fill(Color.black.opacity(0.45))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+                    let petalW = size * 0.28
+                    let petalH = size * 0.31
+                    pspPetal("arrowtriangle.up.fill", active: isUpActive, width: petalW, height: petalH).offset(y: -size * 0.28)
+                    pspPetal("arrowtriangle.down.fill", active: isDownActive, width: petalW, height: petalH).offset(y: size * 0.28)
+                    pspPetal("arrowtriangle.left.fill", active: isLeftActive, width: petalH, height: petalW).offset(x: -size * 0.28)
+                    pspPetal("arrowtriangle.right.fill", active: isRightActive, width: petalH, height: petalW).offset(x: size * 0.28)
+                }
+
+                ThumbstickTouchReceiver { point, active in
+                    if !active {
+                        onChange(.centered)
+                    } else {
+                        let next = GamepadHatDirection(dx: Double(point.x), dy: Double(point.y), deadzone: 0.22)
+                        if next != activeDirection && next != .centered {
+                            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.45)
+                        }
+                        onChange(next)
+                    }
+                }
+            }
+            .frame(width: size, height: size)
+        }
+    }
+
+    private func joyConDot(_ symbol: String, active: Bool, size: CGFloat) -> some View {
+        Circle()
+            .fill(active ? Color.white : Color(red: 0.11, green: 0.12, blue: 0.14))
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.35), radius: 3, x: 0, y: 2)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+            .overlay {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(active ? .black : Color.white.opacity(0.8))
+            }
+    }
+
+    private func pspPetal(_ symbol: String, active: Bool, width: CGFloat, height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(active ? accent : Color(red: 0.14, green: 0.15, blue: 0.18))
+            .frame(width: width, height: height)
+            .shadow(color: .black.opacity(0.45), radius: 3, x: 0, y: 2)
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+            )
+            .overlay {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(active ? .white : Color.white.opacity(0.75))
+            }
+    }
+
+    private var isUpActive: Bool {
+        activeDirection == .up || activeDirection == .upLeft || activeDirection == .upRight
+    }
+
+    private var isDownActive: Bool {
+        activeDirection == .down || activeDirection == .downLeft || activeDirection == .downRight
+    }
+
+    private var isLeftActive: Bool {
+        activeDirection == .left || activeDirection == .upLeft || activeDirection == .downLeft
+    }
+
+    private var isRightActive: Bool {
+        activeDirection == .right || activeDirection == .upRight || activeDirection == .downRight
+    }
+
+    private func directionGlyph(_ name: String, active: Bool) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(active ? accent : Color.white.opacity(0.65))
+    }
+}

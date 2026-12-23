@@ -1,0 +1,36 @@
+# Local debug tools (e.g. Android platform-tools / adb)
+tools/platform-tools/
+
+# Xcode & Swift build artifacts
+/*.xcodeproj
+*.xcworkspace/xcuserdata/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+.build/
+.swiftpm/
+Package.resolved
+*.moved-aside
+*.hmap
+*.dSYM.zip
+*.dSYM
+*.ipa
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Windows companion build artifacts
+WindowsCompanion/**/bin/
+WindowsCompanion/**/obj/
+WindowsCompanion/**/publish/
+WindowsCompanion/**/TestResults/
+.vs/
+*.user
+*.suo
