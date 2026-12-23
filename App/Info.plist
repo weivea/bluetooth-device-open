@@ -35,6 +35,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>btdevices</string>
+	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>BT 外设使用低功耗蓝牙（BLE HID）将您的 iPhone 或 iPad 作为无线键盘、鼠标/触控板、媒体遥控器及游戏手柄连接到目标主机。</string>
 	<key>UIApplicationSceneManifest</key>

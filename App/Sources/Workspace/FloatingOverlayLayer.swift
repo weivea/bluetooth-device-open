@@ -18,6 +18,7 @@ struct FloatingOverlayLayer: View {
     @ObservedObject var panelStore: ModularPanelStore
     @Binding var activeSurface: ControlSurfaceKind
     @Binding var isMenuExpanded: Bool
+    var showsFloatingTrigger: Bool = true
     let onCreateCustomPanel: () -> Void
     let openControlCenter: (ControlCenterDestination) -> Void
 
@@ -40,6 +41,7 @@ struct FloatingOverlayLayer: View {
     @State private var pendingDeleteCustomPanel: ModularPanelPreset?
     @State private var pendingRenameCustomPanel: ModularPanelPreset?
     @State private var renamePanelDraft = ""
+    @State private var showProShowcase = false
 
     private let buttonDiameter: CGFloat = 38
     private let edgeMargin: CGFloat = 6
@@ -69,29 +71,37 @@ struct FloatingOverlayLayer: View {
                             }
                         }
 
-                    panelPositioned(in: containerSize, anchor: currentCenter)
+                    let anchor = showsFloatingTrigger
+                        ? currentCenter
+                        : CGPoint(x: containerSize.width - 26, y: 26)
+                    panelPositioned(in: containerSize, anchor: anchor)
                         .transition(
                             .asymmetric(
-                                insertion: .scale(scale: 0.9, anchor: panelScaleAnchor(for: currentCenter, in: containerSize)).combined(with: .opacity),
-                                removal: .scale(scale: 0.94, anchor: panelScaleAnchor(for: currentCenter, in: containerSize)).combined(with: .opacity)
+                                insertion: .scale(scale: 0.9, anchor: panelScaleAnchor(for: anchor, in: containerSize)).combined(with: .opacity),
+                                removal: .scale(scale: 0.94, anchor: panelScaleAnchor(for: anchor, in: containerSize)).combined(with: .opacity)
                             )
                         )
                 }
 
-                floatingTriggerButton
-                    .position(currentCenter)
-                    .highPriorityGesture(
-                        tapOrDragGesture(
-                            containerSize: containerSize,
-                            fallbackStart: dockedPoint,
-                            currentCenter: currentCenter
+                if showsFloatingTrigger {
+                    floatingTriggerButton
+                        .position(currentCenter)
+                        .highPriorityGesture(
+                            tapOrDragGesture(
+                                containerSize: containerSize,
+                                fallbackStart: dockedPoint,
+                                currentCenter: currentCenter
+                            )
                         )
-                    )
-                    .zIndex(2)
+                        .zIndex(2)
+                }
             }
             .coordinateSpace(name: "floatingOverlaySpace")
         }
         .ignoresSafeArea(.keyboard)
+        .sheet(isPresented: $showProShowcase) {
+            ProUpgradeShowcaseSheet(initialSlide: .smoothTrackpad)
+        }
         .alert(
             "删除自定义面板？",
             isPresented: Binding(
@@ -382,6 +392,7 @@ struct FloatingOverlayLayer: View {
                         quickHostSwitcherSection
                     }
                     quickActionsRow
+                    proUpgradeBannerCard(compact: true)
                     surfaceSwitcherSection(columnsCount: 3, compact: true)
                     if showPointerSensitivity {
                         inlineSensitivityControl
@@ -403,6 +414,7 @@ struct FloatingOverlayLayer: View {
                         quickHostSwitcherSection
                     }
                     quickActionsRow
+                    proUpgradeBannerCard(compact: false)
                     surfaceSwitcherSection(columnsCount: isExpanded ? 3 : 2, compact: false)
                     if showPointerSensitivity {
                         inlineSensitivityControl
@@ -434,6 +446,65 @@ struct FloatingOverlayLayer: View {
                 .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func proUpgradeBannerCard(compact: Bool) -> some View {
+        let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
+        let champagne = Color(red: 0.95, green: 0.83, blue: 0.56)
+        return Button {
+            HapticFeedback.selection()
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                isMenuExpanded = false
+            }
+            showProShowcase = true
+        } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(LinearGradient(colors: [champagne, gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: compact ? 30 : 34, height: compact ? 30 : 34)
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: compact ? 13 : 15, weight: .bold))
+                        .foregroundStyle(.black.opacity(0.82))
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("探索 BT 外设 Pro")
+                        .font(compact ? .caption.weight(.bold) : .subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("解锁 120Hz 触控 · 中文直输 · 无线耳麦 · 拍照传文件")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Text("了解 Pro")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(gold.opacity(0.18)))
+                    .foregroundStyle(gold)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, compact ? 9 : 11)
+            .padding(.vertical, compact ? 8 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(uiColor: .secondarySystemBackground).opacity(0.84))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(gold.opacity(0.34), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var panelHeaderStatus: some View {
@@ -482,45 +553,303 @@ struct FloatingOverlayLayer: View {
     }
 
     private func surfaceSwitcherSection(columnsCount: Int, compact: Bool = false) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: columnsCount)
+        let primaryColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(2, min(columnsCount, 3)))
+        let gamepadColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: columnsCount)
         let deviceType = controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
         let customPanels = panelStore.customPresets(for: deviceType)
+        let gamepadSurfaces: [ControlSurfaceKind] = [
+            .gamepadXbox, .gamepadSwitch, .gamepadJoyConLeft, .gamepadJoyConRight, .gamepadPSP
+        ]
 
-        return VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-            HStack {
-                Text("外设控制层")
+        return VStack(alignment: .leading, spacing: compact ? 10 : 12) {
+            VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+                Text("键鼠与演示")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
+                if columnsCount >= 3 {
+                    LazyVGrid(columns: primaryColumns, spacing: 8) {
+                        orientableSurfaceTile(
+                            title: "键鼠一体",
+                            subtitle: "触控板 · 悬浮全键盘",
+                            systemImage: "rectangle.and.hand.point.up.left.filled",
+                            accentColor: .blue,
+                            portraitSurface: .combo,
+                            landscapeSurface: .comboLandscape,
+                            compact: compact
+                        )
+                        orientableSurfaceTile(
+                            title: "飞行键鼠",
+                            subtitle: "体感空鼠 · 四向轻扫",
+                            systemImage: "scope",
+                            accentColor: .cyan,
+                            portraitSurface: .airMouse,
+                            landscapeSurface: .airMouseLandscape,
+                            compact: compact
+                        )
+                        surfaceTile(.mediaPresenter, compact: compact)
+                    }
+                } else {
+                    LazyVGrid(columns: primaryColumns, spacing: 8) {
+                        orientableSurfaceTile(
+                            title: "键鼠一体",
+                            subtitle: "触控板 · 悬浮全键盘",
+                            systemImage: "rectangle.and.hand.point.up.left.filled",
+                            accentColor: .blue,
+                            portraitSurface: .combo,
+                            landscapeSurface: .comboLandscape,
+                            compact: compact
+                        )
+                        orientableSurfaceTile(
+                            title: "飞行键鼠",
+                            subtitle: "体感空鼠 · 四向轻扫",
+                            systemImage: "scope",
+                            accentColor: .cyan,
+                            portraitSurface: .airMouse,
+                            landscapeSurface: .airMouseLandscape,
+                            compact: compact
+                        )
+                    }
+                    mediaPresenterFullWidthRow(compact: compact)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+                Text("游戏手柄 · 横屏")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: gamepadColumns, spacing: 8) {
+                    ForEach(gamepadSurfaces) { surface in
+                        surfaceTile(surface, compact: compact)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+                HStack {
+                    Text("我的自定义面板")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Button {
+                        HapticFeedback.selection()
+                        onCreateCustomPanel()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("新增面板")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("新增自定义操作面板")
+                }
+
+                if customPanels.isEmpty {
+                    Button {
+                        HapticFeedback.selection()
+                        onCreateCustomPanel()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus.rectangle.on.rectangle")
+                                .font(.caption.weight(.semibold))
+                            Text("创建专属快捷键 / 剪辑 / 游戏面板")
+                                .font(.caption.weight(.medium))
+                        }
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    LazyVGrid(columns: gamepadColumns, spacing: 8) {
+                        ForEach(customPanels) { custom in
+                            customPanelTile(custom, compact: compact)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func orientableSurfaceTile(
+        title: String,
+        subtitle: String,
+        systemImage: String,
+        accentColor: Color,
+        portraitSurface: ControlSurfaceKind,
+        landscapeSurface: ControlSurfaceKind,
+        compact: Bool
+    ) -> some View {
+        let isUsingCustomPanel = panelStore.activeCustomPanelID != nil
+        let isPortraitSelected = !isUsingCustomPanel && activeSurface == portraitSurface
+        let isLandscapeSelected = !isUsingCustomPanel && activeSurface == landscapeSurface
+        let isSelected = isPortraitSelected || isLandscapeSelected
+
+        return VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+            Button {
+                activateSurface(isLandscapeSelected ? landscapeSurface : portraitSurface)
+            } label: {
+                VStack(alignment: .leading, spacing: compact ? 3 : 5) {
+                    HStack {
+                        Image(systemName: systemImage)
+                            .font(.system(size: compact ? 15 : 17, weight: .semibold))
+                            .foregroundStyle(isSelected ? .white : accentColor)
+                        Spacer()
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.92))
+                        }
+                    }
+
+                    Text(title)
+                        .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? .white : .primary)
+                        .lineLimit(1)
+
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 4) {
+                orientationMiniPill(label: "竖屏", isActive: isPortraitSelected, parentSelected: isSelected) {
+                    activateSurface(portraitSurface)
+                }
+                orientationMiniPill(label: "横屏", isActive: isLandscapeSelected, parentSelected: isSelected) {
+                    activateSurface(landscapeSurface)
+                }
+            }
+        }
+        .padding(compact ? 9 : 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isSelected ? AnyShapeStyle(accentColor.gradient) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground).opacity(0.78)))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    isSelected ? Color.white.opacity(0.25) : Color.primary.opacity(0.08),
+                    lineWidth: 1
+                )
+        )
+    }
+
+    private func orientationMiniPill(
+        label: String,
+        isActive: Bool,
+        parentSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            action()
+        } label: {
+            Text(label)
+                .font(.system(size: 10, weight: isActive ? .bold : .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 3.5)
+                .background(
+                    Capsule()
+                        .fill(
+                            isActive
+                                ? Color.white.opacity(0.95)
+                                : (parentSelected ? Color.white.opacity(0.18) : Color.primary.opacity(0.07))
+                        )
+                )
+                .foregroundStyle(
+                    isActive
+                        ? Color.accentColor
+                        : (parentSelected ? Color.white.opacity(0.92) : Color.secondary)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func mediaPresenterFullWidthRow(compact: Bool) -> some View {
+        let surface: ControlSurfaceKind = .mediaPresenter
+        let isSelected = (panelStore.activeCustomPanelID == nil) && (activeSurface == surface)
+        return Button {
+            activateSurface(surface)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: surface.systemImage)
+                    .font(.system(size: compact ? 15 : 17, weight: .semibold))
+                    .foregroundStyle(isSelected ? .white : surface.accentColor)
+                    .frame(width: 24)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(surface.title)
+                        .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? .white : .primary)
+                    Text("PPT / Keynote 盲操翻页 · 影音与音量遥控")
+                        .font(.caption2)
+                        .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+                        .lineLimit(1)
+                }
+
                 Spacer()
 
-                Button {
-                    HapticFeedback.selection()
-                    onCreateCustomPanel()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .bold))
-                        Text("新增面板")
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                    .foregroundStyle(Color.accentColor)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.92))
+                } else {
+                    Text("竖屏")
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("新增自定义操作面板")
             }
+            .padding(.horizontal, compact ? 10 : 12)
+            .padding(.vertical, compact ? 8 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? AnyShapeStyle(surface.accentColor.gradient) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground).opacity(0.78)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Color.white.opacity(0.25) : Color.primary.opacity(0.08),
+                        lineWidth: 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
 
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(ControlSurfaceKind.allCases) { surface in
-                    surfaceTile(surface, compact: compact)
-                }
-                ForEach(customPanels) { custom in
-                    customPanelTile(custom, compact: compact)
-                }
+    private func activateSurface(_ surface: ControlSurfaceKind) {
+        HapticFeedback.selection()
+        panelStore.activeCustomPanelID = nil
+        if activeSurface != surface {
+            controller.releaseAllInputs()
+            withAnimation(.easeInOut(duration: 0.18)) {
+                activeSurface = surface
             }
+        }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            isMenuExpanded = false
         }
     }
 

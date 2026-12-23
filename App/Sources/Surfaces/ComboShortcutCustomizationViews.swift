@@ -41,14 +41,15 @@ struct PhysicalHoldKeyChip: View {
         let displayTitle = cleanedTitle
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(isActive ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
+                .fill(isActive ? Color.accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .strokeBorder(
-                            isActive ? Color.accentColor : Color(uiColor: .separator).opacity(0.32),
-                            lineWidth: isActive ? 1.3 : 0.8
+                            isActive ? Color.accentColor : Color(uiColor: .separator).opacity(0.38),
+                            lineWidth: isActive ? 1.3 : 0.75
                         )
                 )
+                .shadow(color: Color.black.opacity(isActive ? 0.0 : 0.07), radius: 1.5, x: 0, y: 1.2)
 
             Group {
                 if prefersVerticalStack && !icon.isEmpty && !displayTitle.isEmpty {
@@ -100,6 +101,8 @@ struct PhysicalHoldKeyChip: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scaleEffect(isActive ? 0.96 : 1.0)
+        .animation(.easeOut(duration: 0.09), value: isActive)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active && isTouching {
                 isTouching = false
@@ -227,15 +230,21 @@ struct CustomizableShortcutChip: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(
                     isActive
-                        ? activeColor
-                        : (isPressing ? Color(uiColor: .tertiarySystemFill) : Color(uiColor: .secondarySystemBackground))
+                        ? AnyShapeStyle(activeColor.gradient)
+                        : AnyShapeStyle(isPressing ? Color(uiColor: .tertiarySystemFill) : Color(uiColor: .secondarySystemGroupedBackground))
+                )
+                .shadow(
+                    color: isActive ? activeColor.opacity(0.24) : Color.black.opacity(0.05),
+                    radius: isActive ? 5 : 2,
+                    x: 0,
+                    y: isActive ? 2 : 1
                 )
         )
         .overlay(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(
-                    isActive ? activeColor : Color(uiColor: .separator).opacity(0.32),
-                    lineWidth: 0.8
+                    isActive ? Color.white.opacity(0.18) : Color(uiColor: .separator).opacity(0.24),
+                    lineWidth: 0.75
                 )
         )
         .foregroundStyle(isActive ? .white : .primary)

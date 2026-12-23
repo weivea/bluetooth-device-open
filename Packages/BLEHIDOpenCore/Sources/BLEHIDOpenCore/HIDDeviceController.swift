@@ -79,6 +79,15 @@ public final class HIDDeviceController: ObservableObject {
         self.peripheral = BLEHIDPeripheralManager(configuration: configuration)
         self.monitor = BLEConnectionMonitor()
 
+        peripheral.peerNameLookup = { [weak self] id in
+            self?.monitor.knownName(for: id)
+        }
+        monitor.onCentralPoweredOn = { [weak self] in
+            guard let self else { return }
+            self.peripheral.purgeUnsupportedKnownHosts { id in
+                self.monitor.knownName(for: id)
+            }
+        }
         peripheral.onHostSubscribedToHID = { [weak self] hostID in
             guard let self else { return }
             self.monitor.notifyHostSubscribedToHID(hostID)

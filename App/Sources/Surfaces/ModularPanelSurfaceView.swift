@@ -49,7 +49,9 @@ private struct ModularEmptyCoord: Hashable {
 struct ModularPanelSurfaceView: View {
     @ObservedObject var panelStore: ModularPanelStore
     let activePresetID: String
+    var isQuickMenuExpanded: Bool = false
     @Binding var externalCreatePanelTrigger: Bool
+    var onToggleQuickMenu: () -> Void = {}
     let onSelectPreset: (String) -> Void
     let onTriggerFeatureModule: (ModularFeatureModule) -> Void
 
@@ -101,6 +103,7 @@ struct ModularPanelSurfaceView: View {
 
     @State private var feedbackBanner: String?
     @State private var feedbackTask: Task<Void, Never>?
+    @State private var dismissedOnboardingCard = false
 
     private var deviceType: HostDeviceType {
         controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
@@ -429,7 +432,7 @@ struct ModularPanelSurfaceView: View {
         }
     }
 
-    // MARK: - Top 34pt Minimal Global Status Bar (Link Status + Preset Picker + Auto AirMouse Pill)
+    // MARK: - Top 40pt Native 3-Segment Control Bar (Link Status + Preset Picker + Fixed Control Trigger)
 
     private var topGlobalStatusBar: some View {
         HStack(spacing: 6) {
@@ -467,60 +470,160 @@ struct ModularPanelSurfaceView: View {
                     Text("取消")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 11)
-                        .frame(height: 28)
-                        .background(Capsule().fill(Color(uiColor: .secondarySystemBackground)))
+                        .frame(height: 30)
+                        .background(Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground)))
                         .overlay(Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.8))
                         .foregroundStyle(.primary)
                 }
                 .buttonStyle(.plain)
             } else {
-                // 1. Link status + Host indicator pill (interactive channel switcher when Companion is active)
+                // 1. Interactive Status-as-CTA / Quick Host Switcher pill
                 linkStatusPill
 
-                // 2. Preset selector menu (switch built-in / custom panels or create new)
+                // 2. Preset selector menu
                 presetSwitcherPill
 
                 Spacer(minLength: 2)
 
-                // 3. On-demand sensor status pill
+                // 3. On-demand Air Mouse status pill
                 if currentPreset.requiresAirMouseSensor {
                     airMouseCompactStatusPill
                 }
+
+                // 4. Fixed top-right Control Center trigger (replaces floating FAB on modular panels)
+                topBarQuickMenuTrigger
             }
         }
-        .padding(.trailing, topRightFABClearance)
+    }
+
+    private var topBarQuickMenuTrigger: some View {
+        let isConnected = controller.hasActiveHost
+        return Button {
+            HapticFeedback.light()
+            onToggleQuickMenu()
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Circle()
+                    .fill(isQuickMenuExpanded ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
+                    .frame(width: 32, height: 32)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                isQuickMenuExpanded ? Color.accentColor : Color(uiColor: .separator).opacity(0.32),
+                                lineWidth: 0.8
+                            )
+                    )
+                    .shadow(color: .black.opacity(0.06), radius: 2.5, y: 1)
+                    .overlay {
+                        Image(systemName: isQuickMenuExpanded ? "xmark" : "slider.horizontal.3")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(isQuickMenuExpanded ? .white : .primary)
+                    }
+
+                if !isQuickMenuExpanded && isConnected {
+                    Circle()
+                        .fill(Color.green)
+                        .frame(width: 7, height: 7)
+                        .overlay(Circle().stroke(Color(uiColor: .systemGroupedBackground), lineWidth: 1.2))
+                        .offset(x: 1, y: -1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("打开快捷控制面板")
     }
 
     @ViewBuilder
     private var linkStatusPill: some View {
         let bleConnected = controller.hasActiveHost
-        Button {
-            HapticFeedback.selection()
-            onTriggerFeatureModule(.openDevices)
-        } label: {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(bleConnected ? Color.blue : Color.secondary.opacity(0.45))
-                    .frame(width: 7, height: 7)
-                Text(bleConnected ? "\(connectedHostDisplayName) · 蓝牙" : "未连接")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(bleConnected ? .primary : .secondary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 9)
-            .frame(height: 28)
-            .background(
-                Capsule()
-                    .fill(Color(uiColor: .secondarySystemBackground))
-                    .overlay(
-                        Capsule().strokeBorder(
-                            bleConnected ? Color.blue.opacity(0.32) : Color(uiColor: .separator).opacity(0.3),
-                            lineWidth: 0.8
+        let connectedHosts = controller.connectedHosts.filter(\.isSubscribedToHID)
+        if bleConnected {
+            Menu {
+                Section("已连接主机") {
+                    ForEach(connectedHosts) { host in
+                        let name = hostAliases.displayName(
+                            for: host.id,
+                            fallbackName: controller.suggestedHostName(for: host.id)
                         )
-                    )
-            )
+                        Button {
+                            HapticFeedback.selection()
+                            controller.focusHost(host.id)
+                        } label: {
+                            if controller.activeHost?.id == host.id {
+                                Label(name, systemImage: "checkmark")
+                            } else {
+                                Text(name)
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    HapticFeedback.selection()
+                    onTriggerFeatureModule(.openDevices)
+                } label: {
+                    Label("设备与连接管理...", systemImage: "antenna.radiowaves.left.and.right")
+                }
+                Button(role: .destructive) {
+                    HapticFeedback.medium()
+                    controller.pauseAllHosts()
+                } label: {
+                    Label("暂停控制", systemImage: "pause.circle")
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(Color.green)
+                        .frame(width: 7, height: 7)
+                    Text(connectedHostDisplayName)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 30)
+                .background(
+                    Capsule()
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                        .overlay(Capsule().strokeBorder(Color.green.opacity(0.35), lineWidth: 0.8))
+                )
+            }
+        } else {
+            Button {
+                HapticFeedback.selection()
+                onTriggerFeatureModule(.openDevices)
+            } label: {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(controller.isDiscoverableForNewHost ? Color.blue : Color.orange)
+                        .frame(width: 7, height: 7)
+                    Text(controller.isDiscoverableForNewHost ? "等待配对..." : "连接设备")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(
+                    Capsule()
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                        .overlay(
+                            Capsule().strokeBorder(
+                                (controller.isDiscoverableForNewHost ? Color.blue : Color.orange).opacity(0.36),
+                                lineWidth: 0.9
+                            )
+                        )
+                )
+                .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 
     private var presetSwitcherPill: some View {
@@ -585,13 +688,14 @@ struct ModularPanelSurfaceView: View {
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 8)
-            .frame(height: 28)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
             .background(
                 Capsule()
-                    .fill(Color(uiColor: .secondarySystemBackground))
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
                     .overlay(Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.28), lineWidth: 0.8))
             )
+            .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
             .foregroundStyle(.primary)
         }
     }
@@ -1458,33 +1562,43 @@ struct ModularPanelSurfaceView: View {
         )
     }
 
-    // MARK: - Clean Multi-Touch Trackpad Widget (Zero Clutter Top Dock)
+    // MARK: - Elevated Magic Trackpad Widget + Zero-Device First-Run Onboarding Card
+
+    private var shouldShowZeroDeviceOnboarding: Bool {
+        controller.unifiedHosts.isEmpty
+            && !controller.hasActiveHost
+            && !isCustomizing
+            && !dismissedOnboardingCard
+    }
 
     private var modularTrackpadWidget: some View {
         let isHighlighted = isThreeFingerDragging || isDragLockedActive || controller.isTaskSwitcherActive
         return ZStack {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground))
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .strokeBorder(
-                            isHighlighted ? Color.accentColor : Color(uiColor: .separator).opacity(0.45),
-                            lineWidth: isHighlighted ? 2 : 1
+                            isHighlighted ? Color.accentColor : Color(uiColor: .separator).opacity(0.32),
+                            lineWidth: isHighlighted ? 2 : 0.9
                         )
                 )
+                .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 2)
 
-            VStack(spacing: 6) {
-                Image(systemName: controller.isTaskSwitcherActive ? "square.stack.fill" : (isThreeFingerDragging ? "hand.draw.fill" : "hand.point.up.left"))
-                    .font(.system(size: 28, weight: .ultraLight))
-                    .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary.opacity(0.45))
+            if !shouldShowZeroDeviceOnboarding {
+                VStack(spacing: 6) {
+                    Image(systemName: controller.isTaskSwitcherActive ? "square.stack.fill" : (isThreeFingerDragging ? "hand.draw.fill" : "hand.point.up.left"))
+                        .font(.system(size: 28, weight: .ultraLight))
+                        .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary.opacity(0.42))
 
-                Text(trackpadHintText)
-                    .font(.caption2)
-                    .foregroundStyle(isHighlighted ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.78)))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
+                    Text(trackpadHintText)
+                        .font(.caption2)
+                        .foregroundStyle(isHighlighted ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.75)))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                }
+                .allowsHitTesting(false)
             }
-            .allowsHitTesting(false)
 
             DirectTrackpadSurface(
                 moveSensitivity: cursorSensitivity,
@@ -1559,7 +1673,97 @@ struct ModularPanelSurfaceView: View {
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+            if shouldShowZeroDeviceOnboarding {
+                zeroDeviceOnboardingCard
+                    .padding(14)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
         }
+    }
+
+    private var zeroDeviceOnboardingCard: some View {
+        let targets: [HostDeviceType] = [.macOS, .windows, .iPadOS, .androidTablet]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("3 步快速连接你的设备", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Button("跳过") {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        dismissedOnboardingCard = true
+                    }
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(targets) { type in
+                    let selected = (deviceType == type)
+                    Button {
+                        HapticFeedback.selection()
+                        shortcutPlatformRaw = type.rawValue
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: type.systemImage)
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(type.shortName)
+                                .font(.caption2.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            Capsule()
+                                .fill(selected ? Color.accentColor : Color(uiColor: .tertiarySystemFill))
+                        )
+                        .foregroundStyle(selected ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(controller.isDiscoverableForNewHost ? Color.green : Color.blue)
+                    .frame(width: 7, height: 7)
+                Text("在电脑蓝牙设置中搜索「\(controller.peripheral.effectiveAdvertisedName)」即可配对")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+
+            Button {
+                HapticFeedback.medium()
+                if !controller.isDiscoverableForNewHost && controller.bluetoothState == .poweredOn {
+                    controller.startDiscoverableForNewHost()
+                }
+                onTriggerFeatureModule(.openDevices)
+            } label: {
+                Label("开始蓝牙配对", systemImage: "antenna.radiowaves.left.and.right")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.accentColor.gradient))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(maxWidth: 360)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8)
+        )
     }
 
     private var trackpadHintText: String {
@@ -2288,6 +2492,7 @@ private struct ModularAllActionsDrawer: View {
     @State private var autoDismissOnAction = false
     @State private var drawerToast: String?
     @State private var drawerToastTask: Task<Void, Never>?
+    @State private var proHookTarget: (slide: ProUpgradeSlide, title: String)?
 
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
     private let wideGridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
@@ -2466,6 +2671,18 @@ private struct ModularAllActionsDrawer: View {
                                 }
                             }
 
+                            if shows(.featureModules) && normalizedQuery.isEmpty {
+                                drawerSectionHeader("BT 外设 Pro 伴侣超能力", icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
+                                LazyVGrid(columns: wideGridColumns, spacing: 8) {
+                                    proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
+                                    proDrawerHookTile(title: "双向剪贴板", subtitle: "手机 ⇄ 电脑", icon: "arrow.up.doc.fill", slide: .clipboardAndMedia)
+                                    proDrawerHookTile(title: "拍照 OCR", subtitle: "直贴与提字", icon: "text.viewfinder", slide: .clipboardAndMedia)
+                                    proDrawerHookTile(title: "中文直输", subtitle: "拼音 / 语音听写", icon: "character.bubble.fill", slide: .directChineseTyping)
+                                    proDrawerHookTile(title: "120Hz 触控", subtitle: "原生惯性缩放", icon: "hand.draw.fill", slide: .smoothTrackpad)
+                                    proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
+                                }
+                            }
+
                             if shows(.shortcuts), !shortcutItems.isEmpty {
                                 drawerSectionHeader("常用快捷（\(deviceType.shortName)）", icon: "command", tint: .blue)
                                 LazyVGrid(columns: gridColumns, spacing: 8) {
@@ -2603,6 +2820,19 @@ private struct ModularAllActionsDrawer: View {
                         .padding(.top, 4)
                         .allowsHitTesting(false)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { proHookTarget != nil },
+                    set: { if !$0 { proHookTarget = nil } }
+                )
+            ) {
+                if let target = proHookTarget {
+                    ProUpgradeShowcaseSheet(
+                        initialSlide: target.slide,
+                        triggeredFeatureName: target.title
+                    )
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
@@ -2843,6 +3073,55 @@ private struct ModularAllActionsDrawer: View {
                 notifyTriggered("已触发 \(widget.title)")
             }
         }
+    }
+
+    private func proDrawerHookTile(
+        title: String,
+        subtitle: String,
+        icon: String,
+        slide: ProUpgradeSlide
+    ) -> some View {
+        let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
+        return Button {
+            HapticFeedback.selection()
+            proHookTarget = (slide, title)
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                VStack(spacing: 4) {
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(gold)
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.vertical, 10)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(gold.opacity(0.30), lineWidth: 0.9)
+                )
+
+                Text("PRO")
+                    .font(.system(size: 8, weight: .heavy))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(gold.opacity(0.20)))
+                    .foregroundStyle(gold)
+                    .padding(5)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func notifyTriggered(_ text: String) {

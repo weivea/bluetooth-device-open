@@ -14,6 +14,10 @@ struct DevicesView: View {
     @State private var draftDeviceName = ""
     @State private var renamingHostID: UUID?
     @State private var draftHostAlias = ""
+    @State private var showAdvancedOptions = false
+    @State private var showPairingGuide = false
+    @State private var showRenameSelfAlert = false
+    @State private var showProShowcase = false
 
     var body: some View {
         if embeddedInSheet {
@@ -28,10 +32,13 @@ struct DevicesView: View {
 
     private var contentList: some View {
         List {
-            connectionStatusSection
+            connectionHeroSection
             hostsSection
-            bluetoothOptionsSection
-            pairingGuideSection
+            proCompanionPromoSection
+            helpAndAdvancedSection
+        }
+        .sheet(isPresented: $showProShowcase) {
+            ProUpgradeShowcaseSheet(initialSlide: .smoothTrackpad)
         }
         .onAppear {
             if draftDeviceName.isEmpty {
@@ -72,56 +79,126 @@ struct DevicesView: View {
         } message: {
             Text("为这台主机设置容易辨认的名称。")
         }
+        .alert("修改本机蓝牙广播名", isPresented: $showRenameSelfAlert) {
+            TextField("例如：My iPhone BT", text: $draftDeviceName)
+            Button("保存") {
+                applyDeviceName()
+            }
+            Button("取消", role: .cancel) {
+                draftDeviceName = storedDeviceName
+            }
+        } message: {
+            Text("其他设备在蓝牙配对列表中搜索到的本机名称。")
+        }
     }
 
-    // MARK: - Current Connection Status
+    // MARK: - Unified Connection Hero Card
 
-    private var connectionStatusSection: some View {
+    private var connectionHeroSection: some View {
         Section {
-            HStack(spacing: 12) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 11, height: 11)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(statusHeadline)
-                        .font(.subheadline.weight(.semibold))
-                    Text(statusDetail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 8)
-
-                if controller.hasActiveHost {
-                    Button("暂停", role: .destructive) {
-                        HapticFeedback.medium()
-                        controller.pauseAllHosts()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(statusColor.opacity(0.16))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: controller.hasActiveHost ? "checkmark.circle.fill" : "dot.radiowaves.left.and.right")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(statusColor)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                } else if !controller.isAdvertising && controller.bluetoothState == .poweredOn {
-                    Button("开启广播") {
-                        HapticFeedback.selection()
-                        controller.start()
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(statusHeadline)
+                            .font(.subheadline.weight(.bold))
+                        Text(statusDetail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                } else if controller.isDiscoverableForNewHost || (controller.isAdvertising && controller.connectedHosts.isEmpty) {
-                    ProgressView()
+
+                    Spacer(minLength: 6)
+
+                    if controller.hasActiveHost {
+                        Button("暂停", role: .destructive) {
+                            HapticFeedback.medium()
+                            controller.pauseAllHosts()
+                        }
+                        .buttonStyle(.bordered)
                         .controlSize(.small)
+                    } else if controller.isDiscoverableForNewHost || controller.monitor.isScanning {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                broadcastIdentityStrip
+
+                discoveryActionStrip
+
+                if let error = controller.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
             }
-            .padding(.vertical, 2)
-
-            if let error = controller.lastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-        } header: {
-            Text("当前状态")
+            .padding(.vertical, 4)
         }
+    }
+
+    private var broadcastIdentityStrip: some View {
+        let advertisedName = controller.peripheral.effectiveAdvertisedName
+        let isDiscoverable = controller.isDiscoverableForNewHost
+        let tint: Color = isDiscoverable ? .blue : .secondary
+
+        return HStack(spacing: 10) {
+            Image(systemName: "iphone.radiowaves.left.and.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(isDiscoverable ? Color.blue : Color.accentColor)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("本机蓝牙名")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(advertisedName)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                Text(
+                    isDiscoverable
+                        ? "正在对外广播 · 请在电脑/平板蓝牙列表中选择「\(advertisedName)」"
+                        : "配对时在目标主机蓝牙列表中搜索此名称（部分系统也会显示为「\(UIDevice.current.name)」）"
+                )
+                .font(.caption2)
+                .foregroundStyle(isDiscoverable ? Color.blue : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 4)
+
+            Button("改名") {
+                HapticFeedback.selection()
+                draftDeviceName = storedDeviceName
+                showRenameSelfAlert = true
+            }
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .foregroundStyle(.primary)
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isDiscoverable ? Color.blue.opacity(0.10) : Color(uiColor: .tertiarySystemFill).opacity(0.75))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(tint.opacity(isDiscoverable ? 0.35 : 0.14), lineWidth: 0.9)
+        )
     }
 
     // MARK: - Hosts
@@ -134,9 +211,9 @@ struct DevicesView: View {
         return Section {
             if savedOrConnected.isEmpty && nearbyDiscovered.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("尚无已连接主机")
+                    Text("尚无已保存设备")
                         .font(.subheadline.weight(.medium))
-                    Text("下方选择「扫描连接」或「对外广播」即可连接新设备。")
+                    Text("点上方「允许新设备配对」后在电脑蓝牙中搜索「\(controller.peripheral.effectiveAdvertisedName)」，或点「扫描附近设备」直连同账号 Apple 设备。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -156,9 +233,6 @@ struct DevicesView: View {
                     }
             }
 
-            discoveryActionStrip
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-
             if !nearbyDiscovered.isEmpty {
                 ForEach(nearbyDiscovered) { entry in
                     hostRow(entry)
@@ -174,9 +248,9 @@ struct DevicesView: View {
                 }
             }
         } header: {
-            Text("主机")
+            Text("我的设备")
         } footer: {
-            Text("蓝牙可同时保持多台连接，但同一时间仅控制选中的一台，目标离线时不会自动切换。列表保存本 App 连接过的主机，离线记录可左滑移除。")
+            Text("可同时保持多台连接，同一时间仅控制选中的一台。离线记录支持左滑移除。")
         }
     }
 
@@ -186,24 +260,10 @@ struct DevicesView: View {
         let canScan = controller.monitor.state == .poweredOn && controller.monitor.connectingPeerIDs.isEmpty
         let canBroadcast = controller.bluetoothState == .poweredOn
 
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             discoveryActionCard(
-                title: isScanning ? "停止扫描" : "扫描连接",
-                subtitle: isScanning ? "正在搜索附近设备" : "同账号 Mac / iPad",
-                icon: isScanning ? "stop.circle.fill" : "magnifyingglass",
-                isActive: isScanning,
-                isDisabled: !canScan
-            ) {
-                if isScanning {
-                    controller.monitor.stopScanning()
-                } else {
-                    controller.scanForNearbyHosts()
-                }
-            }
-
-            discoveryActionCard(
-                title: isDiscoverable ? "停止广播" : "对外广播",
-                subtitle: isDiscoverable ? "等待其他设备搜索" : "供其他设备搜索配对",
+                title: isDiscoverable ? "停止配对广播" : "允许新设备配对",
+                subtitle: isDiscoverable ? "等待电脑搜索连接" : "Win / Mac / Android",
                 icon: isDiscoverable ? "stop.circle.fill" : "antenna.radiowaves.left.and.right",
                 isActive: isDiscoverable,
                 isDisabled: !canBroadcast
@@ -212,6 +272,20 @@ struct DevicesView: View {
                     controller.stopDiscoverableForNewHost()
                 } else {
                     controller.startDiscoverableForNewHost()
+                }
+            }
+
+            discoveryActionCard(
+                title: isScanning ? "停止扫描" : "扫描附近设备",
+                subtitle: isScanning ? "搜索附近主机..." : "同账号 Mac / iPad",
+                icon: isScanning ? "stop.circle.fill" : "magnifyingglass",
+                isActive: isScanning,
+                isDisabled: !canScan
+            ) {
+                if isScanning {
+                    controller.monitor.stopScanning()
+                } else {
+                    controller.scanForNearbyHosts()
                 }
             }
         }
@@ -268,35 +342,111 @@ struct DevicesView: View {
         .opacity(isDisabled ? 0.45 : 1)
     }
 
-    // MARK: - Bluetooth Options
+    // MARK: - Pro Edition Showcase Section
 
-    private var bluetoothOptionsSection: some View {
-        Section("蓝牙选项") {
-            Toggle(isOn: $autoReconnectOnLaunch) {
-                Label("开启时自动恢复联机", systemImage: "bolt.horizontal.circle")
-            }
-            .onChange(of: autoReconnectOnLaunch) { _, enabled in
-                if enabled && !controller.hasActiveHost && !controller.isAdvertising {
-                    controller.start()
+    private var proCompanionPromoSection: some View {
+        let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
+        let champagne = Color(red: 0.95, green: 0.83, blue: 0.56)
+        return Section {
+            Button {
+                HapticFeedback.selection()
+                showProShowcase = true
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(LinearGradient(colors: [champagne, gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: "crown.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.black.opacity(0.82))
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("想要 120Hz 原生触控、中文直输与无线耳麦？")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                            Text("了解 BT 外设 Pro 电脑伴侣高速通道（USB / Wi-Fi / AWDL）")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    HStack(spacing: 6) {
+                        tagBadge("120Hz 触控", color: .cyan)
+                        tagBadge("中文/语音直输", color: .blue)
+                        tagBadge("无线耳麦", color: .teal)
+                        tagBadge("拍照/剪贴板", color: .purple)
+                    }
                 }
+                .padding(.vertical, 4)
             }
+            .buttonStyle(.plain)
+        } header: {
+            Text("升级推荐")
+        }
+    }
 
-            HStack(spacing: 8) {
-                Text("本机名称")
-                    .foregroundStyle(.secondary)
-                TextField("蓝牙显示名称", text: $draftDeviceName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .multilineTextAlignment(.trailing)
+    // MARK: - Collapsible Help & Bluetooth Options
 
-                Button("应用") {
-                    applyDeviceName()
+    private var helpAndAdvancedSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $showAdvancedOptions) {
+                Toggle(isOn: $autoReconnectOnLaunch) {
+                    Label("开启时自动恢复联机", systemImage: "bolt.horizontal.circle")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(draftDeviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                          || draftDeviceName == storedDeviceName)
+                .onChange(of: autoReconnectOnLaunch) { _, enabled in
+                    if enabled && !controller.hasActiveHost && !controller.isAdvertising {
+                        controller.start()
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Text("本机蓝牙名")
+                        .foregroundStyle(.secondary)
+                    TextField("蓝牙显示名称", text: $draftDeviceName)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .multilineTextAlignment(.trailing)
+
+                    Button("应用") {
+                        applyDeviceName()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(draftDeviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || draftDeviceName == storedDeviceName)
+                }
+            } label: {
+                Label("蓝牙名称与广播选项", systemImage: "gearshape")
+                    .font(.subheadline.weight(.medium))
             }
+
+            DisclosureGroup(isExpanded: $showPairingGuide) {
+                VStack(alignment: .leading, spacing: 8) {
+                    guideStep(1, "同 Apple 账户的 Mac / iPad：解锁目标设备，点「扫描附近设备」后在列表中点「连接」。")
+                    guideStep(2, "其他设备（Windows / Linux / Android / 异账号）：点「允许新设备配对」，在目标设备系统蓝牙设置中搜索「\(controller.peripheral.effectiveAdvertisedName)」并确认配对。")
+                    Text("提示：如果重装 App 后出现“对方显示已连上，但无法输入”，先点「重新同步连接」；若仍无反应，请在目标设备与 iPhone 系统蓝牙设置中同时忽略旧配对后重新配对。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                }
+                .padding(.vertical, 4)
+            } label: {
+                Label("配对帮助与排错指引", systemImage: "questionmark.circle")
+                    .font(.subheadline.weight(.medium))
+            }
+        } header: {
+            Text("更多选项与帮助")
         }
     }
 
@@ -455,23 +605,6 @@ struct DevicesView: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .disabled(!controller.isServiceReady || isBusyConnecting)
-        }
-    }
-
-    // MARK: - Pairing Instructions
-
-    private var pairingGuideSection: some View {
-        Section("配对指引") {
-            VStack(alignment: .leading, spacing: 8) {
-                guideStep(1, "同 Apple 账户的 Mac / iPad：解锁目标设备，点「扫描连接」后在列表中点「连接」。")
-                guideStep(2, "其他设备（Windows / Linux / Android / 异账号）：点「对外广播」，在目标设备系统蓝牙设置中搜索「\(controller.peripheral.effectiveAdvertisedName)」并确认配对。")
-                Text("提示：如果重装或强杀重启 App 后出现“对方显示已连上，但本机停在等待键鼠服务或无法输入”（尤其是 Android 平板），先点「同步」；若仍无反应，请在目标设备与 iPhone 系统蓝牙设置中**同时忽略旧配对**后，点「对外广播」重新配对。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
-            .padding(.vertical, 4)
         }
     }
 

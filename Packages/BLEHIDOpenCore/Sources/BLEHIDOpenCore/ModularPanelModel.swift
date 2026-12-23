@@ -1209,50 +1209,43 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         }
         let primaryMod = (deviceType == .windows ? KeyboardModifiers.leftControl : KeyboardModifiers.leftGUI).rawValue
         let widgets: [ModularWidgetPlacement] = [
-            // Row 0..4 (5×5): Full-width multi-touch Trackpad
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 5),
+            // Row 0..5 (5×6): Golden-ratio 50% full-width multi-touch Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
 
-            // Row 5 (5×1): Classic Mouse Left (2×1) | Middle Wheel (1×1) | Right (2×1)
-            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 2, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+            // Row 6 (5×1): Integrated Mouse Left (2×1) | Middle Wheel (1×1) | Right (2×1)
+            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 6: Feature Modules & Quick Tools
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.screenshot), row: 6, col: 2),
-            stableWidget(.shortcut(.spotlight), row: 6, col: 3),
-            stableWidget(.module(.openDevices), row: 6, col: 4),
-
-            // Row 7: High-frequency Shortcuts
-            stableWidget(.shortcut(.selectAll), row: 7, col: 0),
-            stableWidget(.shortcut(.copy), row: 7, col: 1),
-            stableWidget(.shortcut(.paste), row: 7, col: 2),
-            stableWidget(.shortcut(.cut), row: 7, col: 3),
+            // Row 7: Full Keyboard (2×1) + Essential Editing
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.copy), row: 7, col: 2),
+            stableWidget(.shortcut(.paste), row: 7, col: 3),
             stableWidget(.shortcut(.undo), row: 7, col: 4),
 
-            // Row 8: System & Quick Actions
+            // Row 8: System Navigation & Return / Backspace
             stableWidget(.shortcut(.appSwitch), row: 8, col: 0),
             stableWidget(.shortcut(.switchInputMethod), row: 8, col: 1),
             stableWidget(.module(.quickShortcutsMenu), row: 8, col: 2),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 8, col: 3),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4),
 
-            // Row 9: Navigation & Control keys
+            // Row 9: Control Keys + Inverted-T Up + Screenshot
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 9, col: 0),
             stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 9, col: 1),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 2),
             stableWidget(.plainModifier(primaryMod), row: 9, col: 3),
-            stableWidget(.shortcut(.showDesktop), row: 9, col: 4),
+            stableWidget(.shortcut(.screenshot), row: 9, col: 4),
 
-            // Row 10..11: Fn (1×2) + Arrows + Space (2×1) + Fixed 1×1 Customize at (11, 4)
+            // Row 10..11: Fn (1×2) + Inverted-T Left/Down/Right + Spotlight + Space + Devices + Fixed Customize at (11, 4)
             stableWidget(.plainFn, row: 10, col: 0, colSpan: 1, rowSpan: 2),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 10, col: 1),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 10, col: 2),
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 10, col: 3),
-            stableWidget(.media(.mute), row: 10, col: 4),
+            stableWidget(.shortcut(.spotlight), row: 10, col: 4),
 
             stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 11, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.redo), row: 11, col: 3)
+            stableWidget(.module(.openDevices), row: 11, col: 3)
         ]
 
         return ModularPanelPreset(

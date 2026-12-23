@@ -37,6 +37,7 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     public var onSystemPeerConnected: (@MainActor (UUID) -> Void)?
     public var onPeerNameUpdated: (@MainActor (UUID, String) -> Void)?
     public var onPeerSignalsUpdated: (@MainActor (UUID, HostDeviceSignals) -> Void)?
+    public var onCentralPoweredOn: (@MainActor () -> Void)?
 
     private static let appleServiceUUIDs: [CBUUID] = [
         CBUUID(string: "D0611E78-BBB4-4591-A5F8-487910AE4366"), // Apple Continuity
@@ -77,6 +78,25 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     /// Best-effort lookup of a peer's advertised or system-known Bluetooth name by UUID.
     /// On Apple devices, `CBCentral.identifier` often matches `CBPeripheral.identifier`
     /// for the same peer, allowing automatic host labeling.
+    private static let systemConnectedNameQueryServices: [CBUUID] = [
+        CBUUID(string: "180F"), // Battery Service
+        CBUUID(string: "180A"), // Device Information
+        CBUUID(string: "1805"), // Current Time Service
+        CBUUID(string: "D0611E78-BBB4-4591-A5F8-487910AE4366"), // Apple Continuity
+        CBUUID(string: "7905F431-B5CE-4E99-A40F-4B1E122D00D0"), // ANCS
+        CBUUID(string: "89D3502B-0F36-433A-8EF4-C502AD55F8DC")  // AMS
+    ]
+
+    private func seedConnectedPeripheralNames(from central: CBCentralManager) {
+        let connected = central.retrieveConnectedPeripherals(withServices: Self.systemConnectedNameQueryServices)
+        for peripheral in connected {
+            discoveredPeripherals[peripheral.identifier] = peripheral
+            if let name = peripheral.name, !name.isEmpty {
+                knownNames[peripheral.identifier] = name
+            }
+        }
+    }
+
     public func knownName(for identifier: UUID) -> String? {
         if let cached = knownNames[identifier], !cached.isEmpty {
             return cached
@@ -91,6 +111,12 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
             discoveredPeripherals[identifier] = retrieved
             knownNames[identifier] = name
             return name
+        }
+        if let centralManager, centralManager.state == .poweredOn {
+            seedConnectedPeripheralNames(from: centralManager)
+            if let cached = knownNames[identifier], !cached.isEmpty {
+                return cached
+            }
         }
         return nil
     }
@@ -231,6 +257,10 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
             lastError = "当前未发现该设备，请先点击「扫描附近设备」，或在目标设备蓝牙设置中连接。"
             return
         }
+        if BLEHostEligibilityPolicy.isUnsupportedHostName(peripheral.name ?? knownNames[deviceID]) {
+            lastError = "不支持将 Apple Watch 等穿戴设备作为受控主机。"
+            return
+        }
         guard !connectedPeerIDs.contains(deviceID), !connectingPeerIDs.contains(deviceID) else { return }
         discoveredPeripherals[deviceID] = peripheral
         lastError = nil
@@ -346,9 +376,11 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         state = central.state
         if central.state == .poweredOn {
+            seedConnectedPeripheralNames(from: central)
             #if os(iOS)
             registerWatchedConnectionEvents(on: central)
             #endif
+            onCentralPoweredOn?()
             if wantsCompanionScanWhenPoweredOn && !isScanning {
                 beginCompanionBeaconScan(using: central)
             }
@@ -401,6 +433,11 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
         guard isScanning else { return }
         let advertisedName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
         guard let name = advertisedName, !name.isEmpty else { return }
+        if BLEHostEligibilityPolicy.isUnsupportedHostName(name) {
+            knownNames[peripheral.identifier] = name
+            onPeerNameUpdated?(peripheral.identifier, name)
+            return
+        }
         knownNames[peripheral.identifier] = name
         onPeerNameUpdated?(peripheral.identifier, name)
         if manufacturerCompanyIDs[peripheral.identifier] != nil {
@@ -425,6 +462,15 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
         cancelConnectTimeout(for: peripheral.identifier)
         lastError = nil
         connectingPeerIDs.remove(peripheral.identifier)
+        let resolvedName = peripheral.name ?? knownNames[peripheral.identifier]
+        if BLEHostEligibilityPolicy.isUnsupportedHostName(resolvedName) {
+            if let resolvedName, !resolvedName.isEmpty {
+                knownNames[peripheral.identifier] = resolvedName
+                onPeerNameUpdated?(peripheral.identifier, resolvedName)
+            }
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
         connectedPeerIDs.insert(peripheral.identifier)
         if let name = peripheral.name, !name.isEmpty {
             knownNames[peripheral.identifier] = name
@@ -453,6 +499,9 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
         if let name = peripheral.name, !name.isEmpty {
             knownNames[peripheral.identifier] = name
             onPeerNameUpdated?(peripheral.identifier, name)
+        }
+        if BLEHostEligibilityPolicy.isUnsupportedHostName(peripheral.name ?? knownNames[peripheral.identifier]) {
+            return
         }
         switch event {
         case .peerConnected:

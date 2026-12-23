@@ -219,7 +219,7 @@ struct BLEAutoReconnectAndRoutingTests {
             ],
             focusedHostID: activeID,
             nearbyDevices: [
-                NearbyBLEDevice(id: bandWeakID, name: "Watch", rssi: -82, isConnectable: true),
+                NearbyBLEDevice(id: bandWeakID, name: "Nearby Laptop", rssi: -82, isConnectable: true),
                 NearbyBLEDevice(id: bandStrongID, name: "Xiaomi Band", rssi: -45, isConnectable: true),
                 NearbyBLEDevice(id: waitingHIDID, name: "Some BLE", rssi: -50, isConnectable: true, isConnected: true)
             ],
@@ -572,5 +572,87 @@ struct BLEAutoReconnectAndRoutingTests {
         controller.moveAbsolutePointer(normalizedX: 0.8, normalizedY: 0.2)
         #expect(controller.pressedMouseButtons.contains(.right))
         #expect(controller.absolutePointerX == 0.8)
+    }
+
+    @Test("BLEHostEligibilityPolicy blocks Apple Watch across discovery, known hosts, focus, and unified lists without false positives")
+    @MainActor
+    func appleWatchBlockedEverywhereWithoutFalsePositives() throws {
+        for name in [
+            "Apple Watch",
+            "Apple\u{00A0}Watch",
+            "魏建立’s Apple\u{00A0}Watch",
+            "小明的Apple\u{202F}Watch Ultra 2",
+            "JianliWei’s Apple Watch",
+            "Jianli's Apple Watch Ultra 2",
+            "小明的 Apple Watch Series 10",
+            "我的苹果手表",
+            "Jianli's Watch",
+            "Watch Ultra 2",
+            "Watch SE",
+            "我的手表",
+            "Watch7,4",
+            "Watch"
+        ] {
+            #expect(BLEHostEligibilityPolicy.isUnsupportedHostName(name))
+        }
+
+        for name in [
+            "MacBook Pro",
+            "Jianli's iPad Pro",
+            "DESKTOP-WIN11",
+            "Overwatch-PC",
+            "Nightwatch-Linux",
+            "OPPO Pad 3 Pro",
+            nil,
+            ""
+        ] {
+            #expect(!BLEHostEligibilityPolicy.isUnsupportedHostName(name))
+        }
+
+        let suite = "test.open.watch.block.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let watchID = UUID()
+        let macID = UUID()
+        let preSeeded = [
+            KnownHost(id: watchID, lastKnownName: "Jianli’s Apple Watch", lastConnectedAt: Date()),
+            KnownHost(id: macID, lastKnownName: "MacBook Pro", lastConnectedAt: Date().addingTimeInterval(-60))
+        ]
+        defaults.set(try JSONEncoder().encode(preSeeded), forKey: "ble.knownHosts")
+        defaults.set(watchID.uuidString, forKey: "ble.routing.focusedHostID")
+
+        let manager = BLEHIDPeripheralManager(defaults: defaults)
+        #expect(manager.knownHost(for: watchID) == nil)
+        #expect(manager.knownHost(for: macID) != nil)
+        #expect(manager.focusedHostID == nil)
+        #expect(manager.isUnsupportedHost(watchID))
+
+        let lateWatchID = UUID()
+        manager.rememberHost(lateWatchID, name: nil)
+        manager.updateKnownHostName(lateWatchID, name: "Apple Watch Ultra")
+        #expect(manager.knownHost(for: lateWatchID) == nil)
+        #expect(manager.isUnsupportedHost(lateWatchID))
+
+        let unnamedWatchID = UUID()
+        manager.rememberHost(unnamedWatchID, name: nil)
+        manager.purgeUnsupportedKnownHosts { id in
+            id == unnamedWatchID ? "Jianli’s Apple Watch" : "MacBook Pro"
+        }
+        #expect(manager.knownHost(for: unnamedWatchID) == nil)
+
+        let entries = UnifiedHostListBuilder.build(
+            knownHosts: manager.knownHosts,
+            connectedHosts: [],
+            focusedHostID: nil,
+            nearbyDevices: [
+                NearbyBLEDevice(id: watchID, name: "Jianli’s Apple Watch", rssi: -45, isConnectable: true, isConnected: true),
+                NearbyBLEDevice(id: macID, name: "MacBook Pro", rssi: -55, isConnectable: true, isConnected: false)
+            ],
+            connectingPeerIDs: [],
+            connectedPeerIDs: [watchID],
+            nameLookup: { $0 == watchID ? "Jianli’s Apple Watch" : "MacBook Pro" }
+        )
+        #expect(entries.map(\.id) == [macID])
     }
 }

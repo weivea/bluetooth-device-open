@@ -410,6 +410,47 @@ public struct UnifiedHostEntry: Identifiable, Sendable, Equatable {
     }
 }
 
+/// Pure eligibility policy blocking unsupported BLE wearables (specifically Apple Watch)
+/// that maintain a permanent system ACL link to iPhone and may subscribe to GATT/HID services,
+/// yet cannot be controlled as a Bluetooth HID keyboard, mouse, or gamepad host.
+public enum BLEHostEligibilityPolicy {
+    public static func isUnsupportedHostName(_ rawName: String?) -> Bool {
+        guard let raw = rawName else { return false }
+        // Normalize ALL Unicode whitespace (including U+00A0 NBSP used by iOS/watchOS in
+        // "Apple\u{00A0}Watch", U+202F narrow NBSP, and U+3000 fullwidth space) and curly quotes.
+        let normalized = raw
+            .lowercased()
+            .replacingOccurrences(of: #"[\s\p{Z}]+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "’", with: "'")
+            .replacingOccurrences(of: "‘", with: "'")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return false }
+
+        if normalized.contains("apple watch")
+            || normalized.contains("applewatch")
+            || normalized.contains("苹果手表")
+            || normalized.contains("iwatch") {
+            return true
+        }
+        // Apple hardware model identifier (e.g. "Watch7,4") or Watch Ultra / SE / Series naming
+        if normalized.range(of: #"\bwatch\s*(\d+,\d+|ultra|se|series\s*\d+|s\d{1,2})\b"#, options: .regularExpression) != nil {
+            return true
+        }
+        // Standalone "Watch" or possessive forms ("Jianli's Watch", "我的 Watch", "的手表")
+        // with optional trailing "(2)" / digits, without false-positiving on PCs like "Overwatch-PC" or "Nightwatch".
+        let strippedSuffix = normalized.replacingOccurrences(of: #"\s*(\(\d+\)|\d+)$"#, with: "", options: .regularExpression)
+        if strippedSuffix == "watch"
+            || strippedSuffix == "手表"
+            || strippedSuffix.hasSuffix("'s watch")
+            || strippedSuffix.hasSuffix("的 watch")
+            || strippedSuffix.hasSuffix("的watch")
+            || strippedSuffix.hasSuffix("手表") {
+            return true
+        }
+        return false
+    }
+}
+
 public enum UnifiedHostListBuilder {
     public static func build(
         knownHosts: [KnownHost],
@@ -429,10 +470,18 @@ public enum UnifiedHostListBuilder {
         allIDs.formUnion(connectingPeerIDs)
         allIDs.formUnion(nearbyDevices.filter { $0.isConnectable || $0.isConnected }.map(\.id))
 
-        let entries: [UnifiedHostEntry] = allIDs.map { id in
+        let entries: [UnifiedHostEntry] = allIDs.compactMap { id in
             let known = knownByID[id]
             let connected = connectedByID[id]
             let nearby = nearbyByID[id]
+
+            let resolvedName = [nearby?.name, nameLookup(id), known?.lastKnownName]
+                .compactMap { $0 }
+                .first { !$0.isEmpty }
+            if BLEHostEligibilityPolicy.isUnsupportedHostName(resolvedName) {
+                return nil
+            }
+
             let isSubscribed = connected?.isSubscribedToHID == true
             let isActive = isSubscribed && id == focusedHostID && connected?.isPaused == false
             let isConnecting = connectingPeerIDs.contains(id)
@@ -456,9 +505,6 @@ public enum UnifiedHostListBuilder {
                 state = .nearbyDiscovered
             }
 
-            let resolvedName = [nearby?.name, nameLookup(id), known?.lastKnownName]
-                .compactMap { $0 }
-                .first { !$0.isEmpty }
             let resolvedDeviceType = known?.deviceType ?? HostDeviceType.infer(fromName: resolvedName)
 
             return UnifiedHostEntry(
@@ -569,6 +615,7 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
 
     public var configuration: HIDDeviceConfiguration
     public var enableServiceChangedWorkaround: Bool = true
+    public var peerNameLookup: (@MainActor (UUID) -> String?)?
 
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "BLEHIDOpenCore",
@@ -612,6 +659,7 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     private var reconnectWatchdogTask: Task<Void, Never>?
     private var discoverableBadgeTask: Task<Void, Never>?
     private var peerSignalsByHostID: [UUID: HostDeviceSignals] = [:]
+    private var blockedUnsupportedHostIDs: Set<UUID> = []
 
     // GATT services
     private var batteryService: CBMutableService?
@@ -668,8 +716,22 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
         self.routingPreference = loaded
         self.focusedHostID = loaded.focusedHostID
         self.autoSelectFirstHost = defaults.object(forKey: Self.autoSelectDefaultsKey) as? Bool ?? true
-        self.knownHosts = Self.loadKnownHosts(from: defaults)
+        let rawKnownHosts = Self.loadKnownHosts(from: defaults)
+        let unsupportedIDs = Set(
+            rawKnownHosts
+                .filter { BLEHostEligibilityPolicy.isUnsupportedHostName($0.lastKnownName) }
+                .map(\.id)
+        )
+        self.knownHosts = rawKnownHosts.filter { !unsupportedIDs.contains($0.id) }
+        self.blockedUnsupportedHostIDs = unsupportedIDs
         super.init()
+        if !unsupportedIDs.isEmpty {
+            persistKnownHosts()
+            if let focused = routingPreference.focusedHostID, unsupportedIDs.contains(focused) {
+                routingPreference.focusedHostID = nil
+                persistRoutingPreference()
+            }
+        }
     }
 
     // MARK: - Lifecycle
@@ -1008,6 +1070,66 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
         reconcileInferredDeviceType(for: id, mergedSignals: merged)
     }
 
+    public func isUnsupportedHost(_ id: UUID, candidateName: String? = nil) -> Bool {
+        if blockedUnsupportedHostIDs.contains(id) {
+            return true
+        }
+        let resolvedName = candidateName
+            ?? peerNameLookup?(id)
+            ?? knownHost(for: id)?.lastKnownName
+        if BLEHostEligibilityPolicy.isUnsupportedHostName(resolvedName) {
+            blockedUnsupportedHostIDs.insert(id)
+            return true
+        }
+        return false
+    }
+
+    public func purgeUnsupportedKnownHosts(nameLookup: (UUID) -> String?) {
+        let candidateIDs = Set(knownHosts.map(\.id)).union(connectedHosts.map(\.id))
+        for id in candidateIDs {
+            let name = nameLookup(id) ?? knownHost(for: id)?.lastKnownName
+            if BLEHostEligibilityPolicy.isUnsupportedHostName(name) {
+                evictUnsupportedHost(id, name: name)
+            }
+        }
+    }
+
+    private func evictUnsupportedHost(_ id: UUID, name: String?) {
+        let newlyBlocked = blockedUnsupportedHostIDs.insert(id).inserted
+        let wasTracked = connectedHosts.contains { $0.id == id }
+            || knownHosts.contains { $0.id == id }
+            || routingPreference.focusedHostID == id
+        connectedHosts.removeAll { $0.id == id }
+        centralInstances.removeValue(forKey: id)
+        for key in subscribedByCharacteristic.keys {
+            subscribedByCharacteristic[key]?.remove(id)
+        }
+        pendingHostReleases.removeAll { $0.hostID == id }
+        serviceChangedArmedHosts.remove(id)
+        reportMapReadHosts.remove(id)
+        staleCacheRefreshedHosts.remove(id)
+        staleCacheCheckTasks[id]?.cancel()
+        staleCacheCheckTasks.removeValue(forKey: id)
+        peerServiceChangedTasks[id]?.cancel()
+        peerServiceChangedTasks.removeValue(forKey: id)
+        peerSignalsByHostID.removeValue(forKey: id)
+
+        if knownHosts.contains(where: { $0.id == id }) {
+            knownHosts.removeAll { $0.id == id }
+            persistKnownHosts()
+        }
+        if routingPreference.focusedHostID == id {
+            routingPreference.focusedHostID = nil
+            persistRoutingPreference()
+            if autoSelectFirstHost, let nextValid = connectedHosts.first(where: \.isSubscribedToHID) {
+                focusHost(nextValid.id)
+            }
+        }
+        if newlyBlocked || wasTracked {
+            recordLog("Host", "Blocked unsupported host \(shortID(id)) (\(name ?? "Apple Watch"))")
+        }
+    }
+
     public func rememberHost(
         _ id: UUID,
         name: String?,
@@ -1018,6 +1140,11 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
         let nonEmptyName = trimmed.flatMap { $0.isEmpty ? nil : $0 }
         let existingName = knownHost(for: id)?.lastKnownName
         let resolvedName = nonEmptyName ?? existingName
+
+        if isUnsupportedHost(id, candidateName: resolvedName) {
+            evictUnsupportedHost(id, name: resolvedName)
+            return
+        }
 
         var combinedSignals = signals ?? HostDeviceSignals()
         if combinedSignals.name == nil {
@@ -1056,6 +1183,10 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     public func updateKnownHostName(_ id: UUID, name: String?) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let nonEmptyName = trimmed, !nonEmptyName.isEmpty else { return }
+        if isUnsupportedHost(id, candidateName: nonEmptyName) {
+            evictUnsupportedHost(id, name: nonEmptyName)
+            return
+        }
         let merged = mergePeerSignals(HostDeviceSignals(name: nonEmptyName), for: id)
         guard let index = knownHosts.firstIndex(where: { $0.id == id }) else { return }
         let nextType: HostDeviceType? = knownHosts[index].isDeviceTypeUserSelected
@@ -1714,6 +1845,10 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     /// Android's `bta_hh_le` caches bonded CCCDs across iOS app restarts and sends zero ATT writes on
     /// reconnect until iOS emits a Service Changed indication over the live link.
     public func handleBLEPeerConnected(_ hostID: UUID, isExplicitConnect: Bool) {
+        if isUnsupportedHost(hostID) {
+            evictUnsupportedHost(hostID, name: peerNameLookup?(hostID))
+            return
+        }
         guard enableServiceChangedWorkaround, !isHostSubscribedToHID(hostID) else { return }
         if !isExplicitConnect && knownHost(for: hostID) == nil {
             return
@@ -2141,6 +2276,10 @@ extension BLEHIDPeripheralManager: @preconcurrency CBPeripheralManagerDelegate {
         central: CBCentral,
         didSubscribeTo characteristic: CBCharacteristic
     ) {
+        if isUnsupportedHost(central.identifier) {
+            evictUnsupportedHost(central.identifier, name: peerNameLookup?(central.identifier))
+            return
+        }
         ensureHostTracked(central)
         cancelReconnectWatchdog()
         let charID = ObjectIdentifier(characteristic)
@@ -2254,19 +2393,22 @@ extension BLEHIDPeripheralManager: @preconcurrency CBPeripheralManagerDelegate {
     }
 
     public func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
-        ensureHostTracked(request.central)
-        if request.characteristic.uuid == HIDUUID.reportMap {
-            reportMapReadHosts.insert(request.central.identifier)
-            staleCacheCheckTasks[request.central.identifier]?.cancel()
-            staleCacheCheckTasks.removeValue(forKey: request.central.identifier)
-            if let index = connectedHosts.firstIndex(where: { $0.id == request.central.identifier }) {
-                connectedHosts[index].hasReadReportMap = true
+        let ignored = isUnsupportedHost(request.central.identifier)
+        if !ignored {
+            ensureHostTracked(request.central)
+            if request.characteristic.uuid == HIDUUID.reportMap {
+                reportMapReadHosts.insert(request.central.identifier)
+                staleCacheCheckTasks[request.central.identifier]?.cancel()
+                staleCacheCheckTasks.removeValue(forKey: request.central.identifier)
+                if let index = connectedHosts.firstIndex(where: { $0.id == request.central.identifier }) {
+                    connectedHosts[index].hasReadReportMap = true
+                }
+                if request.offset == 0 {
+                    recordLog("GATT", "\(shortID(request.central.identifier)) read fresh Report Map (\(activeProfile.reportMap.count)B)")
+                }
             }
-            if request.offset == 0 {
-                recordLog("GATT", "\(shortID(request.central.identifier)) read fresh Report Map (\(activeProfile.reportMap.count)B)")
-            }
+            scheduleServiceChangedCheck(for: request.central.identifier)
         }
-        scheduleServiceChangedCheck(for: request.central.identifier)
         guard let value = resolveReadValue(for: request) else {
             peripheral.respond(to: request, withResult: .invalidAttributeValueLength)
             return
@@ -2281,6 +2423,9 @@ extension BLEHIDPeripheralManager: @preconcurrency CBPeripheralManagerDelegate {
 
     public func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         for request in requests {
+            if isUnsupportedHost(request.central.identifier) {
+                continue
+            }
             ensureHostTracked(request.central)
             scheduleServiceChangedCheck(for: request.central.identifier)
             processWriteRequest(request)

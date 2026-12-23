@@ -29,6 +29,7 @@ struct SettingsView: View {
     @AppStorage(AppSettingsKey.airMouseSmoothing) private var airMouseSmoothing = AppSettingsDefault.airMouseSmoothing
     @AppStorage(AppSettingsKey.airMouseShakeRecenter) private var airMouseShakeRecenter = AppSettingsDefault.airMouseShakeRecenter
     @AppStorage(AppSettingsKey.airMouseHoldToAim) private var airMouseHoldToAim = AppSettingsDefault.airMouseHoldToAim
+    @State private var showProShowcase = false
 
     var body: some View {
         if embeddedInSheet {
@@ -42,7 +43,48 @@ struct SettingsView: View {
     }
 
     private var settingsForm: some View {
-        Form {
+        let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
+        let champagne = Color(red: 0.95, green: 0.83, blue: 0.56)
+        return Form {
+            Section {
+                Button {
+                    HapticFeedback.selection()
+                    showProShowcase = true
+                } label: {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(LinearGradient(colors: [champagne, gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 38, height: 38)
+                            Image(systemName: "crown.fill")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.black.opacity(0.82))
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("探索 BT 外设 Pro")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.primary)
+                            Text("解锁 120Hz 原生触控、中文语音直输、无线耳麦与剪贴板/OCR")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Text("查看")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(gold.opacity(0.18)))
+                            .foregroundStyle(gold)
+                    }
+                    .padding(.vertical, 3)
+                }
+                .buttonStyle(.plain)
+            }
+
             Section("鼠标与触控板") {
                 VStack(alignment: .leading) {
                     HStack {
@@ -219,6 +261,9 @@ struct SettingsView: View {
             } footer: {
                 Text("蓝牙协议会根据当前控制面与目标主机自动选择（Mac / Win 自动支持桌面绝对空鼠与对应最佳手柄协议，iPad / Android 自动保持高兼容模式）。仅在极少数 BIOS 或严格主机上才需开启极简纯键鼠模式。")
             }
+        }
+        .sheet(isPresented: $showProShowcase) {
+            ProUpgradeShowcaseSheet(initialSlide: .comparison)
         }
     }
 }

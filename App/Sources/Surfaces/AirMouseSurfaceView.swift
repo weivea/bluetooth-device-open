@@ -1204,15 +1204,16 @@ struct AirMouseMiddleWheelPad: View {
                 .fill(
                     isHighlighted
                         ? Color.accentColor
-                        : (isScrolling ? Color.accentColor.opacity(0.16) : Color(uiColor: .secondarySystemBackground))
+                        : (isScrolling ? Color.accentColor.opacity(0.16) : Color(uiColor: .secondarySystemGroupedBackground))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .strokeBorder(
-                            (isHighlighted || isScrolling) ? Color.accentColor : Color(uiColor: .separator).opacity(0.4),
-                            lineWidth: (isHighlighted || isScrolling) ? 1.5 : 1
+                            (isHighlighted || isScrolling) ? Color.accentColor : Color(uiColor: .separator).opacity(0.30),
+                            lineWidth: (isHighlighted || isScrolling) ? 1.5 : 0.85
                         )
                 )
+                .shadow(color: Color.black.opacity(isHighlighted ? 0 : 0.055), radius: 2.5, x: 0, y: 1.2)
 
             if compact {
                 VStack(spacing: 3) {
@@ -1483,14 +1484,15 @@ struct AirMousePhysicalButton: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: icon != nil ? 18 : 14, style: .continuous)
-                .fill(highlighted ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
+                .fill(highlighted ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
                 .overlay(
                     RoundedRectangle(cornerRadius: icon != nil ? 18 : 14, style: .continuous)
                         .strokeBorder(
-                            highlighted ? Color.accentColor : Color(uiColor: .separator).opacity(0.4),
-                            lineWidth: highlighted ? 1.5 : 1
+                            highlighted ? Color.accentColor : Color(uiColor: .separator).opacity(0.30),
+                            lineWidth: highlighted ? 1.5 : 0.85
                         )
                 )
+                .shadow(color: Color.black.opacity(highlighted ? 0 : 0.055), radius: 2.5, x: 0, y: 1.2)
 
             VStack(spacing: 6) {
                 if let icon {
@@ -1511,6 +1513,8 @@ struct AirMousePhysicalButton: View {
             }
         }
         .frame(maxWidth: compact ? 80 : .infinity, maxHeight: .infinity)
+        .scaleEffect(highlighted ? 0.97 : 1.0)
+        .animation(.easeOut(duration: 0.09), value: highlighted)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active && isTouching {
                 isTouching = false

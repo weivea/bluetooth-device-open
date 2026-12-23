@@ -56,18 +56,24 @@ struct RemoteWorkspaceView: View {
         }
     }
 
+    private var isFullScreenGamepadActive: Bool {
+        _ = panelStore.version
+        return panelStore.preset(id: activeModularPresetID, for: resolvedDeviceType).fullScreenGamepadConsole != nil
+    }
+
     var body: some View {
         ZStack {
-            // Layer 0: Full-screen Unified 5×12 Modular Remote Control Canvas
+            // Layer 0: Full-screen Unified Adaptive Modular Remote Control Canvas on grouped tactile surface
             activeSurfaceView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
 
-            // Layer 1: Floating Overlay (draggable button + expandable quick panel)
+            // Layer 1: Quick Command Overlay (floating FAB only on full-screen gamepads; modular panels use fixed top-bar trigger)
             FloatingOverlayLayer(
                 panelStore: panelStore,
                 activeSurface: activeSurfaceBinding,
                 isMenuExpanded: $isMenuExpanded,
+                showsFloatingTrigger: isFullScreenGamepadActive,
                 onCreateCustomPanel: {
                     withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
                         isMenuExpanded = false
@@ -163,7 +169,13 @@ struct RemoteWorkspaceView: View {
         ModularPanelSurfaceView(
             panelStore: panelStore,
             activePresetID: activeModularPresetID,
+            isQuickMenuExpanded: isMenuExpanded,
             externalCreatePanelTrigger: $triggerCreateCustomPanel,
+            onToggleQuickMenu: {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                    isMenuExpanded.toggle()
+                }
+            },
             onSelectPreset: { presetID in
                 selectModularPreset(presetID)
             },

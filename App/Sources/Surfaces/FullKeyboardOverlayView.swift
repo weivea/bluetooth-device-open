@@ -54,6 +54,7 @@ struct FullKeyboardOverlayView: View {
     @AppStorage(AppSettingsKey.shortcutPlatform) private var shortcutPlatformRaw = AppSettingsDefault.shortcutPlatform
 
     @State private var isDirectKeyboardActive = false
+    @State private var showProChineseHook = false
 
     private var inputStyle: KeyboardInputStyle {
         KeyboardInputStyle(rawValue: inputStyleRaw) ?? .physicalBoard
@@ -114,6 +115,12 @@ struct FullKeyboardOverlayView: View {
         .onChange(of: inputStyleRaw) { _, newRaw in
             let next = KeyboardInputStyle(rawValue: newRaw) ?? .physicalBoard
             isDirectKeyboardActive = (next == .systemDirect)
+        }
+        .sheet(isPresented: $showProChineseHook) {
+            ProUpgradeShowcaseSheet(
+                initialSlide: .directChineseTyping,
+                triggeredFeatureName: "中文与语音听写直输"
+            )
         }
     }
 
@@ -251,6 +258,25 @@ struct FullKeyboardOverlayView: View {
             }
 
             Spacer(minLength: 4)
+
+            // Tasteful Pro feature hook right where users wish for native Chinese & Voice Dictation typing
+            Button {
+                HapticFeedback.selection()
+                showProChineseHook = true
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 9, weight: .bold))
+                    Text("中文直输")
+                        .font(.caption2.weight(.bold))
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 30)
+                .background(Capsule().fill(Color(red: 0.84, green: 0.67, blue: 0.34).opacity(0.16)))
+                .foregroundStyle(Color(red: 0.72, green: 0.54, blue: 0.18))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("了解 BT 外设 Pro 中文与语音直输功能")
 
             // Compact single-pill style toggle (~74pt instead of 146pt segmented control!)
             Button {
