@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 
 /// Dual-purpose Media Remote + Presentation Clicker surface (Layer 0).

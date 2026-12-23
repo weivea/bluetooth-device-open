@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import Foundation
 import Testing
 
@@ -259,37 +259,53 @@ struct ComboShortcutBarTests {
 
         let store = ModularPanelStore(defaults: defaults)
 
-        // 1. All 6 built-in presets (Combo, AirMouse, MediaPresenter + 3 full-screen landscape Console Gamepads)
+        // 1. All 10 built-in presets (Portrait & Landscape Combo/AirMouse, MediaPresenter + 5 full-screen Console Gamepads)
         for os in HostDeviceType.allCases {
             let combo = store.preset(id: ModularPanelPreset.comboBuiltInID, for: os)
+            let comboLand = store.preset(id: ModularPanelPreset.comboLandscapeBuiltInID, for: os)
             let air = store.preset(id: ModularPanelPreset.airMouseBuiltInID, for: os)
+            let airLand = store.preset(id: ModularPanelPreset.airMouseLandscapeBuiltInID, for: os)
             let media = store.preset(id: ModularPanelPreset.mediaPresenterBuiltInID, for: os)
             let xbox = store.preset(id: ModularPanelPreset.xboxGamepadBuiltInID, for: os)
             let nintendo = store.preset(id: ModularPanelPreset.switchGamepadBuiltInID, for: os)
+            let joyConL = store.preset(id: ModularPanelPreset.joyConLeftGamepadBuiltInID, for: os)
+            let joyConR = store.preset(id: ModularPanelPreset.joyConRightGamepadBuiltInID, for: os)
             let psp = store.preset(id: ModularPanelPreset.pspGamepadBuiltInID, for: os)
 
             #expect(combo.hasTrackpadWidget)
+            #expect(comboLand.hasTrackpadWidget && comboLand.effectiveOrientationLock == .landscape)
+            #expect(comboLand.gridColumns == 12 && comboLand.gridRows == 5)
             #expect(combo.widgets.contains { $0.item == .module(.fullKeyboard) })
             #expect(combo.widgets.contains { $0.item == .module(.openDevices) })
             #expect(!combo.requiresAirMouseSensor && !combo.requiresGamepadCapability && !combo.requiresLandscapeOnly)
             #expect(air.requiresAirMouseSensor && !air.hasTrackpadWidget && !air.requiresGamepadCapability)
+            #expect(airLand.requiresAirMouseSensor && !airLand.hasTrackpadWidget && airLand.effectiveOrientationLock == .landscape)
+            #expect(airLand.gridColumns == 12 && airLand.gridRows == 5)
             #expect(air.widgets.contains { $0.item == .module(.fullKeyboard) })
             #expect(air.widgets.contains { $0.item == .module(.openDevices) })
             #expect(!media.requiresAirMouseSensor && !media.requiresGamepadCapability)
 
             #expect(xbox.fullScreenGamepadConsole == .xboxController && xbox.requiresLandscapeOnly)
             #expect(nintendo.fullScreenGamepadConsole == .switchJoyConController && nintendo.requiresLandscapeOnly)
+            #expect(joyConL.fullScreenGamepadConsole == .joyConLeftController && joyConL.requiresLandscapeOnly)
+            #expect(joyConR.fullScreenGamepadConsole == .joyConRightController && joyConR.requiresLandscapeOnly)
             #expect(psp.fullScreenGamepadConsole == .pspController && psp.requiresLandscapeOnly)
 
-            for preset in [combo, air, media] {
-                #expect(preset.widget(atRow: ModularPanelPreset.customizeRow, col: ModularPanelPreset.customizeCol) == nil)
+            for preset in [combo, comboLand, air, airLand, media] {
+                #expect(preset.widget(atRow: preset.customizeRow, col: preset.customizeCol) == nil)
                 for i in 0..<preset.widgets.count {
+                    #expect(preset.isValidRect(
+                        row: preset.widgets[i].row,
+                        col: preset.widgets[i].col,
+                        colSpan: preset.widgets[i].colSpan,
+                        rowSpan: preset.widgets[i].rowSpan
+                    ))
                     for j in (i + 1)..<preset.widgets.count {
                         #expect(!preset.widgets[i].overlaps(preset.widgets[j]))
                     }
                 }
             }
-            for consolePreset in [xbox, nintendo, psp] {
+            for consolePreset in [xbox, nintendo, joyConL, joyConR, psp] {
                 #expect(consolePreset.widgets.count == 1)
                 #expect(consolePreset.widgets[0].colSpan == ModularPanelPreset.columns)
                 #expect(consolePreset.widgets[0].rowSpan == ModularPanelPreset.rows)
@@ -338,5 +354,190 @@ struct ComboShortcutBarTests {
         // Built-in presets cannot be deleted.
         reloaded.deleteCustomPreset(id: ModularPanelPreset.comboBuiltInID, for: .macOS)
         #expect(reloaded.presets(for: .macOS).contains(where: { $0.id == ModularPanelPreset.comboBuiltInID }))
+    }
+
+    @Test("Custom panels lock orientation immutably at creation time and support snapshot rollback on cancel")
+    @MainActor
+    func customPanelOrientationLockAndCancelRollback() throws {
+        let suite = "test.custom.orientation.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = ModularPanelStore(defaults: defaults)
+
+        let portraitCustom = store.createCustomPreset(
+            name: "竖屏工具台",
+            duplicating: nil,
+            orientation: .portrait,
+            for: .macOS
+        )
+        #expect(portraitCustom.lockedOrientation == .portrait)
+        #expect(portraitCustom.effectiveOrientationLock == .portrait)
+        #expect(!portraitCustom.requiresLandscapeOnly)
+
+        let landscapeCustom = store.createCustomPreset(
+            name: "横屏剪辑台",
+            duplicating: nil,
+            orientation: .landscape,
+            for: .macOS
+        )
+        #expect(landscapeCustom.lockedOrientation == .landscape)
+        #expect(landscapeCustom.effectiveOrientationLock == .landscape)
+        #expect(landscapeCustom.requiresLandscapeOnly)
+        #expect(landscapeCustom.gridColumns == 12)
+        #expect(landscapeCustom.gridRows == 5)
+        #expect(landscapeCustom.customizeRow == 4 && landscapeCustom.customizeCol == 11)
+        #expect(landscapeCustom.widget(atRow: 4, col: 11) == nil)
+
+        // Adaptive grid dimensions across iPhone portrait/landscape, iPad portrait/landscape, and Duo/foldable screens.
+        let iPhonePortrait = ModularPanelGridDimensions.recommended(canvasWidth: 373, canvasHeight: 720, orientation: .portrait)
+        #expect(iPhonePortrait == ModularPanelGridDimensions(columns: 5, rows: 12))
+        let iPhoneLandscape = ModularPanelGridDimensions.recommended(canvasWidth: 373, canvasHeight: 720, orientation: .landscape)
+        #expect(iPhoneLandscape == ModularPanelGridDimensions(columns: 12, rows: 5))
+        let iPhoneLandscapeWide = ModularPanelGridDimensions.recommended(canvasWidth: 714, canvasHeight: 330, orientation: .landscape)
+        #expect(iPhoneLandscapeWide == ModularPanelGridDimensions(columns: 12, rows: 5))
+        let iPadPortrait = ModularPanelGridDimensions.recommended(canvasWidth: 800, canvasHeight: 1080, orientation: .portrait)
+        #expect(iPadPortrait.columns >= 8 && iPadPortrait.rows >= 11 && iPadPortrait.rows > iPadPortrait.columns)
+        let iPadLandscape = ModularPanelGridDimensions.recommended(canvasWidth: 800, canvasHeight: 1080, orientation: .landscape)
+        #expect(iPadLandscape.columns >= 11 && iPadLandscape.rows >= 8 && iPadLandscape.columns > iPadLandscape.rows)
+        let duoScreen = ModularPanelGridDimensions.recommended(canvasWidth: 640, canvasHeight: 720, orientation: .portrait)
+        #expect(duoScreen.columns >= 6 && duoScreen.rows >= 7)
+
+        // Duplicating a 5×12 portrait panel into a 12×5 landscape custom panel repacks widgets without collisions or reserved-cell overlap.
+        let duplicatedToLandscape = store.createCustomPreset(
+            name: "横屏键鼠台",
+            duplicating: ModularPanelPreset.comboBuiltInID,
+            orientation: .landscape,
+            gridDimensions: .defaultLandscape,
+            for: .macOS
+        )
+        #expect(duplicatedToLandscape.gridColumns == 12 && duplicatedToLandscape.gridRows == 5)
+        #expect(!duplicatedToLandscape.widgets.isEmpty)
+        #expect(duplicatedToLandscape.widget(atRow: 4, col: 11) == nil)
+        for i in 0..<duplicatedToLandscape.widgets.count {
+            let w = duplicatedToLandscape.widgets[i]
+            #expect(duplicatedToLandscape.isValidRect(row: w.row, col: w.col, colSpan: w.colSpan, rowSpan: w.rowSpan))
+            for j in (i + 1)..<duplicatedToLandscape.widgets.count {
+                #expect(!w.overlaps(duplicatedToLandscape.widgets[j]))
+            }
+        }
+
+        // Duplicating a full-screen gamepad forces landscape orientation even if portrait was passed.
+        let duplicatedPad = store.createCustomPreset(
+            name: "我的手柄",
+            duplicating: ModularPanelPreset.xboxGamepadBuiltInID,
+            orientation: .portrait,
+            for: .macOS
+        )
+        #expect(duplicatedPad.lockedOrientation == .landscape)
+        #expect(duplicatedPad.effectiveOrientationLock == .landscape)
+
+        // Persists orientation lock across reloads.
+        let reloaded = ModularPanelStore(defaults: defaults)
+        #expect(reloaded.preset(id: portraitCustom.id, for: .macOS).effectiveOrientationLock == .portrait)
+        #expect(reloaded.preset(id: landscapeCustom.id, for: .macOS).effectiveOrientationLock == .landscape)
+
+        // Built-in Combo / AirMouse / MediaPresenter panels are fixed to portrait, while consoles stay landscape.
+        #expect(reloaded.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS).effectiveOrientationLock == .portrait)
+        #expect(reloaded.preset(id: ModularPanelPreset.airMouseBuiltInID, for: .macOS).effectiveOrientationLock == .portrait)
+        #expect(reloaded.preset(id: ModularPanelPreset.mediaPresenterBuiltInID, for: .macOS).effectiveOrientationLock == .portrait)
+        #expect(reloaded.preset(id: ModularPanelPreset.xboxGamepadBuiltInID, for: .macOS).effectiveOrientationLock == .landscape)
+
+        // Snapshot rollback restores exact pre-edit widget layout cleanly (used by edit-mode Cancel).
+        let snapshot = reloaded.preset(id: portraitCustom.id, for: .macOS)
+        reloaded.updatePreset(id: portraitCustom.id, for: .macOS) { preset in
+            _ = preset.insert(.shortcut(.copy), atRow: 8, col: 0)
+        }
+        #expect(reloaded.preset(id: portraitCustom.id, for: .macOS).widgets.count == snapshot.widgets.count + 1)
+        reloaded.restorePreset(snapshot, for: .macOS)
+        #expect(reloaded.preset(id: portraitCustom.id, for: .macOS) == snapshot)
+
+        // Legacy custom panel JSON without lockedOrientation decodes safely to portrait.
+        let legacyJSON = """
+        {"id":"custom.legacy","name":"旧面板","systemImage":"square.grid.2x2.fill","isBuiltIn":false,"widgets":[]}
+        """
+        let decodedLegacy = try JSONDecoder().decode(ModularPanelPreset.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.lockedOrientation == .portrait)
+        #expect(decodedLegacy.effectiveOrientationLock == .portrait)
+    }
+
+    @Test("Expanded screen class (iPhone Duo unfolded & iPad) uses balanced 8×10 / 10×7 presets isolated from compact")
+    @MainActor
+    func expandedScreenClassPresetsAndStoreIsolation() {
+        // Screen classification across standard iPhone, Duo folded, Duo unfolded, and iPad.
+        #expect(ModularScreenClass.classify(canvasWidth: 393, canvasHeight: 852) == .compact)
+        #expect(ModularScreenClass.classify(canvasWidth: 466, canvasHeight: 678) == .compact)
+        #expect(ModularScreenClass.classify(canvasWidth: 669, canvasHeight: 951) == .expanded)
+        #expect(ModularScreenClass.classify(canvasWidth: 951, canvasHeight: 669) == .expanded)
+        #expect(ModularScreenClass.classify(canvasWidth: 820, canvasHeight: 1180) == .expanded)
+
+        for device in HostDeviceType.allCases {
+            let portraitPresets = [
+                ModularPanelPreset.defaultComboPreset(for: device, screenClass: .expanded),
+                ModularPanelPreset.defaultAirMousePreset(for: device, screenClass: .expanded),
+                ModularPanelPreset.defaultMediaPresenterPreset(for: device, screenClass: .expanded)
+            ]
+            for preset in portraitPresets {
+                #expect(preset.gridColumns == 8)
+                #expect(preset.gridRows == 10)
+                #expect(preset.effectiveOrientationLock == .portrait)
+                #expect(preset.widget(atRow: preset.customizeRow, col: preset.customizeCol) == nil)
+                for i in 0..<preset.widgets.count {
+                    let w = preset.widgets[i]
+                    #expect(preset.isValidRect(row: w.row, col: w.col, colSpan: w.colSpan, rowSpan: w.rowSpan))
+                    for j in (i + 1)..<preset.widgets.count {
+                        #expect(!w.overlaps(preset.widgets[j]))
+                    }
+                }
+            }
+
+            let landscapePresets = [
+                ModularPanelPreset.defaultComboLandscapePreset(for: device, screenClass: .expanded),
+                ModularPanelPreset.defaultAirMouseLandscapePreset(for: device, screenClass: .expanded)
+            ]
+            for preset in landscapePresets {
+                #expect(preset.gridColumns == 10)
+                #expect(preset.gridRows == 7)
+                #expect(preset.effectiveOrientationLock == .landscape)
+                #expect(preset.widget(atRow: preset.customizeRow, col: preset.customizeCol) == nil)
+                for i in 0..<preset.widgets.count {
+                    let w = preset.widgets[i]
+                    #expect(preset.isValidRect(row: w.row, col: w.col, colSpan: w.colSpan, rowSpan: w.rowSpan))
+                    for j in (i + 1)..<preset.widgets.count {
+                        #expect(!w.overlaps(preset.widgets[j]))
+                    }
+                }
+            }
+        }
+
+        // Store isolates compact (folded Duo / iPhone) vs expanded (unfolded Duo / iPad) seamlessly.
+        let suite = "test.screenclass.isolation.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = ModularPanelStore(defaults: defaults)
+        #expect(store.activeScreenClass == .compact)
+        #expect(store.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS).gridColumns == 5)
+
+        store.updateScreenClass(canvasWidth: 669, canvasHeight: 951)
+        #expect(store.activeScreenClass == .expanded)
+        #expect(store.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS).gridColumns == 8)
+        #expect(store.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS).gridRows == 10)
+        #expect(store.preset(id: ModularPanelPreset.comboLandscapeBuiltInID, for: .macOS).gridColumns == 10)
+        #expect(store.preset(id: ModularPanelPreset.comboLandscapeBuiltInID, for: .macOS).gridRows == 7)
+
+        let expandedCustom = store.createCustomPreset(name: "展开大屏台", orientation: .portrait, for: .macOS)
+        #expect(expandedCustom.gridColumns == 8 && expandedCustom.gridRows == 10)
+        #expect(store.customPresets(for: .macOS).count == 1)
+
+        // Folding back to Duo cover display restores compact 5×12 without losing expanded custom panel.
+        store.updateScreenClass(canvasWidth: 466, canvasHeight: 678)
+        #expect(store.activeScreenClass == .compact)
+        #expect(store.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS).gridColumns == 5)
+        #expect(store.customPresets(for: .macOS).isEmpty)
+
+        // Unfolding again brings back the saved expanded custom panel.
+        store.updateScreenClass(canvasWidth: 669, canvasHeight: 951)
+        #expect(store.customPresets(for: .macOS).count == 1)
     }
 }

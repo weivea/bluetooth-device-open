@@ -1,5 +1,5 @@
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Report Notification Queue")
 struct ReportNotificationQueueTests {

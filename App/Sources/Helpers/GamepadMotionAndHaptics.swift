@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import Combine
 import CoreHaptics
 import CoreMotion

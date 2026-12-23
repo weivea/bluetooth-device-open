@@ -43,7 +43,6 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
         CBUUID(string: "7905F431-B5CE-4E99-A40F-4B1E122D00D0"), // ANCS
         CBUUID(string: "89D3502B-0F36-433A-8EF4-C502AD55F8DC")  // AMS
     ]
-    private static let restoreIdentifier = "bluetooth-devices.ble.central"
     private static let autoStopScanNanoseconds: UInt64 = 15_000_000_000
     private static let connectTimeoutNanoseconds: UInt64 = 15_000_000_000
     private static let companionScanWindowNanoseconds: UInt64 = 25_000_000_000
@@ -52,7 +51,7 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     private static let companionPeerCooldownSeconds: TimeInterval = 20.0
 
     private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "BLEHIDCore",
+        subsystem: Bundle.main.bundleIdentifier ?? "BLEHIDOpenCore",
         category: "BLEConnectionMonitor"
     )
     private var centralManager: CBCentralManager?
@@ -137,15 +136,18 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
     }
     #endif
 
+    /// Central manager options for foreground-only builds (must NOT pass `CBCentralManagerOptionRestoreIdentifierKey`
+    /// without `UIBackgroundModes: bluetooth-central`, or CoreBluetooth aborts with `NSInternalInconsistencyException`).
+    nonisolated public static func centralManagerInitOptions() -> [String: Any] {
+        [CBCentralManagerOptionShowPowerAlertKey: true]
+    }
+
     public func start() {
         guard centralManager == nil else { return }
         centralManager = CBCentralManager(
             delegate: self,
             queue: nil,
-            options: [
-                CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier,
-                CBCentralManagerOptionShowPowerAlertKey: true
-            ]
+            options: Self.centralManagerInitOptions()
         )
     }
 

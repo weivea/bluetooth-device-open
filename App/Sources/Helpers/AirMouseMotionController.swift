@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import Combine
 import CoreMotion
 import Foundation
@@ -117,6 +117,7 @@ final class AirMouseMotionController: ObservableObject {
         }
 
         processor.reset()
+        syncInterfaceOrientation()
         lastSentQuantizedX = nil
         lastSentQuantizedY = nil
         motionManager.deviceMotionUpdateInterval = 1.0 / 100.0
@@ -246,11 +247,41 @@ final class AirMouseMotionController: ObservableObject {
 
     // MARK: - Private Sample Processing
 
+    private func currentAirMouseOrientation() -> AirMouseDeviceOrientation? {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })
+            ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return nil
+        }
+        switch scene.effectiveGeometry.interfaceOrientation {
+        case .portrait:
+            return .portrait
+        case .landscapeLeft:
+            return .landscapeLeft
+        case .landscapeRight:
+            return .landscapeRight
+        case .portraitUpsideDown:
+            return .portraitUpsideDown
+        default:
+            return nil
+        }
+    }
+
+    private func syncInterfaceOrientation() {
+        if let resolved = currentAirMouseOrientation(), processor.configuration.orientation != resolved {
+            processor.configuration.orientation = resolved
+            lastSentQuantizedX = nil
+            lastSentQuantizedY = nil
+        }
+    }
+
     private func processSample(_ motion: CMDeviceMotion) {
         guard UIApplication.shared.applicationState == .active else {
             stop()
             return
         }
+        syncInterfaceOrientation()
         lastMotionTimestamp = motion.timestamp
         let q = motion.attitude.quaternion
         let r = motion.rotationRate

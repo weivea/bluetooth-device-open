@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Mouse Report Encoding")
 struct MouseReportTests {

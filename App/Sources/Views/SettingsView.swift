@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 import UIKit
 
@@ -7,7 +7,7 @@ struct SettingsView: View {
 
     @EnvironmentObject private var controller: HIDDeviceController
 
-    @AppStorage(AppSettingsKey.hidProfileKind) private var hidProfileKindRaw = AppSettingsDefault.hidProfileKind
+    @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
     @AppStorage(AppSettingsKey.fabDockEdge) private var fabDockEdge = AppSettingsDefault.fabDockEdge
     @AppStorage(AppSettingsKey.fabEdgeFraction) private var fabEdgeFraction = AppSettingsDefault.fabEdgeFraction
     @AppStorage(AppSettingsKey.cursorSensitivity) private var cursorSensitivity = AppSettingsDefault.cursorSensitivity
@@ -43,22 +43,6 @@ struct SettingsView: View {
 
     private var settingsForm: some View {
         Form {
-            Section {
-                Picker("蓝牙外设形态", selection: $hidProfileKindRaw) {
-                    ForEach(HIDDeviceProfileKind.allCases) { kind in
-                        Text(kind.displayName).tag(kind.rawValue)
-                    }
-                }
-                .onChange(of: hidProfileKindRaw) { _, newValue in
-                    guard let kind = HIDDeviceProfileKind(rawValue: newValue) else { return }
-                    controller.switchProfile(kind)
-                }
-            } header: {
-                Text("蓝牙外设 Profile")
-            } footer: {
-                Text("默认「全平台键鼠与媒体」完美兼容 iPad、Mac、Windows 与 Linux；如需在 Mac/Win 上体验「绝对指哪打哪空鼠」，可切至「桌面增强」；进入游戏手柄时会自动切至无冲突的「纯游戏手柄」协议。")
-            }
-
             Section("鼠标与触控板") {
                 VStack(alignment: .leading) {
                     HStack {
@@ -138,7 +122,7 @@ struct SettingsView: View {
             } header: {
                 Text("飞行键鼠 · 陀螺仪空鼠")
             } footer: {
-                Text("「指哪打哪 · 绝对」使用 BLE HID Report ID 8（0..32767）绕过系统指针加速度，首次升级后需在主机端忽略并重新配对一次即可生效；多显示器场景可随时切至「多屏 · 相对」模式。")
+                Text("连接 Mac / Windows 时可自动使用「指哪打哪 · 绝对」指向；连接 iPad / Android 时自动使用「多屏 · 相对」模式。")
             }
 
             Section {
@@ -201,7 +185,16 @@ struct SettingsView: View {
                 Toggle("按键触觉反馈", isOn: $hapticsEnabled)
             }
 
-            Section("诊断与信息") {
+            Section {
+                Toggle("极简纯键鼠兼容模式（不含媒体键）", isOn: $strictKeyboardMouseOnly)
+
+                HStack {
+                    Text("当前自动适配协议")
+                    Spacer()
+                    Text(controller.activeProfile.kind.shortName)
+                        .foregroundStyle(.secondary)
+                }
+
                 HStack {
                     Text("上报电量")
                     Spacer()
@@ -221,6 +214,10 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+            } header: {
+                Text("高级兼容与诊断")
+            } footer: {
+                Text("蓝牙协议会根据当前控制面与目标主机自动选择（Mac / Win 自动支持桌面绝对空鼠与对应最佳手柄协议，iPad / Android 自动保持高兼容模式）。仅在极少数 BIOS 或严格主机上才需开启极简纯键鼠模式。")
             }
         }
     }

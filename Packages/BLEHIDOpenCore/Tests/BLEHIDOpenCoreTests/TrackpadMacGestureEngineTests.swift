@@ -1,5 +1,5 @@
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Mac Trackpad Gesture Engine")
 struct TrackpadMacGestureEngineTests {

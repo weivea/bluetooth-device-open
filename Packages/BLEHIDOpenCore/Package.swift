@@ -2,24 +2,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "BLEHIDCore",
+    name: "BLEHIDOpenCore",
     platforms: [
         .iOS(.v16),
         .macOS(.v13)
     ],
     products: [
         .library(
-            name: "BLEHIDCore",
-            targets: ["BLEHIDCore"]
+            name: "BLEHIDOpenCore",
+            targets: ["BLEHIDOpenCore"]
         )
     ],
     targets: [
         .target(
-            name: "BLEHIDCore"
+            name: "BLEHIDOpenCore"
         ),
         .testTarget(
-            name: "BLEHIDCoreTests",
-            dependencies: ["BLEHIDCore"]
+            name: "BLEHIDOpenCoreTests",
+            dependencies: ["BLEHIDOpenCore"]
         )
     ]
 )

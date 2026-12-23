@@ -21,7 +21,7 @@
 - **自由排版与多面板预设**：除内置预设外，所有面板组件（触控板、空鼠指示板、鼠标键、快捷键、物理按键、媒体键）均可在 5×12 网格上自由增删、拖放与 `A×B` 尺寸缩放；支持自定义新面板并按主机操作系统隔离保存。
 - **可拖动悬浮控制层**：轻点展开毛玻璃快捷面板，自由切换控制面、主机焦点与灵敏度，拖动可吸附至屏幕四边。
 
-### 2. 标准 BLE HID 协议栈（`Packages/BLEHIDCore`）
+### 2. 标准 BLE HID 协议栈（`Packages/BLEHIDOpenCore`）
 内置 **5 种 HID Profile**：
 - **全平台键鼠与媒体（`universalComposite`，默认）**：键盘 + 相对鼠标 + 电池 + 16-bit Consumer Media，兼顾 iPadOS / macOS / Windows / Linux / Android 兼容性（Keyboard 置于 Mouse 之前，确保 iPadOS `backboardd` 正确接管系统快捷键）。
 - **桌面增强（`desktopProComposite`）**：面向 macOS / Windows，完整暴露相对鼠标、16-bit 绝对指针（Report ID 8）与 SDL3 标准游戏手柄。
@@ -45,7 +45,7 @@ bluetooth-device-open/
 ├── project.yml                         # XcodeGen 工程配置（iOS Target: BluetoothDevicesOpen）
 ├── scripts/generate.sh                 # 生成 BluetoothDevicesOpen.xcodeproj
 ├── Packages/
-│   └── BLEHIDCore/                     # 纯 Swift BLE HID 协议栈、手势与体感解算引擎（含单元测试）
+│   └── BLEHIDOpenCore/                     # 纯 Swift BLE HID 协议栈、手势与体感解算引擎（含单元测试）
 ├── App/                                # iOS 17+ SwiftUI 应用（BT 外设 · 纯前台模式）
 ├── WindowsCompanion/                   # Windows 10/11 .NET 8 蓝牙重连守护程序（含 xUnit 测试）
 ├── docs/
@@ -65,7 +65,7 @@ bluetooth-device-open/
 
 ### 运行核心单元测试
 ```bash
-swift test --package-path Packages/BLEHIDCore
+swift test --package-path Packages/BLEHIDOpenCore
 ```
 
 ### 生成 Xcode 工程并构建

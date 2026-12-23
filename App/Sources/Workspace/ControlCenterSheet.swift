@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 
 /// Unified modal sheet hosting Bluetooth Connections and App Settings,

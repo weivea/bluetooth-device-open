@@ -1,6 +1,7 @@
+import CoreBluetooth
 import Foundation
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("BLE Foreground Auto-Reconnect & Persistent Host Routing")
 struct BLEAutoReconnectAndRoutingTests {
@@ -528,6 +529,13 @@ struct BLEAutoReconnectAndRoutingTests {
         let withAddedHost = BLEConnectionMonitor.canonicalWatchedPeerIDs([hostB, hostC, hostA])
         #expect(withAddedHost != order1)
         #expect(withAddedHost == [hostA, hostB, hostC])
+    }
+
+    @Test("Foreground-only BLEConnectionMonitor omits CBCentralManagerOptionRestoreIdentifierKey")
+    func centralManagerOptionsOmitBackgroundRestoreIdentifier() {
+        let options = BLEConnectionMonitor.centralManagerInitOptions()
+        #expect(options[CBCentralManagerOptionRestoreIdentifierKey] == nil)
+        #expect((options[CBCentralManagerOptionShowPowerAlertKey] as? Bool) == true)
     }
 
     @Test("HIDDeviceController releases active inputs and suspends mouse, keyboard, and gamepad input while backgrounded")

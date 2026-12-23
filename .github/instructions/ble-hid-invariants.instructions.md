@@ -1,11 +1,11 @@
 ---
 description: Mandatory BLE HID over GATT (HOGP), iOS CoreBluetooth, Windows, Android/ColorOS, iPadOS, and macOS protocol invariants and debugging patterns for BluetoothDevices.
-applyTo: 'Packages/BLEHIDCore/**,App/Sources/**'
+applyTo: 'Packages/BLEHIDOpenCore/**,App/Sources/**'
 ---
 
 # BLE HID Cross-Platform Invariants
 
-Every constraint below was discovered through real-device testing and packet-level traces (`btsnoop`, Windows Event Log/PnP, iPadOS `log collect`). Treat them as non-negotiable guardrails when editing `Packages/BLEHIDCore` or `App/Sources`.
+Every constraint below was discovered through real-device testing and packet-level traces (`btsnoop`, Windows Event Log/PnP, iPadOS `log collect`). Treat them as non-negotiable guardrails when editing `Packages/BLEHIDOpenCore` or `App/Sources`.
 
 ## 1. iOS CoreBluetooth Peripheral Rules
 

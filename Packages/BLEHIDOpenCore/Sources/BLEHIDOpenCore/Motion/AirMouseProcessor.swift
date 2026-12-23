@@ -168,9 +168,37 @@ public struct AirMousePoint: Sendable, Equatable {
     }
 }
 
+/// UI orientation of the iOS device so Air Mouse aiming aligns with the screen's visual top edge
+/// (pointing away from the user toward the display) in both portrait and landscape grips.
+public enum AirMouseDeviceOrientation: String, CaseIterable, Sendable, Equatable {
+    case portrait
+    case landscapeLeft
+    case landscapeRight
+    case portraitUpsideDown
+
+    /// Unit vector in CoreMotion Device Body Frame pointing toward the visual top edge of the UI:
+    /// - `.portrait`: `+Y` (earpiece/Dynamic Island at top)
+    /// - `.landscapeRight`: `+X` (rotated 90° CCW, earpiece on left, portrait right edge at top)
+    /// - `.landscapeLeft`: `-X` (rotated 90° CW, earpiece on right, portrait left edge at top)
+    /// - `.portraitUpsideDown`: `-Y`
+    public var screenTopAxisBody: MotionVec3 {
+        switch self {
+        case .portrait:
+            return MotionVec3(x: 0, y: 1, z: 0)
+        case .landscapeRight:
+            return MotionVec3(x: 1, y: 0, z: 0)
+        case .landscapeLeft:
+            return MotionVec3(x: -1, y: 0, z: 0)
+        case .portraitUpsideDown:
+            return MotionVec3(x: 0, y: -1, z: 0)
+        }
+    }
+}
+
 /// Configurable parameters for the Air Mouse processing pipeline.
 public struct AirMouseConfiguration: Sendable, Equatable {
     public var mode: AirMouseTrackingMode
+    public var orientation: AirMouseDeviceOrientation
     /// Total horizontal field-of-view cone (degrees) mapped from left to right screen edge in absolute mode.
     /// Default 44° = ±22° elbow/wrist sweep from center to screen edge.
     public var horizontalFOVDegrees: Double
@@ -208,6 +236,7 @@ public struct AirMouseConfiguration: Sendable, Equatable {
 
     public init(
         mode: AirMouseTrackingMode = .absoluteRaycast,
+        orientation: AirMouseDeviceOrientation = .portrait,
         horizontalFOVDegrees: Double = 44.0,
         aspectRatio: Double = 16.0 / 9.0,
         absoluteDragScreenWidthCounts: Double = 1500.0,
@@ -226,6 +255,7 @@ public struct AirMouseConfiguration: Sendable, Equatable {
         invertY: Bool = false
     ) {
         self.mode = mode
+        self.orientation = orientation
         self.horizontalFOVDegrees = max(16.0, min(90.0, horizontalFOVDegrees))
         self.aspectRatio = max(1.0, min(3.5, aspectRatio))
         self.absoluteDragScreenWidthCounts = max(400.0, min(4000.0, absoluteDragScreenWidthCounts))
@@ -361,6 +391,9 @@ public struct AirMouseProcessor: Sendable {
 
     public var configuration: AirMouseConfiguration {
         didSet {
+            if configuration.orientation != oldValue.orientation, reference != nil {
+                requestManualRecenter()
+            }
             updateFilterTuning()
         }
     }
@@ -669,7 +702,7 @@ public struct AirMouseProcessor: Sendable {
         case .relativeAngular:
             // Project body angular velocity into gravity-aligned World Space so wrist roll never skews cursor axes.
             let omegaWorld = sample.attitude.rotate(sample.rotationRate)
-            let curForward = Self.horizontalForward(for: sample.attitude)
+            let curForward = Self.horizontalForward(for: sample.attitude, orientation: configuration.orientation)
             let curRight = curForward.cross(.unitZ).normalized(fallback: .unitX)
 
             // Right-hand rule around +Z_world: turning right is negative Z rotation -> negate for +X screen.
@@ -730,10 +763,10 @@ public struct AirMouseProcessor: Sendable {
     // MARK: - Helpers
 
     private mutating func lockReference(from attitude: MotionQuaternion) {
-        let worldForward = Self.horizontalForward(for: attitude)
+        let worldForward = Self.horizontalForward(for: attitude, orientation: configuration.orientation)
         let worldUp = MotionVec3.unitZ
         let worldRight = worldForward.cross(worldUp).normalized(fallback: .unitX)
-        let beamBody = attitude.inverse.rotate(worldForward).normalized(fallback: .unitY)
+        let beamBody = attitude.inverse.rotate(worldForward).normalized(fallback: configuration.orientation.screenTopAxisBody)
 
         reference = ReferenceFrame(
             worldForward: worldForward,
@@ -791,9 +824,13 @@ public struct AirMouseProcessor: Sendable {
     }
 
     /// Computes a singularity-free horizontal forward vector in World Frame (`z == 0`)
-    /// across all portrait grips from nose-down (-80°), flat TV remote (0°), to vertical camera aim (+90°).
-    static func horizontalForward(for attitude: MotionQuaternion) -> MotionVec3 {
-        let topWorld = attitude.rotate(.unitY)
+    /// across portrait and landscape grips from nose-down (-80°), flat TV remote (0°), to vertical camera aim (+90°).
+    static func horizontalForward(
+        for attitude: MotionQuaternion,
+        orientation: AirMouseDeviceOrientation = .portrait
+    ) -> MotionVec3 {
+        let topAxis = orientation.screenTopAxisBody
+        let topWorld = attitude.rotate(topAxis)
         let backWorld = attitude.rotate(MotionVec3(x: 0, y: 0, z: -1))
         let backWeight = max(0.0, topWorld.z)
         let horiz = MotionVec3(
@@ -802,9 +839,9 @@ public struct AirMouseProcessor: Sendable {
             z: 0
         )
         if horiz.lengthSquared > 1e-4 {
-            return horiz.normalized(fallback: .unitY)
+            return horiz.normalized(fallback: topAxis)
         }
         let fallbackHoriz = MotionVec3(x: backWorld.x, y: backWorld.y, z: 0)
-        return fallbackHoriz.normalized(fallback: .unitY)
+        return fallbackHoriz.normalized(fallback: topAxis)
     }
 }

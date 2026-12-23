@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 import UIKit
 
@@ -73,14 +73,12 @@ struct ModularPanelSurfaceView: View {
     @AppStorage(AppSettingsKey.airMouseSmoothing) private var smoothing = AppSettingsDefault.airMouseSmoothing
     @AppStorage(AppSettingsKey.airMouseShakeRecenter) private var shakeRecenter = AppSettingsDefault.airMouseShakeRecenter
     @AppStorage(AppSettingsKey.airMouseHoldToAim) private var holdToAim = AppSettingsDefault.airMouseHoldToAim
-    @AppStorage(AppSettingsKey.hidProfileKind) private var hidProfileKindRaw = AppSettingsDefault.hidProfileKind
     @AppStorage(AppSettingsKey.gamepadMotionMode) private var gamepadMotionModeRaw = AppSettingsDefault.gamepadMotionMode
 
     @State private var isCustomizing = false
     @State private var isKeyboardPresented = false
     @State private var isTuningSheetPresented = false
     @State private var isAllActionsDrawerPresented = false
-    @State private var showAbsoluteProfilePrompt = false
 
     @State private var isThreeFingerDragging = false
     @State private var trackpadResetToken = 0
@@ -92,10 +90,14 @@ struct ModularPanelSurfaceView: View {
     @State private var resizeDrag: ModularResizeDragState?
     @State private var pickerTarget: ModularPickerTarget?
     @State private var activeRadarSwipeDirection: RadarSwipeDirection?
+    @State private var editingSnapshot: ModularPanelPreset?
+    @State private var pendingEditPresetID: String?
 
-    @State private var showNewPanelAlert = false
+    @State private var showNewPanelSheet = false
     @State private var showRenamePanelAlert = false
+    @State private var showDeletePanelAlert = false
     @State private var panelNameDraft = ""
+    @State private var lastCanvasSize: CGSize = .zero
 
     @State private var feedbackBanner: String?
     @State private var feedbackTask: Task<Void, Never>?
@@ -115,7 +117,10 @@ struct ModularPanelSurfaceView: View {
     }
 
     private var supportsAbsoluteMouse: Bool {
-        controller.capabilities.contains(.absoluteMouse)
+        HIDProfileResolutionPolicy.hostSupportsAbsoluteAirMouse(
+            hostDeviceType: deviceType,
+            isCompanionPointerActive: false
+        )
     }
 
     private var airMouseTrackingMode: AirMouseTrackingMode {
@@ -172,21 +177,28 @@ struct ModularPanelSurfaceView: View {
             } else {
                 VStack(spacing: 6) {
                     topGlobalStatusBar
-                        .frame(height: 34)
+                        .frame(height: 40)
 
                     GeometryReader { geo in
-                        let isLandscape = geo.size.width > geo.size.height
                         let preset = currentPreset
-                        if isLandscape {
-                            landscapeGridCanvas(preset: preset, size: geo.size)
-                        } else {
-                            unifiedGridCanvas(
-                                preset: preset,
-                                rowRange: 0..<ModularPanelPreset.rows,
-                                size: geo.size,
-                                spacing: 6,
-                                coordSpace: "modularPortraitSpace"
-                            )
+                        let rowBudget = geo.size.height / CGFloat(max(1, preset.gridRows))
+                        let gridSpacing: CGFloat = rowBudget < 52 ? 4 : (preset.gridColumns > preset.gridRows ? 5 : 6)
+                        unifiedGridCanvas(
+                            preset: preset,
+                            rowRange: 0..<preset.gridRows,
+                            size: geo.size,
+                            spacing: gridSpacing,
+                            coordSpace: "modularUnifiedGridSpace"
+                        )
+                        .onAppear {
+                            if geo.size.width > 100 && geo.size.height > 100 {
+                                lastCanvasSize = geo.size
+                            }
+                        }
+                        .onChange(of: geo.size) { _, newSize in
+                            if newSize.width > 100 && newSize.height > 100 {
+                                lastCanvasSize = newSize
+                            }
                         }
                     }
                 }
@@ -241,15 +253,14 @@ struct ModularPanelSurfaceView: View {
             activeRadarSwipeDirection = nil
             motion.setTypingPaused(false)
             motion.stop()
-            AppOrientationDelegate.apply(landscapeOnly: false)
+            AppOrientationDelegate.apply(orientationLock: nil)
             controller.cancelTaskSwitcher()
             controller.releaseAllInputs()
         }
         .onChange(of: externalCreatePanelTrigger) { _, triggered in
             guard triggered else { return }
             externalCreatePanelTrigger = false
-            panelNameDraft = ""
-            showNewPanelAlert = true
+            showNewPanelSheet = true
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
@@ -270,13 +281,24 @@ struct ModularPanelSurfaceView: View {
         .onChange(of: currentPreset.requiresAirMouseSensor) { _, _ in
             syncAirMouseLifecycle()
         }
-        .onChange(of: currentPreset.requiresLandscapeOnly) { _, _ in
+        .onChange(of: currentPreset.effectiveOrientationLock) { _, _ in
             syncOrientationLock()
         }
-        .onChange(of: activePresetID) { _, _ in
+        .onChange(of: panelStore.activeScreenClass) { _, _ in
             selectedWidgetID = nil
             resizeDrag = nil
-            isCustomizing = false
+            syncOrientationLock()
+        }
+        .onChange(of: activePresetID) { _, newID in
+            selectedWidgetID = nil
+            resizeDrag = nil
+            if pendingEditPresetID == newID {
+                pendingEditPresetID = nil
+                enterCustomization(snapshotOverride: panelStore.preset(id: newID, for: deviceType))
+            } else {
+                editingSnapshot = nil
+                isCustomizing = false
+            }
             syncAirMouseLifecycle()
             syncOrientationLock()
         }
@@ -308,6 +330,7 @@ struct ModularPanelSurfaceView: View {
         .onChange(of: smoothing) { syncAirMouseConfiguration() }
         .onChange(of: shakeRecenter) { syncAirMouseConfiguration() }
         .onChange(of: holdToAim) { syncAirMouseConfiguration() }
+        .onChange(of: deviceType) { syncAirMouseConfiguration() }
         .onChange(of: controller.activeProfile.kind) { syncAirMouseConfiguration() }
         .onChange(of: threeFingerDragEnabled) { _, enabled in
             if !enabled { resetTrackpadDragState(releaseMouseButton: true) }
@@ -316,7 +339,6 @@ struct ModularPanelSurfaceView: View {
             ModularAllActionsDrawer(
                 deviceType: deviceType,
                 gamepadMotionModeRaw: $gamepadMotionModeRaw,
-                hidProfileKindRaw: $hidProfileKindRaw,
                 onOpenKeyboard: {
                     isAllActionsDrawerPresented = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
@@ -368,23 +390,22 @@ struct ModularPanelSurfaceView: View {
                 }
             }
         }
-        .alert("新建自定义面板", isPresented: $showNewPanelAlert) {
-            TextField("例如：剪辑工作台、PPT 遥控", text: $panelNameDraft)
-            Button("从空白创建") {
-                let created = panelStore.createCustomPreset(name: panelNameDraft, duplicating: nil, for: deviceType)
-                panelNameDraft = ""
+        .sheet(isPresented: $showNewPanelSheet) {
+            CreateCustomPanelSheet(
+                currentPreset: currentPreset,
+                canvasSize: lastCanvasSize,
+                defaultOrientation: .portrait
+            ) { name, orientation, gridDimensions, duplicateCurrent in
+                let created = panelStore.createCustomPreset(
+                    name: name,
+                    duplicating: duplicateCurrent ? currentPreset.id : nil,
+                    orientation: orientation,
+                    gridDimensions: gridDimensions,
+                    for: deviceType
+                )
+                pendingEditPresetID = created.id
                 onSelectPreset(created.id)
-                enterCustomization()
             }
-            Button("复制当前面板") {
-                let created = panelStore.createCustomPreset(name: panelNameDraft, duplicating: currentPreset.id, for: deviceType)
-                panelNameDraft = ""
-                onSelectPreset(created.id)
-                enterCustomization()
-            }
-            Button("取消", role: .cancel) { panelNameDraft = "" }
-        } message: {
-            Text("新面板为 5×12 自由网格，可随意组合触控板、飞鼠、媒体演示、游戏手柄与任意功能模块。")
         }
         .alert("重命名面板", isPresented: $showRenamePanelAlert) {
             TextField("面板名称", text: $panelNameDraft)
@@ -394,16 +415,17 @@ struct ModularPanelSurfaceView: View {
             }
             Button("取消", role: .cancel) { panelNameDraft = "" }
         }
-        .alert("切换至「桌面增强」以使用绝对指向？", isPresented: $showAbsoluteProfilePrompt) {
-            Button("切至桌面增强（限 Mac / Win）") {
-                hidProfileKindRaw = HIDDeviceProfileKind.desktopProComposite.rawValue
-                controller.switchProfile(.desktopProComposite)
-                airMouseModeRaw = AirMouseTrackingMode.absoluteRaycast.rawValue
-                syncAirMouseConfiguration()
+        .alert("删除自定义面板？", isPresented: $showDeletePanelAlert) {
+            Button("删除", role: .destructive) {
+                let deletingID = currentPreset.id
+                editingSnapshot = nil
+                exitCustomization()
+                panelStore.deleteCustomPreset(id: deletingID, for: deviceType)
+                onSelectPreset(ModularPanelPreset.comboBuiltInID)
             }
-            Button("保持全平台兼容", role: .cancel) {}
+            Button("取消", role: .cancel) {}
         } message: {
-            Text("当前为「全平台键鼠与媒体」协议，完美兼容 iPad / Mac / Windows，空鼠已自动采用相对位移模式。\n\n如需在 Mac 或 Windows 上体验「指哪打哪 · 绝对指向」，可一键切换为「桌面增强」协议。")
+            Text("将永久删除「\(currentPreset.name)」，此操作不可撤销。")
         }
     }
 
@@ -419,10 +441,19 @@ struct ModularPanelSurfaceView: View {
                     Text("编辑「\(currentPreset.name)」")
                         .font(.caption.weight(.bold))
                         .lineLimit(1)
-                    Text("· 拉 ⌟ 调 A×B")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if let lock = currentPreset.lockedOrientation {
+                        Text("\(lock.title) \(currentPreset.gridColumns)×\(currentPreset.gridRows)")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("· 拉 ⌟ 调 A×B")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
 
                 Spacer(minLength: 4)
@@ -430,15 +461,16 @@ struct ModularPanelSurfaceView: View {
                 presetManageMenu
 
                 Button {
-                    HapticFeedback.medium()
-                    exitCustomization()
+                    HapticFeedback.selection()
+                    cancelCustomization()
                 } label: {
-                    Text("完成")
-                        .font(.caption.weight(.bold))
+                    Text("取消")
+                        .font(.caption.weight(.semibold))
                         .padding(.horizontal, 11)
                         .frame(height: 28)
-                        .background(Capsule().fill(Color.accentColor))
-                        .foregroundStyle(.white)
+                        .background(Capsule().fill(Color(uiColor: .secondarySystemBackground)))
+                        .overlay(Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.8))
+                        .foregroundStyle(.primary)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -499,10 +531,16 @@ struct ModularPanelSurfaceView: View {
                         HapticFeedback.selection()
                         onSelectPreset(preset.id)
                     } label: {
+                        let labelTitle: String = {
+                            if !preset.isBuiltIn {
+                                return "\(preset.name)（\(preset.effectiveOrientationLock.title)）"
+                            }
+                            return preset.name
+                        }()
                         if preset.id == currentPreset.id {
-                            Label(preset.name, systemImage: "checkmark")
+                            Label(labelTitle, systemImage: "checkmark")
                         } else {
-                            Label(preset.name, systemImage: preset.systemImage)
+                            Label(labelTitle, systemImage: preset.systemImage)
                         }
                     }
                 }
@@ -511,8 +549,7 @@ struct ModularPanelSurfaceView: View {
             Divider()
 
             Button {
-                panelNameDraft = ""
-                showNewPanelAlert = true
+                showNewPanelSheet = true
             } label: {
                 Label("新建自定义面板...", systemImage: "plus.rectangle.on.rectangle")
             }
@@ -521,6 +558,23 @@ struct ModularPanelSurfaceView: View {
                 enterCustomization()
             } label: {
                 Label("编辑当前面板组件", systemImage: "slider.horizontal.2.square.on.square")
+            }
+
+            if !currentPreset.isBuiltIn {
+                Divider()
+
+                Button {
+                    panelNameDraft = currentPreset.name
+                    showRenamePanelAlert = true
+                } label: {
+                    Label("重命名「\(currentPreset.name)」", systemImage: "pencil")
+                }
+
+                Button(role: .destructive) {
+                    showDeletePanelAlert = true
+                } label: {
+                    Label("删除「\(currentPreset.name)」", systemImage: "trash")
+                }
             }
         } label: {
             HStack(spacing: 3) {
@@ -545,8 +599,7 @@ struct ModularPanelSurfaceView: View {
     private var presetManageMenu: some View {
         Menu {
             Button {
-                panelNameDraft = ""
-                showNewPanelAlert = true
+                showNewPanelSheet = true
             } label: {
                 Label("新建 / 复制自定义面板...", systemImage: "plus.rectangle.on.rectangle")
             }
@@ -562,10 +615,7 @@ struct ModularPanelSurfaceView: View {
                 Divider()
 
                 Button(role: .destructive) {
-                    let deletingID = currentPreset.id
-                    exitCustomization()
-                    panelStore.deleteCustomPreset(id: deletingID, for: deviceType)
-                    onSelectPreset(ModularPanelPreset.comboBuiltInID)
+                    showDeletePanelAlert = true
                 } label: {
                     Label("删除当前自定义面板", systemImage: "trash")
                 }
@@ -590,11 +640,11 @@ struct ModularPanelSurfaceView: View {
     private var airMouseCompactStatusPill: some View {
         Button {
             HapticFeedback.selection()
-            let next: AirMouseTrackingMode = (airMouseTrackingMode == .absoluteRaycast) ? .relativeAngular : .absoluteRaycast
-            if next == .absoluteRaycast && !supportsAbsoluteMouse {
-                showAbsoluteProfilePrompt = true
+            guard supportsAbsoluteMouse else {
+                showFeedback("\(deviceType.shortName) 仅支持相对位移空鼠")
                 return
             }
+            let next: AirMouseTrackingMode = (airMouseTrackingMode == .absoluteRaycast) ? .relativeAngular : .absoluteRaycast
             airMouseModeRaw = next.rawValue
             syncAirMouseConfiguration()
             showFeedback(next == .absoluteRaycast ? "已切指哪打哪" : "已切相对空鼠")
@@ -614,52 +664,10 @@ struct ModularPanelSurfaceView: View {
             .overlay(Capsule().strokeBorder(airMouseStatusColor.opacity(0.32), lineWidth: 0.8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("切换空中飞鼠追踪模式")
+        .accessibilityLabel(supportsAbsoluteMouse ? "切换空中飞鼠追踪模式" : "\(deviceType.shortName) 仅支持相对位移模式")
     }
 
-    // MARK: - Landscape Adaptive 2-Pane Split vs Full-Grid Fallback
-
-    @ViewBuilder
-    private func landscapeGridCanvas(preset: ModularPanelPreset, size: CGSize) -> some View {
-        let crossesSplit = preset.widgets.contains { $0.row < 6 && ($0.row + $0.rowSpan) > 6 }
-        if !crossesSplit {
-            let halfWidth = max(120, (size.width - 10) * 0.5)
-            let halfSize = CGSize(width: halfWidth, height: size.height)
-            HStack(spacing: 10) {
-                unifiedGridCanvas(
-                    preset: preset,
-                    rowRange: 0..<6,
-                    size: halfSize,
-                    spacing: 5,
-                    coordSpace: "modularLandscapeLeft"
-                )
-                .frame(width: halfWidth, height: size.height)
-
-                unifiedGridCanvas(
-                    preset: preset,
-                    rowRange: 6..<12,
-                    size: halfSize,
-                    spacing: 5,
-                    coordSpace: "modularLandscapeRight"
-                )
-                .frame(width: halfWidth, height: size.height)
-            }
-        } else {
-            ScrollView(.vertical, showsIndicators: true) {
-                let virtualSize = CGSize(width: size.width, height: 560)
-                unifiedGridCanvas(
-                    preset: preset,
-                    rowRange: 0..<ModularPanelPreset.rows,
-                    size: virtualSize,
-                    spacing: 5,
-                    coordSpace: "modularLandscapeFull"
-                )
-                .frame(width: virtualSize.width, height: virtualSize.height)
-            }
-        }
-    }
-
-    // MARK: - Unified Modular Grid Renderer (Supports Arbitrary Row Slices)
+    // MARK: - Unified Adaptive Grid Renderer (`preset.gridColumns × preset.gridRows`)
 
     private func unifiedGridCanvas(
         preset: ModularPanelPreset,
@@ -668,7 +676,7 @@ struct ModularPanelSurfaceView: View {
         spacing: CGFloat,
         coordSpace: String
     ) -> some View {
-        let cols = ModularPanelPreset.columns
+        let cols = preset.gridColumns
         let localRows = rowRange.count
         let cellW = max(14, (size.width - spacing * CGFloat(cols - 1)) / CGFloat(cols))
         let cellH = max(14, (size.height - spacing * CGFloat(localRows - 1)) / CGFloat(localRows))
@@ -680,7 +688,7 @@ struct ModularPanelSurfaceView: View {
             : []
 
         let widgetsInSlice = preset.widgets.filter { rowRange.contains($0.row) }
-        let includesCustomizeCell = rowRange.contains(ModularPanelPreset.customizeRow)
+        let includesCustomizeCell = rowRange.contains(preset.customizeRow)
 
         return ZStack(alignment: .topLeading) {
             // 1. Dashed `+` empty cells in edit mode
@@ -731,13 +739,13 @@ struct ModularPanelSurfaceView: View {
                 .offset(x: x, y: y)
             }
 
-            // 3. Fixed 1×1 bottom-right Customize / Done cell at `(11, 4)`
+            // 3. Fixed 1×1 bottom-right Customize / Done cell at `(preset.customizeRow, preset.customizeCol)`
             if includesCustomizeCell {
-                fixedCustomizeCell
+                fixedCustomizeCell(prefersVerticalStack: cellW < 68 && cellH >= 46)
                     .frame(width: cellW, height: cellH)
                     .offset(
-                        x: CGFloat(ModularPanelPreset.customizeCol) * (cellW + spacing),
-                        y: CGFloat(ModularPanelPreset.customizeRow - rowRange.lowerBound) * (cellH + spacing)
+                        x: CGFloat(preset.customizeCol) * (cellW + spacing),
+                        y: CGFloat(preset.customizeRow - rowRange.lowerBound) * (cellH + spacing)
                     )
             }
 
@@ -897,12 +905,12 @@ struct ModularPanelSurfaceView: View {
                                         selectedWidgetID = placement.id
                                         let rawW = max(cellW * CGFloat(placement.item.minColSpan) * 0.7, w + value.translation.width)
                                         let rawH = max(cellH * CGFloat(placement.item.minRowSpan) * 0.7, h + value.translation.height)
-                                        let desiredCols = max(placement.item.minColSpan, min(
-                                            ModularPanelPreset.columns,
+                                        let desiredCols = max(min(preset.gridColumns, placement.item.minColSpan), min(
+                                            preset.gridColumns,
                                             Int(((rawW + spacing) / (cellW + spacing)).rounded())
                                         ))
-                                        let desiredRows = max(placement.item.minRowSpan, min(
-                                            ModularPanelPreset.rows,
+                                        let desiredRows = max(min(preset.gridRows, placement.item.minRowSpan), min(
+                                            preset.gridRows,
                                             Int(((rawH + spacing) / (cellH + spacing)).rounded())
                                         ))
 
@@ -919,10 +927,10 @@ struct ModularPanelSurfaceView: View {
                                             HapticFeedback.light()
                                         }
 
-                                        let maxW = cellW * CGFloat(ModularPanelPreset.columns - resolved.col)
-                                            + spacing * CGFloat(ModularPanelPreset.columns - resolved.col - 1)
-                                        let maxH = cellH * CGFloat(ModularPanelPreset.rows - resolved.row)
-                                            + spacing * CGFloat(ModularPanelPreset.rows - resolved.row - 1)
+                                        let maxW = cellW * CGFloat(preset.gridColumns - resolved.col)
+                                            + spacing * CGFloat(preset.gridColumns - resolved.col - 1)
+                                        let maxH = cellH * CGFloat(preset.gridRows - resolved.row)
+                                            + spacing * CGFloat(preset.gridRows - resolved.row - 1)
 
                                         resizeDrag = ModularResizeDragState(
                                             widgetID: placement.id,
@@ -954,7 +962,7 @@ struct ModularPanelSurfaceView: View {
                 }
             }
         } else {
-            liveWidgetView(placement: placement, preset: preset, pixelHeight: h)
+            liveWidgetView(placement: placement, preset: preset, pixelWidth: w, pixelHeight: h)
         }
     }
 
@@ -964,15 +972,18 @@ struct ModularPanelSurfaceView: View {
     private func liveWidgetView(
         placement: ModularWidgetPlacement,
         preset: ModularPanelPreset,
+        pixelWidth: CGFloat,
         pixelHeight: CGFloat
     ) -> some View {
         let isLarge = (placement.colSpan >= 2 || placement.rowSpan >= 2)
+        let stackVertically = (pixelWidth < 68 && pixelHeight >= 46)
+            || (pixelWidth < 114 && pixelHeight >= 56 && placement.item == .module(.fullKeyboard))
         switch placement.item {
         case .interactive(let widget):
             liveInteractiveWidget(widget, preset: preset, isLarge: isLarge, pixelHeight: pixelHeight)
 
         case .module(let module):
-            liveFeatureModuleWidget(module, placement: placement, isLarge: isLarge)
+            liveFeatureModuleWidget(module, placement: placement, isLarge: isLarge, prefersVerticalStack: stackVertically)
 
         case .presenter(let action):
             livePresenterWidget(action, placement: placement, isLarge: isLarge)
@@ -1010,6 +1021,7 @@ struct ModularPanelSurfaceView: View {
                 title: placement.item.title(for: deviceType),
                 icon: placement.item.systemImage(for: deviceType),
                 isLargeTile: isLarge,
+                prefersVerticalStack: stackVertically,
                 isHeldRemotely: heldRemotely
             ) { pressed in
                 if placement.item == .plainFn {
@@ -1033,6 +1045,7 @@ struct ModularPanelSurfaceView: View {
                 title: placement.item.title(for: deviceType),
                 icon: placement.item.systemImage(for: deviceType),
                 isLargeTile: isLarge,
+                prefersVerticalStack: stackVertically,
                 isActive: isHighlighted,
                 onTap: {
                     if let legacy = placement.item.asLegacyComboBarItem,
@@ -1382,7 +1395,8 @@ struct ModularPanelSurfaceView: View {
     private func liveFeatureModuleWidget(
         _ module: ModularFeatureModule,
         placement: ModularWidgetPlacement,
-        isLarge: Bool
+        isLarge: Bool,
+        prefersVerticalStack: Bool
     ) -> some View {
         switch module {
         case .fullKeyboard:
@@ -1390,6 +1404,7 @@ struct ModularPanelSurfaceView: View {
                 title: "全功能键盘",
                 icon: "keyboard",
                 isLargeTile: isLarge,
+                prefersVerticalStack: prefersVerticalStack,
                 isActive: true,
                 activeColor: .accentColor,
                 onTap: { openFullKeyboard() },
@@ -1400,13 +1415,18 @@ struct ModularPanelSurfaceView: View {
             )
 
         case .quickShortcutsMenu:
-            quickShortcutsMenuWidgetTile(placement: placement, isLarge: isLarge)
+            quickShortcutsMenuWidgetTile(
+                placement: placement,
+                isLarge: isLarge,
+                prefersVerticalStack: prefersVerticalStack
+            )
 
         case .openDevices:
             CustomizableShortcutChip(
                 title: module.title,
                 icon: module.systemImage,
                 isLargeTile: isLarge,
+                prefersVerticalStack: prefersVerticalStack,
                 idleIconColor: .purple,
                 onTap: { onTriggerFeatureModule(module) },
                 onLongPressCustomize: {
@@ -1417,11 +1437,16 @@ struct ModularPanelSurfaceView: View {
         }
     }
 
-    private func quickShortcutsMenuWidgetTile(placement: ModularWidgetPlacement, isLarge: Bool) -> some View {
+    private func quickShortcutsMenuWidgetTile(
+        placement: ModularWidgetPlacement,
+        isLarge: Bool,
+        prefersVerticalStack: Bool
+    ) -> some View {
         CustomizableShortcutChip(
             title: isLarge ? "全部功能" : "快捷",
             icon: "bolt.fill",
             isLargeTile: isLarge,
+            prefersVerticalStack: prefersVerticalStack,
             idleIconColor: .orange,
             onTap: {
                 isAllActionsDrawerPresented = true
@@ -1547,7 +1572,7 @@ struct ModularPanelSurfaceView: View {
 
     // MARK: - Fixed 1×1 Bottom-Right Customize Cell
 
-    private var fixedCustomizeCell: some View {
+    private func fixedCustomizeCell(prefersVerticalStack: Bool) -> some View {
         Button {
             HapticFeedback.selection()
             if isCustomizing {
@@ -1556,15 +1581,29 @@ struct ModularPanelSurfaceView: View {
                 enterCustomization()
             }
         } label: {
-            HStack(spacing: 3) {
-                Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
-                    .font(.caption2.weight(.bold))
-                Text(isCustomizing ? "完成" : "自定义")
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
+            Group {
+                if prefersVerticalStack {
+                    VStack(spacing: 3) {
+                        Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
+                            .font(.system(size: 13, weight: .bold))
+                        Text(isCustomizing ? "完成" : "自定义")
+                            .font(.system(size: 10, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                    .padding(.horizontal, 2)
+                } else {
+                    HStack(spacing: 3) {
+                        Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
+                            .font(.caption2.weight(.bold))
+                        Text(isCustomizing ? "完成" : "自定义")
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.74)
+                    }
+                    .padding(.horizontal, 4)
+                }
             }
-            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -1608,19 +1647,36 @@ struct ModularPanelSurfaceView: View {
         }
     }
 
-    private func enterCustomization() {
+    private func enterCustomization(snapshotOverride: ModularPanelPreset? = nil) {
         isClutchHeld = false
         isHoldAimPressed = false
         motion.setClutchHeld(false)
         motion.setHoldToAimActive(false)
         controller.releaseAllInputs()
         resetTrackpadDragState(releaseMouseButton: true)
+        editingSnapshot = snapshotOverride ?? currentPreset
         withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
             isCustomizing = true
         }
     }
 
     private func exitCustomization() {
+        editingSnapshot = nil
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            isCustomizing = false
+        }
+    }
+
+    private func cancelCustomization() {
+        if let snapshot = editingSnapshot {
+            panelStore.restorePreset(snapshot, for: deviceType)
+            showFeedback("已取消本次修改")
+        }
+        editingSnapshot = nil
+        selectedWidgetID = nil
+        resizeDrag = nil
+        pickerTarget = nil
+        activeRadarSwipeDirection = nil
         withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
             isCustomizing = false
         }
@@ -1674,14 +1730,15 @@ struct ModularPanelSurfaceView: View {
     }
 
     private func syncOrientationLock() {
-        let lockLandscape = currentPreset.requiresLandscapeOnly && !isCustomizing
-        AppOrientationDelegate.apply(landscapeOnly: lockLandscape)
+        AppOrientationDelegate.apply(orientationLock: currentPreset.effectiveOrientationLock)
     }
 
     private func gamepadPreset(for console: ModularGamepadWidget) -> GamepadPreset {
         switch console {
         case .xboxController: return .xbox
         case .switchJoyConController: return .nintendoSwitch
+        case .joyConLeftController: return .joyConLeft
+        case .joyConRightController: return .joyConRight
         case .pspController: return .psp
         }
     }
@@ -2219,7 +2276,6 @@ private enum DrawerGamepadTapKey: String, CaseIterable {
 private struct ModularAllActionsDrawer: View {
     let deviceType: HostDeviceType
     @Binding var gamepadMotionModeRaw: String
-    @Binding var hidProfileKindRaw: String
     let onOpenKeyboard: () -> Void
     let onTriggerFeatureModule: (ModularFeatureModule, Bool) -> Void
     let onExecutePresenter: (ModularPresenterAction) -> Void
@@ -2509,26 +2565,7 @@ private struct ModularAllActionsDrawer: View {
                             }
 
                             if shows(.gamepad), !discreteGamepadItems.isEmpty {
-                                HStack {
-                                    drawerSectionHeader("游戏手柄单点按键", icon: "gamecontroller.fill", tint: .green)
-                                    Spacer()
-                                    if !controller.capabilities.contains(.gamepad) {
-                                        Button {
-                                            HapticFeedback.medium()
-                                            hidProfileKindRaw = HIDDeviceProfileKind.gamepadOnly.rawValue
-                                            controller.switchProfile(.gamepadOnly)
-                                            notifyTriggered("已切手柄协议")
-                                        } label: {
-                                            Text("切手柄协议")
-                                                .font(.caption2.weight(.semibold))
-                                                .padding(.horizontal, 9)
-                                                .padding(.vertical, 4)
-                                                .background(Capsule().fill(Color.orange.opacity(0.18)))
-                                                .foregroundStyle(.orange)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
+                                drawerSectionHeader("游戏手柄单点按键", icon: "gamecontroller.fill", tint: .green)
                                 LazyVGrid(columns: gridColumns, spacing: 8) {
                                     ForEach(discreteGamepadItems, id: \.rawValue) { padWidget in
                                         let isGyroActive = (padWidget == .gyroAimToggle)
@@ -2754,6 +2791,10 @@ private struct ModularAllActionsDrawer: View {
     }
 
     private func triggerGamepadTap(_ widget: DrawerGamepadTapKey) {
+        if widget != .gyroAimToggle && !controller.capabilities.contains(.gamepad) {
+            let target = HIDProfileResolutionPolicy.recommendedGamepadProfile(for: deviceType)
+            controller.switchProfile(target)
+        }
         switch widget {
         case .gyroAimToggle:
             HapticFeedback.selection()
@@ -2818,5 +2859,128 @@ private struct ModularAllActionsDrawer: View {
             guard !Task.isCancelled else { return }
             drawerToast = nil
         }
+    }
+}
+
+private struct CreateCustomPanelSheet: View {
+    let currentPreset: ModularPanelPreset
+    let canvasSize: CGSize
+    let onCreate: (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String = ""
+    @State private var orientation: ModularPanelOrientation
+    @State private var duplicateCurrent: Bool = false
+
+    init(
+        currentPreset: ModularPanelPreset,
+        canvasSize: CGSize,
+        defaultOrientation: ModularPanelOrientation,
+        onCreate: @escaping (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool) -> Void
+    ) {
+        self.currentPreset = currentPreset
+        self.canvasSize = canvasSize
+        self.onCreate = onCreate
+        _orientation = State(initialValue: defaultOrientation)
+    }
+
+    private var forcesLandscape: Bool {
+        duplicateCurrent && currentPreset.fullScreenGamepadConsole != nil
+    }
+
+    private var effectiveOrientation: ModularPanelOrientation {
+        forcesLandscape ? .landscape : orientation
+    }
+
+    private var adaptiveDimensions: ModularPanelGridDimensions {
+        // Prefer actual measured canvas size, falling back to current window bounds when opened from a gamepad shell.
+        let refSize: CGSize = {
+            if canvasSize.width > 100 && canvasSize.height > 100 {
+                return canvasSize
+            }
+            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                let bounds = scene.screen.bounds.size
+                // Approximate usable canvas after safe areas and 34pt top bar.
+                return CGSize(width: max(200, bounds.width - 20), height: max(200, bounds.height - 96))
+            }
+            return .zero
+        }()
+        return ModularPanelGridDimensions.recommended(
+            canvasWidth: Double(refSize.width),
+            canvasHeight: Double(refSize.height),
+            orientation: effectiveOrientation
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("面板名称") {
+                    TextField("例如：剪辑工作台、PPT 遥控", text: $name)
+                        .submitLabel(.done)
+                }
+
+                Section {
+                    Picker("起始模板", selection: $duplicateCurrent) {
+                        Text("空白画布").tag(false)
+                        Text("复制「\(currentPreset.name)」").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("创建方式")
+                }
+
+                Section {
+                    Picker("面板方向", selection: $orientation) {
+                        ForEach(ModularPanelOrientation.allCases) { item in
+                            Label(item.title, systemImage: item.systemImage)
+                                .tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(forcesLandscape)
+
+                    if !forcesLandscape {
+                        HStack {
+                            Text("自适应网格尺寸")
+                            Spacer()
+                            Text("\(adaptiveDimensions.columns) 列 × \(adaptiveDimensions.rows) 行")
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("屏幕方向与网格（创建后不可更改）")
+                } footer: {
+                    Text(
+                        forcesLandscape
+                            ? "复制全屏游戏手柄面板时固定为横屏，创建后不可更改。"
+                            : "根据当前设备屏幕尺寸自动适配最优网格（如 iPhone 竖屏 5×12、横屏 12×5，iPad 自动扩展更多行列），创建后方向与网格固定不可更改。"
+                    )
+                }
+            }
+            .navigationTitle("新建自定义面板")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("创建") {
+                        HapticFeedback.medium()
+                        onCreate(name, effectiveOrientation, adaptiveDimensions, duplicateCurrent)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .onChange(of: duplicateCurrent) { _, duplicating in
+                if duplicating {
+                    orientation = currentPreset.effectiveOrientationLock
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }

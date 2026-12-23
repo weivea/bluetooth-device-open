@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 
 /// Full-screen "Air Mouse & Keyboard" (飞行键鼠) control surface.
@@ -25,7 +25,6 @@ struct AirMouseSurfaceView: View {
     @AppStorage(AppSettingsKey.airMouseSmoothing) private var smoothing = AppSettingsDefault.airMouseSmoothing
     @AppStorage(AppSettingsKey.airMouseShakeRecenter) private var shakeRecenter = AppSettingsDefault.airMouseShakeRecenter
     @AppStorage(AppSettingsKey.airMouseHoldToAim) private var holdToAim = AppSettingsDefault.airMouseHoldToAim
-    @AppStorage(AppSettingsKey.hidProfileKind) private var hidProfileKindRaw = AppSettingsDefault.hidProfileKind
     @AppStorage(AppSettingsKey.scrollSensitivity) private var scrollSensitivity = AppSettingsDefault.scrollSensitivity
     @AppStorage(AppSettingsKey.naturalScrolling) private var naturalScrolling = AppSettingsDefault.naturalScrolling
     @AppStorage(AppSettingsKey.fourFingerGesturesEnabled) private var fourFingerGesturesEnabled = AppSettingsDefault.fourFingerGesturesEnabled
@@ -42,14 +41,16 @@ struct AirMouseSurfaceView: View {
     @State private var activeRadarSwipeDirection: RadarSwipeDirection?
     @State private var gestureFeedback: String?
     @State private var feedbackTask: Task<Void, Never>?
-    @State private var showAbsoluteProfilePrompt = false
 
     private var deviceType: HostDeviceType {
         controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
     }
 
     private var supportsAbsoluteMouse: Bool {
-        controller.capabilities.contains(.absoluteMouse)
+        HIDProfileResolutionPolicy.hostSupportsAbsoluteAirMouse(
+            hostDeviceType: deviceType,
+            isCompanionPointerActive: false
+        )
     }
 
     private var trackingMode: AirMouseTrackingMode {
@@ -202,6 +203,9 @@ struct AirMouseSurfaceView: View {
         .onChange(of: controller.activeProfile.kind) {
             syncMotionConfiguration()
         }
+        .onChange(of: deviceType) {
+            syncMotionConfiguration()
+        }
         .sheet(item: $activePickerTarget) { target in
             BlueprintCandidatePickerSheet(target: target, deviceType: deviceType) { item in
                 applyCandidate(item, to: target)
@@ -217,17 +221,6 @@ struct AirMouseSurfaceView: View {
                     bp.setRadarSwipe(action, for: direction)
                 }
             }
-        }
-        .alert("切换至「桌面增强」以使用绝对指向？", isPresented: $showAbsoluteProfilePrompt) {
-            Button("切至桌面增强（限 Mac / Win）") {
-                hidProfileKindRaw = HIDDeviceProfileKind.desktopProComposite.rawValue
-                controller.switchProfile(.desktopProComposite)
-                modeRaw = AirMouseTrackingMode.absoluteRaycast.rawValue
-                syncMotionConfiguration()
-            }
-            Button("保持全平台兼容", role: .cancel) {}
-        } message: {
-            Text("当前为「全平台键鼠与媒体」协议，完美兼容 iPad / Mac / Windows，空鼠已自动采用相对位移模式。\n\n如需在 Mac 或 Windows 上体验「指哪打哪 · 绝对指向」，可一键切换为「桌面增强」协议（iPadOS 系统暂不支持绝对鼠标协议）。")
         }
     }
 
@@ -470,38 +463,46 @@ struct AirMouseSurfaceView: View {
 
     private var topModeHeader: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(AirMouseTrackingMode.allCases) { mode in
-                    let isSelected = trackingMode == mode
-                    Button {
-                        HapticFeedback.selection()
-                        if mode == .absoluteRaycast && !supportsAbsoluteMouse {
-                            showAbsoluteProfilePrompt = true
-                            return
+            if supportsAbsoluteMouse {
+                HStack(spacing: 2) {
+                    ForEach(AirMouseTrackingMode.allCases) { mode in
+                        let isSelected = trackingMode == mode
+                        Button {
+                            HapticFeedback.selection()
+                            guard modeRaw != mode.rawValue else { return }
+                            modeRaw = mode.rawValue
+                            syncMotionConfiguration()
+                        } label: {
+                            Text(mode.shortTitle)
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 30)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(isSelected ? Color.accentColor : Color.clear)
+                                )
+                                .foregroundStyle(isSelected ? .white : .primary)
                         }
-                        guard modeRaw != mode.rawValue else { return }
-                        modeRaw = mode.rawValue
-                        syncMotionConfiguration()
-                    } label: {
-                        Text(mode.shortTitle)
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 30)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor : Color.clear)
-                            )
-                            .foregroundStyle(isSelected ? .white : .primary)
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(3)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color(uiColor: .secondarySystemBackground))
+                )
+                .frame(maxWidth: 196)
+            } else {
+                Text("相对位移 · \(deviceType.shortName)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color(uiColor: .secondarySystemBackground))
+                    )
             }
-            .padding(3)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color(uiColor: .secondarySystemBackground))
-            )
-            .frame(maxWidth: 196)
 
             Spacer(minLength: 4)
 

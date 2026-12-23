@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 import UIKit
 
@@ -12,6 +12,7 @@ struct PhysicalHoldKeyChip: View {
     let title: String
     let icon: String
     var isLargeTile: Bool = false
+    var prefersVerticalStack: Bool = false
     let isHeldRemotely: Bool
     let onPressChange: (Bool) -> Void
 
@@ -22,8 +23,22 @@ struct PhysicalHoldKeyChip: View {
         isTouching || isHeldRemotely
     }
 
+    private var cleanedTitle: String {
+        guard !icon.isEmpty else { return title }
+        if ["↑", "↓", "←", "→"].contains(title) {
+            return ""
+        }
+        for prefix in ["⌘ ", "⌥ ", "⌃ ", "⇧ ", "❖ "] {
+            if title.hasPrefix(prefix) {
+                return String(title.dropFirst(prefix.count))
+            }
+        }
+        return title
+    }
+
     var body: some View {
         let radius: CGFloat = isLargeTile ? 14 : 11
+        let displayTitle = cleanedTitle
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(isActive ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
@@ -35,23 +50,44 @@ struct PhysicalHoldKeyChip: View {
                         )
                 )
 
-            HStack(spacing: isLargeTile ? 6 : 3) {
-                if !icon.isEmpty {
-                    Image(systemName: icon)
-                        .font(.system(size: isLargeTile ? 16 : 11, weight: .semibold))
-                        .foregroundStyle(isActive ? Color.white : Color.secondary)
+            Group {
+                if prefersVerticalStack && !icon.isEmpty && !displayTitle.isEmpty {
+                    VStack(spacing: 3) {
+                        Image(systemName: icon)
+                            .font(.system(size: isLargeTile ? 17 : 13, weight: .semibold))
+                            .foregroundStyle(isActive ? Color.white : Color.secondary)
+                        Text(displayTitle)
+                            .font(.system(size: isLargeTile ? 12 : 10, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.68)
+                            .foregroundStyle(isActive ? .white : .primary)
+                    }
+                    .padding(.horizontal, 2)
+                } else {
+                    HStack(spacing: isLargeTile ? 6 : 3) {
+                        if !icon.isEmpty {
+                            Image(systemName: icon)
+                                .font(.system(
+                                    size: displayTitle.isEmpty ? (isLargeTile ? 18 : 14) : (isLargeTile ? 16 : 11),
+                                    weight: .semibold
+                                ))
+                                .foregroundStyle(isActive ? Color.white : (displayTitle.isEmpty ? Color.primary : Color.secondary))
+                        }
+                        if !displayTitle.isEmpty {
+                            Text(displayTitle)
+                                .font(
+                                    isLargeTile
+                                        ? .subheadline.weight(.semibold)
+                                        : (icon.isEmpty ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
+                                )
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .foregroundStyle(isActive ? .white : .primary)
+                        }
+                    }
+                    .padding(.horizontal, 5)
                 }
-                Text(title)
-                    .font(
-                        isLargeTile
-                            ? .subheadline.weight(.semibold)
-                            : (icon.isEmpty ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .foregroundStyle(isActive ? .white : .primary)
             }
-            .padding(.horizontal, 5)
             .allowsHitTesting(false)
 
             RawPhysicalKeyTouchOverlay { pressed in
@@ -148,6 +184,7 @@ struct CustomizableShortcutChip: View {
     let title: String
     let icon: String
     var isLargeTile: Bool = false
+    var prefersVerticalStack: Bool = false
     var isActive: Bool = false
     var activeColor: Color = .accentColor
     var idleIconColor: Color = .secondary
@@ -158,18 +195,33 @@ struct CustomizableShortcutChip: View {
 
     var body: some View {
         let radius: CGFloat = isLargeTile ? 14 : 11
-        HStack(spacing: isLargeTile ? 6 : 4) {
-            if !icon.isEmpty {
-                Image(systemName: icon)
-                    .font(.system(size: isLargeTile ? 15 : 11, weight: .semibold))
-                    .foregroundStyle(isActive ? Color.white : idleIconColor)
+        Group {
+            if prefersVerticalStack && !icon.isEmpty {
+                VStack(spacing: isLargeTile ? 4 : 3) {
+                    Image(systemName: icon)
+                        .font(.system(size: isLargeTile ? 17 : 13, weight: .semibold))
+                        .foregroundStyle(isActive ? Color.white : idleIconColor)
+                    Text(title)
+                        .font(.system(size: isLargeTile ? 12 : 10, weight: isLargeTile ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+                .padding(.horizontal, 2)
+            } else {
+                HStack(spacing: isLargeTile ? 6 : 4) {
+                    if !icon.isEmpty {
+                        Image(systemName: icon)
+                            .font(.system(size: isLargeTile ? 15 : 11, weight: .semibold))
+                            .foregroundStyle(isActive ? Color.white : idleIconColor)
+                    }
+                    Text(title)
+                        .font(isLargeTile ? .subheadline.weight(.semibold) : .caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+                }
+                .padding(.horizontal, 5)
             }
-            Text(title)
-                .font(isLargeTile ? .subheadline.weight(.semibold) : .caption.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.76)
         }
-        .padding(.horizontal, 5)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: radius, style: .continuous)

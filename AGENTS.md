@@ -4,18 +4,18 @@ Repository guide for AI coding agents working on `weivea/bluetooth-device-open`.
 
 ## Overview
 
-`BT 外设` (`io.github.weivea.bluetooth-devices-open`, GPL-3.0) is an open-source iOS 17+ SwiftUI application and Swift Package (`BLEHIDCore`) that turns an iPhone / iPad into a standard Bluetooth Low Energy HID over GATT Profile (HOGP) peripheral (keyboard, relative/absolute mouse & trackpad, air mouse, media/presentation remote, and gamepad) for macOS, iPadOS, Windows, Linux, Android tablets, and Android TV.
+`BT 外设` (`io.github.weivea.bluetooth-devices-open`, GPL-3.0) is an open-source iOS 17+ SwiftUI application and Swift Package (`BLEHIDOpenCore`) that turns an iPhone / iPad into a standard Bluetooth Low Energy HID over GATT Profile (HOGP) peripheral (keyboard, relative/absolute mouse & trackpad, air mouse, media/presentation remote, and gamepad) for macOS, iPadOS, Windows, Linux, Android tablets, and Android TV.
 
 It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permission only) and pairs with the open-source `.NET 8` Windows reconnection tray helper (`WindowsCompanion/`) to recover Windows `CM_PROB_PHANTOM` `HidBthLE` nodes via Reverse-BLE wakeup beacons.
 
 ## Repository Layout
 
-- `Packages/BLEHIDCore/`: Core Swift Package (pure Swift + CoreBluetooth/Foundation, tested on macOS via `swift test`):
-  - `Sources/BLEHIDCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
-  - `Sources/BLEHIDCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
-  - `Sources/BLEHIDCore/Motion/`: `AirMouseProcessor.swift`, `GamepadMotionProcessor.swift`.
-  - `Sources/BLEHIDCore/`: `HIDDeviceController.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
-  - `Tests/BLEHIDCoreTests/`: Swift Testing unit test suite.
+- `Packages/BLEHIDOpenCore/`: Core Swift Package (pure Swift + CoreBluetooth/Foundation, tested on macOS via `swift test`):
+  - `Sources/BLEHIDOpenCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
+  - `Sources/BLEHIDOpenCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
+  - `Sources/BLEHIDOpenCore/Motion/`: `AirMouseProcessor.swift`, `GamepadMotionProcessor.swift`.
+  - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
+  - `Tests/BLEHIDOpenCoreTests/`: Swift Testing unit test suite.
 - `App/`: Pure-BLE iOS SwiftUI app generated from `project.yml` via XcodeGen (`BluetoothDevicesOpen`):
   - `Sources/AppSettings.swift`: Per-host metadata & persisted settings.
   - `Sources/Workspace/`: `RemoteWorkspaceView`, `FloatingOverlayLayer`, `ControlCenterSheet`, `ControlSurface`.
@@ -27,9 +27,9 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
 
 ## Build, Test & Verify Commands
 
-- **Run iOS core unit tests (always run after editing `BLEHIDCore`)**:
+- **Run iOS core unit tests (always run after editing `BLEHIDOpenCore`)**:
   ```bash
-  swift test --package-path Packages/BLEHIDCore
+  swift test --package-path Packages/BLEHIDOpenCore
   ```
 - **Run Windows helper unit tests (Windows / .NET 8 SDK)**:
   ```bash
@@ -48,5 +48,5 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
 ## Conventions
 
 - Keep this repository **100% pure BLE HID + Windows BLE helper**: do not introduce LAN/USB/AWDL companion networking, audio bridges, camera/microphone permissions, Live Activities, or `UIBackgroundModes`.
-- Keep pure protocol/state-machine logic inside `Packages/BLEHIDCore` so it remains unit-testable with `swift test` on macOS.
+- Keep pure protocol/state-machine logic inside `Packages/BLEHIDOpenCore` so it remains unit-testable with `swift test` on macOS.
 - Keep Swift identifiers/comments in English, user-facing UI strings in Simplified Chinese (`zh-Hans`), and commit messages in Conventional Commit format.

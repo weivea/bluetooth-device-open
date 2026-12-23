@@ -1,5 +1,5 @@
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Three-Finger Drag State Machine")
 struct ThreeFingerDragStateMachineTests {

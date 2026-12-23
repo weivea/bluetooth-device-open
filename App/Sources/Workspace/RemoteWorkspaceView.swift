@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 
 /// Two-layer root workspace:
@@ -8,6 +8,8 @@ struct RemoteWorkspaceView: View {
     @EnvironmentObject private var controller: HIDDeviceController
     @AppStorage(AppSettingsKey.activeSurface) private var activeSurfaceRaw = AppSettingsDefault.activeSurface
     @AppStorage(AppSettingsKey.shortcutPlatform) private var shortcutPlatformRaw = AppSettingsDefault.shortcutPlatform
+    @AppStorage(AppSettingsKey.airMouseMode) private var airMouseModeRaw = AppSettingsDefault.airMouseMode
+    @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
 
     @StateObject private var panelStore = ModularPanelStore()
     @State private var isMenuExpanded = false
@@ -33,14 +35,22 @@ struct RemoteWorkspaceView: View {
         switch activeSurfaceBinding.wrappedValue {
         case .combo:
             return ModularPanelPreset.comboBuiltInID
+        case .comboLandscape:
+            return ModularPanelPreset.comboLandscapeBuiltInID
         case .airMouse:
             return ModularPanelPreset.airMouseBuiltInID
+        case .airMouseLandscape:
+            return ModularPanelPreset.airMouseLandscapeBuiltInID
         case .mediaPresenter:
             return ModularPanelPreset.mediaPresenterBuiltInID
         case .gamepadXbox:
             return ModularPanelPreset.xboxGamepadBuiltInID
         case .gamepadSwitch:
             return ModularPanelPreset.switchGamepadBuiltInID
+        case .gamepadJoyConLeft:
+            return ModularPanelPreset.joyConLeftGamepadBuiltInID
+        case .gamepadJoyConRight:
+            return ModularPanelPreset.joyConRightGamepadBuiltInID
         case .gamepadPSP:
             return ModularPanelPreset.pspGamepadBuiltInID
         }
@@ -69,8 +79,43 @@ struct RemoteWorkspaceView: View {
                 }
             )
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        panelStore.updateScreenClass(
+                            canvasWidth: Double(geo.size.width),
+                            canvasHeight: Double(geo.size.height)
+                        )
+                    }
+                    .onChange(of: geo.size) { _, newSize in
+                        panelStore.updateScreenClass(
+                            canvasWidth: Double(newSize.width),
+                            canvasHeight: Double(newSize.height)
+                        )
+                    }
+            }
+        )
         .sheet(item: $presentedSheet) { destination in
             ControlCenterSheet(initialSection: destination)
+        }
+        .onAppear {
+            syncResolvedBLEProfile()
+        }
+        .onChange(of: activeModularPresetID) { _, _ in
+            syncResolvedBLEProfile()
+        }
+        .onChange(of: airMouseModeRaw) { _, _ in
+            syncResolvedBLEProfile()
+        }
+        .onChange(of: resolvedDeviceType) { _, _ in
+            syncResolvedBLEProfile()
+        }
+        .onChange(of: strictKeyboardMouseOnly) { _, _ in
+            syncResolvedBLEProfile()
+        }
+        .onChange(of: panelStore.version) { _, _ in
+            syncResolvedBLEProfile()
         }
         #if DEBUG
         .onAppear {
@@ -126,28 +171,43 @@ struct RemoteWorkspaceView: View {
         )
     }
 
+    private func syncResolvedBLEProfile(for presetOverride: ModularPanelPreset? = nil) {
+        let preset = presetOverride ?? panelStore.preset(id: activeModularPresetID, for: resolvedDeviceType)
+        let requestedAirMode = AirMouseTrackingMode(rawValue: airMouseModeRaw) ?? .absoluteRaycast
+        let resolution = HIDProfileResolutionPolicy.resolve(
+            HIDProfileResolutionInput(
+                requiresGamepad: preset.requiresGamepadCapability,
+                isFullScreenGamepad: preset.fullScreenGamepadConsole != nil,
+                requiresAirMouse: preset.requiresAirMouseSensor,
+                requestedAirMouseMode: requestedAirMode,
+                hostDeviceType: resolvedDeviceType,
+                isCompanionPointerActive: false,
+                currentProfile: controller.activeProfile.kind,
+                strictKeyboardMouseOnly: strictKeyboardMouseOnly
+            )
+        )
+        if controller.activeProfile.kind != resolution.targetProfile {
+            controller.switchProfile(resolution.targetProfile)
+        }
+    }
+
     private func selectModularPreset(_ presetID: String) {
         let targetPreset = panelStore.preset(id: presetID, for: resolvedDeviceType)
         controller.releaseAllInputs()
-
-        // Preserve BLE HID protocol compatibility invariants automatically when switching between
-        // Gamepad panels and standard Keyboard/Mouse/Media panels.
-        if targetPreset.requiresGamepadCapability && !controller.capabilities.contains(.gamepad) {
-            controller.switchProfile(.gamepadOnly)
-            UserDefaults.standard.set(HIDDeviceProfileKind.gamepadOnly.rawValue, forKey: AppSettingsKey.hidProfileKind)
-        } else if !targetPreset.requiresGamepadCapability
-                    && (controller.activeProfile.kind == .gamepadOnly || controller.activeProfile.kind == .xboxSeriesXNative) {
-            controller.switchProfile(.universalComposite)
-            UserDefaults.standard.set(HIDDeviceProfileKind.universalComposite.rawValue, forKey: AppSettingsKey.hidProfileKind)
-        }
 
         switch presetID {
         case ModularPanelPreset.comboBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.combo.rawValue
+        case ModularPanelPreset.comboLandscapeBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.comboLandscape.rawValue
         case ModularPanelPreset.airMouseBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.airMouse.rawValue
+        case ModularPanelPreset.airMouseLandscapeBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.airMouseLandscape.rawValue
         case ModularPanelPreset.mediaPresenterBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.mediaPresenter.rawValue
@@ -157,6 +217,12 @@ struct RemoteWorkspaceView: View {
         case ModularPanelPreset.switchGamepadBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.gamepadSwitch.rawValue
+        case ModularPanelPreset.joyConLeftGamepadBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.gamepadJoyConLeft.rawValue
+        case ModularPanelPreset.joyConRightGamepadBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.gamepadJoyConRight.rawValue
         case ModularPanelPreset.pspGamepadBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.gamepadPSP.rawValue
@@ -167,12 +233,17 @@ struct RemoteWorkspaceView: View {
                 activeSurfaceRaw = ControlSurfaceKind.gamepadXbox.rawValue
             case .switchJoyConController:
                 activeSurfaceRaw = ControlSurfaceKind.gamepadSwitch.rawValue
+            case .joyConLeftController:
+                activeSurfaceRaw = ControlSurfaceKind.gamepadJoyConLeft.rawValue
+            case .joyConRightController:
+                activeSurfaceRaw = ControlSurfaceKind.gamepadJoyConRight.rawValue
             case .pspController:
                 activeSurfaceRaw = ControlSurfaceKind.gamepadPSP.rawValue
             case nil:
                 activeSurfaceRaw = ControlSurfaceKind.combo.rawValue
             }
         }
+        syncResolvedBLEProfile(for: targetPreset)
     }
 
     private func handleFeatureModule(_ module: ModularFeatureModule) {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Consumer & Xbox 1914 Gamepad Reports")
 struct ConsumerAndGamepadReportTests {
@@ -220,6 +220,53 @@ struct ConsumerAndGamepadReportTests {
 
         let stop = GamepadRumbleCommand(data: Data([0x00, 0, 0, 80, 80, 20, 0, 0]))
         #expect(stop?.isStopped == true)
+    }
+
+    @Test("ThumbstickClickCoordinator supports simultaneous L3/R3 press-and-drag, double-tap stick hold, and multi-finger steering")
+    func thumbstickClickCoordinatorSemantics() {
+        var coord = ThumbstickClickCoordinator()
+        #expect(!coord.isClickPressed)
+        #expect(coord.effectiveVector == .zero)
+
+        // 1. Pressing L3/R3 button without crossing drag threshold keeps stick centered while click is held.
+        coord.beginButtonPress()
+        #expect(coord.isClickPressed)
+        coord.updateButtonDrag(dx: 3, dy: 2, radius: 40)
+        #expect(coord.effectiveVector == .zero)
+
+        // 2. Dragging past threshold on L3/R3 steers the stick 360° while keeping L3/R3 held!
+        coord.updateButtonDrag(dx: 40, dy: 0, radius: 40)
+        #expect(coord.isClickPressed)
+        #expect(coord.effectiveVector == .init(x: 1, y: 0))
+        coord.updateButtonDrag(dx: 100, dy: 100, radius: 40)
+        let diag = coord.effectiveVector
+        #expect(abs(hypot(diag.x, diag.y) - 1.0) < 0.0001)
+
+        // 3. Releasing button resets both stick vector and click cleanly.
+        coord.endButtonPress()
+        #expect(!coord.isClickPressed)
+        #expect(coord.effectiveVector == .zero)
+
+        // 4. Multi-touch: holding L3 button while steering stick with another finger gives stick priority
+        //    and keeps L3 pressed until both sources release.
+        coord.beginButtonPress()
+        coord.updateStick(x: -0.5, y: 0.75, active: true)
+        #expect(coord.isClickPressed)
+        #expect(coord.effectiveVector == .init(x: -0.5, y: 0.75))
+        coord.updateStick(x: 0, y: 0, active: false)
+        #expect(coord.isClickPressed)
+        #expect(coord.effectiveVector == .zero)
+        coord.endButtonPress()
+        #expect(!coord.isClickPressed)
+
+        // 5. Stick double-tap-and-hold keeps click pressed while steering, then resets cleanly.
+        coord.setStickClickHeld(true)
+        coord.updateStick(x: 0.25, y: -1.0, active: true)
+        #expect(coord.isClickPressed)
+        #expect(coord.effectiveVector == .init(x: 0.25, y: -1.0))
+        coord.reset()
+        #expect(!coord.isClickPressed)
+        #expect(coord.effectiveVector == .zero)
     }
 
     @Test("Queue replaces adjacent analog gamepad samples but preserves button and share transitions")

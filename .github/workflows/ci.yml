@@ -8,12 +8,12 @@ on:
 
 jobs:
   blehidcore-tests:
-    name: BLEHIDCore Unit Tests (macOS)
+    name: BLEHIDOpenCore Unit Tests (macOS)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Run BLEHIDCore Swift tests
-        run: swift test --package-path Packages/BLEHIDCore
+      - name: Run BLEHIDOpenCore Swift tests
+        run: swift test --package-path Packages/BLEHIDOpenCore
 
   ios-simulator-build:
     name: iOS Simulator Build (BT 外设)

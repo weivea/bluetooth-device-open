@@ -18,8 +18,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 packages:
-  BLEHIDCore:
-    path: Packages/BLEHIDCore
+  BLEHIDOpenCore:
+    path: Packages/BLEHIDOpenCore
 
 targets:
   BluetoothDevicesOpen:
@@ -30,7 +30,7 @@ targets:
       - path: App/Assets.xcassets
       - path: App/PrivacyInfo.xcprivacy
     dependencies:
-      - package: BLEHIDCore
+      - package: BLEHIDOpenCore
     settings:
       base:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"

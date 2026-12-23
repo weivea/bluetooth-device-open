@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import CoreBluetooth
 import SwiftUI
 
@@ -37,8 +37,11 @@ struct FloatingOverlayLayer: View {
     @State private var dragStartCenter: CGPoint?
     @State private var dragPosition: CGPoint?
     @State private var hasExceededTapThreshold = false
+    @State private var pendingDeleteCustomPanel: ModularPanelPreset?
+    @State private var pendingRenameCustomPanel: ModularPanelPreset?
+    @State private var renamePanelDraft = ""
 
-    private let buttonDiameter: CGFloat = 40
+    private let buttonDiameter: CGFloat = 38
     private let edgeMargin: CGFloat = 6
 
     private var currentTriggerWidth: CGFloat {
@@ -89,6 +92,54 @@ struct FloatingOverlayLayer: View {
             .coordinateSpace(name: "floatingOverlaySpace")
         }
         .ignoresSafeArea(.keyboard)
+        .alert(
+            "删除自定义面板？",
+            isPresented: Binding(
+                get: { pendingDeleteCustomPanel != nil },
+                set: { if !$0 { pendingDeleteCustomPanel = nil } }
+            )
+        ) {
+            Button("删除", role: .destructive) {
+                if let target = pendingDeleteCustomPanel {
+                    let deviceType = controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
+                    if panelStore.activeCustomPanelID == target.id {
+                        controller.releaseAllInputs()
+                        panelStore.activeCustomPanelID = nil
+                        activeSurface = .combo
+                    }
+                    panelStore.deleteCustomPreset(id: target.id, for: deviceType)
+                }
+                pendingDeleteCustomPanel = nil
+            }
+            Button("取消", role: .cancel) {
+                pendingDeleteCustomPanel = nil
+            }
+        } message: {
+            if let target = pendingDeleteCustomPanel {
+                Text("将永久删除「\(target.name)」，此操作不可撤销。")
+            }
+        }
+        .alert(
+            "重命名面板",
+            isPresented: Binding(
+                get: { pendingRenameCustomPanel != nil },
+                set: { if !$0 { pendingRenameCustomPanel = nil } }
+            )
+        ) {
+            TextField("面板名称", text: $renamePanelDraft)
+            Button("保存") {
+                if let target = pendingRenameCustomPanel {
+                    let deviceType = controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
+                    panelStore.renamePreset(id: target.id, to: renamePanelDraft, for: deviceType)
+                }
+                pendingRenameCustomPanel = nil
+                renamePanelDraft = ""
+            }
+            Button("取消", role: .cancel) {
+                pendingRenameCustomPanel = nil
+                renamePanelDraft = ""
+            }
+        }
     }
 
     // MARK: - Draggable Floating Settings Trigger
@@ -257,7 +308,9 @@ struct FloatingOverlayLayer: View {
     @ViewBuilder
     private func panelPositioned(in size: CGSize, anchor: CGPoint) -> some View {
         let isLandscape = size.width > size.height
-        let panelWidth = min(isLandscape ? 640 : 348, max(260, size.width - 24))
+        let isExpanded = min(size.width, size.height) >= 520
+        let preferredWidth: CGFloat = isLandscape ? 640 : (isExpanded ? 520 : 348)
+        let panelWidth = min(preferredWidth, max(260, size.width - 24))
         let horizontalAlignment: Alignment = anchor.x > size.width * 0.5 ? .trailing : .leading
         let verticalAlignment: Alignment = anchor.y > size.height * 0.55 ? .bottom : .top
         let combinedAlignment = Alignment(
@@ -267,7 +320,7 @@ struct FloatingOverlayLayer: View {
         let topInset: CGFloat = verticalAlignment == .top ? (buttonDiameter + edgeMargin * 2 + 4) : 12
         let bottomInset: CGFloat = verticalAlignment == .bottom ? (buttonDiameter + edgeMargin * 2 + 4) : 12
 
-        quickCommandPanel(isLandscape: isLandscape)
+        quickCommandPanel(isLandscape: isLandscape, isExpanded: isExpanded)
             .frame(width: panelWidth)
             .frame(maxHeight: max(220, size.height - topInset - bottomInset))
             .padding(.horizontal, 12)
@@ -293,62 +346,43 @@ struct FloatingOverlayLayer: View {
         switch activeSurface {
         case .combo:
             return panelStore.preset(id: ModularPanelPreset.comboBuiltInID, for: deviceType)
+        case .comboLandscape:
+            return panelStore.preset(id: ModularPanelPreset.comboLandscapeBuiltInID, for: deviceType)
         case .airMouse:
             return panelStore.preset(id: ModularPanelPreset.airMouseBuiltInID, for: deviceType)
+        case .airMouseLandscape:
+            return panelStore.preset(id: ModularPanelPreset.airMouseLandscapeBuiltInID, for: deviceType)
         case .mediaPresenter:
             return panelStore.preset(id: ModularPanelPreset.mediaPresenterBuiltInID, for: deviceType)
         case .gamepadXbox:
             return panelStore.preset(id: ModularPanelPreset.xboxGamepadBuiltInID, for: deviceType)
         case .gamepadSwitch:
             return panelStore.preset(id: ModularPanelPreset.switchGamepadBuiltInID, for: deviceType)
+        case .gamepadJoyConLeft:
+            return panelStore.preset(id: ModularPanelPreset.joyConLeftGamepadBuiltInID, for: deviceType)
+        case .gamepadJoyConRight:
+            return panelStore.preset(id: ModularPanelPreset.joyConRightGamepadBuiltInID, for: deviceType)
         case .gamepadPSP:
             return panelStore.preset(id: ModularPanelPreset.pspGamepadBuiltInID, for: deviceType)
         }
     }
 
-    private func quickCommandPanel(isLandscape: Bool) -> some View {
+    private func quickCommandPanel(isLandscape: Bool, isExpanded: Bool = false) -> some View {
         let preset = activeModularPreset
         let showPointerSensitivity = preset.hasTrackpadWidget || activeSurface.showsPointerSensitivityControl
         let showAirMouseControls = preset.requiresAirMouseSensor
         let showGamepadControls = preset.requiresGamepadCapability
 
         let panelContent: AnyView = if isLandscape {
-            // Wide 2-column landscape layout so every control fits simultaneously with zero bottom clipping
+            // Landscape layout: keep status, host switcher, and the 4 quick buttons above the peripheral surface grid
             AnyView(
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        panelHeaderStatus
-                        surfaceSwitcherSection(columnsCount: 2, compact: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        if !controller.connectedHosts.isEmpty {
-                            quickHostSwitcherSection
-                        }
-                        if showPointerSensitivity {
-                            inlineSensitivityControl
-                        }
-                        if showAirMouseControls {
-                            inlineAirMouseControl
-                        }
-                        if showGamepadControls {
-                            inlineGamepadPresetControl
-                        }
-                        quickActionsGrid(columnsCount: 2)
-                    }
-                    .frame(width: 256, alignment: .leading)
-                }
-                .padding(14)
-            )
-        } else {
-            AnyView(
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     panelHeaderStatus
-                    surfaceSwitcherSection(columnsCount: 2, compact: false)
                     if !controller.connectedHosts.isEmpty {
                         quickHostSwitcherSection
                     }
+                    quickActionsRow
+                    surfaceSwitcherSection(columnsCount: 3, compact: true)
                     if showPointerSensitivity {
                         inlineSensitivityControl
                     }
@@ -358,7 +392,27 @@ struct FloatingOverlayLayer: View {
                     if showGamepadControls {
                         inlineGamepadPresetControl
                     }
+                }
+                .padding(14)
+            )
+        } else {
+            AnyView(
+                VStack(alignment: .leading, spacing: 14) {
+                    panelHeaderStatus
+                    if !controller.connectedHosts.isEmpty {
+                        quickHostSwitcherSection
+                    }
                     quickActionsRow
+                    surfaceSwitcherSection(columnsCount: isExpanded ? 3 : 2, compact: false)
+                    if showPointerSensitivity {
+                        inlineSensitivityControl
+                    }
+                    if showAirMouseControls {
+                        inlineAirMouseControl
+                    }
+                    if showGamepadControls {
+                        inlineGamepadPresetControl
+                    }
                 }
                 .padding(16)
             )
@@ -463,54 +517,102 @@ struct FloatingOverlayLayer: View {
                 ForEach(ControlSurfaceKind.allCases) { surface in
                     surfaceTile(surface, compact: compact)
                 }
+                ForEach(customPanels) { custom in
+                    customPanelTile(custom, compact: compact)
+                }
+            }
+        }
+    }
+
+    private func customPanelTile(_ custom: ModularPanelPreset, compact: Bool = false) -> some View {
+        let isSelected = panelStore.activeCustomPanelID == custom.id
+
+        return ZStack(alignment: .topTrailing) {
+            Button {
+                HapticFeedback.selection()
+                controller.releaseAllInputs()
+                panelStore.activeCustomPanelID = custom.id
+                switch custom.fullScreenGamepadConsole {
+                case .xboxController: activeSurface = .gamepadXbox
+                case .switchJoyConController: activeSurface = .gamepadSwitch
+                case .joyConLeftController: activeSurface = .gamepadJoyConLeft
+                case .joyConRightController: activeSurface = .gamepadJoyConRight
+                case .pspController: activeSurface = .gamepadPSP
+                case nil: activeSurface = .combo
+                }
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                    isMenuExpanded = false
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+                    HStack {
+                        Image(systemName: custom.systemImage)
+                            .font(.system(size: compact ? 15 : 17, weight: .semibold))
+                            .foregroundStyle(isSelected ? .white : Color.purple)
+                        Spacer(minLength: 24)
+                    }
+
+                    Text(custom.name)
+                        .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? .white : .primary)
+                        .lineLimit(1)
+
+                    Text("自定义 · \(custom.effectiveOrientationLock.title) \(custom.gridColumns)×\(custom.gridRows)")
+                        .font(.caption2)
+                        .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+                        .lineLimit(1)
+                }
+                .padding(compact ? 9 : 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(isSelected ? Color.purple : Color(uiColor: .secondarySystemBackground).opacity(0.78))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color.white.opacity(0.25) : Color.purple.opacity(0.22),
+                            lineWidth: 1
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+
+            // Dedicated top-right manage menu on each custom panel card (Rename / Delete)
+            Menu {
+                Button {
+                    renamePanelDraft = custom.name
+                    pendingRenameCustomPanel = custom
+                } label: {
+                    Label("重命名", systemImage: "pencil")
+                }
+
+                Button(role: .destructive) {
+                    pendingDeleteCustomPanel = custom
+                } label: {
+                    Label("删除面板", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: isSelected ? "ellipsis.circle.fill" : "ellipsis.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.92) : .secondary)
+                    .padding(8)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("管理自定义面板 \(custom.name)")
+        }
+        .contextMenu {
+            Button {
+                renamePanelDraft = custom.name
+                pendingRenameCustomPanel = custom
+            } label: {
+                Label("重命名", systemImage: "pencil")
             }
 
-            if !customPanels.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(customPanels) { custom in
-                            let isSelected = panelStore.activeCustomPanelID == custom.id
-                            Button {
-                                HapticFeedback.selection()
-                                controller.releaseAllInputs()
-                                if custom.requiresGamepadCapability && !controller.capabilities.contains(.gamepad) {
-                                    controller.switchProfile(.gamepadOnly)
-                                    UserDefaults.standard.set(HIDDeviceProfileKind.gamepadOnly.rawValue, forKey: AppSettingsKey.hidProfileKind)
-                                } else if !custom.requiresGamepadCapability
-                                            && (controller.activeProfile.kind == .gamepadOnly || controller.activeProfile.kind == .xboxSeriesXNative) {
-                                    controller.switchProfile(.universalComposite)
-                                    UserDefaults.standard.set(HIDDeviceProfileKind.universalComposite.rawValue, forKey: AppSettingsKey.hidProfileKind)
-                                }
-                                panelStore.activeCustomPanelID = custom.id
-                                switch custom.fullScreenGamepadConsole {
-                                case .xboxController: activeSurface = .gamepadXbox
-                                case .switchJoyConController: activeSurface = .gamepadSwitch
-                                case .pspController: activeSurface = .gamepadPSP
-                                case nil: activeSurface = .combo
-                                }
-                                withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
-                                    isMenuExpanded = false
-                                }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: custom.systemImage)
-                                        .font(.caption2.weight(.semibold))
-                                    Text(custom.name)
-                                        .font(.caption.weight(.semibold))
-                                        .lineLimit(1)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(
-                                    Capsule()
-                                        .fill(isSelected ? Color.purple : Color(uiColor: .secondarySystemBackground).opacity(0.85))
-                                )
-                                .foregroundStyle(isSelected ? .white : .primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+            Button(role: .destructive) {
+                pendingDeleteCustomPanel = custom
+            } label: {
+                Label("删除面板", systemImage: "trash")
             }
         }
     }
@@ -518,15 +620,9 @@ struct FloatingOverlayLayer: View {
     private func surfaceTile(_ surface: ControlSurfaceKind, compact: Bool = false) -> some View {
         let isUsingCustomPanel = panelStore.activeCustomPanelID != nil
         let isSelected = (activeSurface == surface) && !isUsingCustomPanel
-        let isSupported = surface.isSupported(by: controller.capabilities)
 
         return Button {
             HapticFeedback.selection()
-            if !isSupported {
-                let targetProfile: HIDDeviceProfileKind = surface.isGamepadConsole ? .gamepadOnly : .universalComposite
-                controller.switchProfile(targetProfile)
-                UserDefaults.standard.set(targetProfile.rawValue, forKey: AppSettingsKey.hidProfileKind)
-            }
             panelStore.activeCustomPanelID = nil
             if activeSurface != surface {
                 controller.releaseAllInputs()
@@ -548,10 +644,6 @@ struct FloatingOverlayLayer: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.92))
-                    } else if !isSupported {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.caption2)
-                            .foregroundStyle(.orange)
                     }
                 }
 
@@ -560,7 +652,7 @@ struct FloatingOverlayLayer: View {
                     .foregroundStyle(isSelected ? .white : .primary)
                     .lineLimit(1)
 
-                Text(isSupported ? surface.shortSubtitle : (surface.isGamepadConsole ? "点击切换手柄协议" : "点击切回键鼠媒体"))
+                Text(surface.shortSubtitle)
                     .font(.caption2)
                     .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
                     .lineLimit(1)

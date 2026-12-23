@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import Combine
 import Foundation
 
@@ -134,6 +134,8 @@ extension HIDDeviceProfileKind {
 enum GamepadPreset: String, CaseIterable, Identifiable, Sendable {
     case xbox
     case nintendoSwitch
+    case joyConLeft
+    case joyConRight
     case psp
 
     var id: String { rawValue }
@@ -142,6 +144,8 @@ enum GamepadPreset: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .xbox: return "Xbox"
         case .nintendoSwitch: return "Switch"
+        case .joyConLeft: return "Joy-Con L"
+        case .joyConRight: return "Joy-Con R"
         case .psp: return "PSP"
         }
     }
@@ -150,6 +154,8 @@ enum GamepadPreset: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .xbox: return "双摇杆 · 线性扳机 LT/RT"
         case .nintendoSwitch: return "Joy-Con 蓝红 · X/Y/A/B"
+        case .joyConLeft: return "单左 Joy-Con 蓝 · 横握"
+        case .joyConRight: return "单右 Joy-Con 红 · 横握"
         case .psp: return "经典单摇杆 · △○×□"
         }
     }
@@ -218,7 +224,7 @@ enum KeyboardInputStyle: String, CaseIterable, Identifiable, Sendable {
 
 enum AppSettingsKey {
     static let deviceName = "settings.deviceName"
-    static let hidProfileKind = "settings.hidProfileKind"
+    static let strictKeyboardMouseOnly = "settings.strictKeyboardMouseOnly"
     static let activeSurface = "settings.activeSurface"
     static let gamepadPreset = "settings.gamepadPreset"
     static let switchNativeABLayout = "settings.switchNativeABLayout"
@@ -248,7 +254,7 @@ enum AppSettingsKey {
 
 enum AppSettingsDefault {
     static let deviceName = "BT Peripheral"
-    static let hidProfileKind = HIDDeviceProfileKind.universalComposite.rawValue
+    static let strictKeyboardMouseOnly = false
     static let activeSurface = "combo"
     static let gamepadPreset = GamepadPreset.xbox.rawValue
     static let switchNativeABLayout = true
@@ -283,7 +289,7 @@ enum AppSettingsDefault {
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             AppSettingsKey.deviceName: deviceName,
-            AppSettingsKey.hidProfileKind: hidProfileKind,
+            AppSettingsKey.strictKeyboardMouseOnly: strictKeyboardMouseOnly,
             AppSettingsKey.activeSurface: activeSurface,
             AppSettingsKey.gamepadPreset: gamepadPreset,
             AppSettingsKey.switchNativeABLayout: switchNativeABLayout,

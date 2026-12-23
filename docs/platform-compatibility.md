@@ -167,6 +167,6 @@
   - 查看输入设备与键值映射：`./tools/platform-tools/adb shell dumpsys input`、`/system/usr/keylayout/Generic.kl`
   - 提取压缩包级别 `btsnoop`：从 `dumpsys bluetooth_manager` 输出中定位 `--- BEGIN:BTSNOOP_LOG_SUMMARY` 段（Base64 编码的 `btsnooz v2` 格式：1 字节版本号 + 8 字节基准微秒时间戳 + zlib 压缩的 `<HHIB` `[incl_len, orig_len, delta_us, ptype]` HCI 包流），即可在无 root 情况下精确分析每一帧 ATT Read/Write/Notification。
 - **iPhone 真机编译部署**：
-  - 核心单测：`swift test --package-path Packages/BLEHIDCore`
+  - 核心单测：`swift test --package-path Packages/BLEHIDOpenCore`
   - 重新生成 Xcode 工程：`./scripts/generate.sh`
   - 真机编译与安装：`xcodebuild` + `xcrun devicectl device install app` / `launch`

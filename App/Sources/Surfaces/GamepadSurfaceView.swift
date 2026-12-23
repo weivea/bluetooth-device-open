@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 import UIKit
 
@@ -17,19 +17,12 @@ struct GamepadSurfaceView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var motion = GamepadMotionController()
 
-    @AppStorage(AppSettingsKey.hidProfileKind) private var hidProfileKindRaw = AppSettingsDefault.hidProfileKind
     @AppStorage(AppSettingsKey.gamepadPreset) private var presetRaw = AppSettingsDefault.gamepadPreset
     @AppStorage(AppSettingsKey.switchNativeABLayout) private var switchNativeAB = AppSettingsDefault.switchNativeABLayout
     @AppStorage(AppSettingsKey.gamepadMotionMode) private var motionModeRaw = AppSettingsDefault.gamepadMotionMode
     @AppStorage(AppSettingsKey.gamepadMotionSensitivity) private var motionSensitivity = AppSettingsDefault.gamepadMotionSensitivity
     @AppStorage(AppSettingsKey.gamepadGyroOnlyWhenAiming) private var gyroOnlyWhenAiming = AppSettingsDefault.gamepadGyroOnlyWhenAiming
     @AppStorage(AppSettingsKey.gamepadRumbleEnabled) private var rumbleEnabled = AppSettingsDefault.gamepadRumbleEnabled
-
-    @State private var showDedicatedGamepadGuide = false
-
-    private var isDedicatedGamepadProfile: Bool {
-        controller.activeProfile.kind == .gamepadOnly || controller.activeProfile.kind == .xboxSeriesXNative
-    }
 
     private var preset: GamepadPreset {
         forcedPreset ?? (GamepadPreset(rawValue: presetRaw) ?? .xbox)
@@ -69,6 +62,10 @@ struct GamepadSurfaceView: View {
                             xboxControllerShell(size: geo.size, isLandscape: true)
                         case .nintendoSwitch:
                             switchControllerShell(size: geo.size, isLandscape: true)
+                        case .joyConLeft:
+                            joyConSingleControllerShell(size: geo.size, side: .left)
+                        case .joyConRight:
+                            joyConSingleControllerShell(size: geo.size, side: .right)
                         case .psp:
                             pspControllerShell(size: geo.size, isLandscape: true)
                         }
@@ -103,11 +100,6 @@ struct GamepadSurfaceView: View {
                 GamepadHapticsEngine.shared.prepare()
                 syncMotionConfiguration()
             }
-        }
-        .alert("已切换为纯净标准游戏手柄模式", isPresented: $showDedicatedGamepadGuide) {
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text("当前已切换为纯净单手柄 HID 协议（SDL3 标准 16 键位 + 6 根无冲突独立轴 X/Y/Z/Rz/Rx/Ry，广播名「BT Gamepad」）。\n\n请在 Windows 和 iPhone 蓝牙设置两端忽略旧设备后重新配对，打开 lichii 模拟器即可精准对应全部 Switch 按键与双摇杆。")
         }
     }
 
@@ -147,9 +139,10 @@ struct GamepadSurfaceView: View {
     }
 
     private func xboxLandscapeBody(size: CGSize) -> some View {
-        let stickSize = min(118, max(92, size.height * 0.32))
-        let dpadSize = min(106, max(84, size.height * 0.29))
-        let faceBtn = min(46, max(38, size.height * 0.125))
+        let isExpanded = size.height > 480
+        let stickSize = min(isExpanded ? 154 : 108, max(84, size.height * (isExpanded ? 0.27 : 0.29)))
+        let dpadSize = min(isExpanded ? 138 : 98, max(78, size.height * (isExpanded ? 0.25 : 0.265)))
+        let faceBtn = min(isExpanded ? 58 : 44, max(36, size.height * (isExpanded ? 0.105 : 0.12)))
 
         return VStack(spacing: 4) {
             // Top stacked shoulders: Left [LT / LB] — Center Xbox Guide — Right [RT / RB] (cleared of top-right FAB)
@@ -166,8 +159,8 @@ struct GamepadSurfaceView: View {
                 Spacer(minLength: 6)
 
                 // Authentic center Xbox Guide jewel + View / Share / Menu directly beneath
-                VStack(spacing: 6) {
-                    xboxGuideJewel(diameter: 40)
+                VStack(spacing: 5) {
+                    xboxGuideJewel(diameter: 38)
                     HStack(spacing: 10) {
                         hardwareIconCircle("square.on.square", label: "View", button: .select, activeColor: Self.xboxGreen, size: 28)
                         shareIconCircle("square.and.arrow.up", label: "Share", activeColor: Self.xboxGreen, size: 26, square: false)
@@ -192,37 +185,39 @@ struct GamepadSurfaceView: View {
             .padding(.horizontal, 14)
             .padding(.top, 8)
 
-            // Main asymmetric Xbox ergonomics:
-            // Left Wing: Upper-Outer LS + Lower-Inner Hybrid Dish D-Pad
+            // Main asymmetric Xbox ergonomics with generous bottom clearance above the Home Indicator:
+            // Left Wing: Upper-Outer LS (+ press-and-drag L3 beside it) + Lower-Inner Hybrid Dish D-Pad
             // Center: Compact console preset & motion HUD
-            // Right Wing: Upper-Outer Y/X/B/A + Lower-Inner RS
+            // Right Wing: Upper-Outer Y/X/B/A + Lower-Inner RS (+ press-and-drag R3 beside it, never pinned to bottom edge)
             HStack(alignment: .center, spacing: 8) {
                 // Left Wing (diagonal asymmetric)
                 ZStack {
-                    VStack(spacing: 4) {
-                        ThumbstickControl(
-                            label: "LS",
-                            accent: Self.xboxGreen,
-                            isClicked: controller.gamepadState.buttons.contains(.leftThumb),
-                            onClickChange: { pressed in
-                                controller.setGamepadButton(.leftThumb, pressed: pressed)
-                            }
-                        ) { x, y in
+                    ClickableThumbstickCluster(
+                        label: "LS",
+                        clickLabel: "L3",
+                        accent: Self.xboxGreen,
+                        pillActiveColor: Self.xboxGreen,
+                        stickSize: stickSize,
+                        pillPlacement: .trailing,
+                        isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                        onClickChange: { pressed in
+                            controller.setGamepadButton(.leftThumb, pressed: pressed)
+                        },
+                        onStickChange: { x, y in
                             motion.updateManualLeftStick(x: x, y: y)
                         }
-                        .frame(width: stickSize, height: stickSize)
-                        hardwarePill("L3", button: .leftThumb, activeColor: Self.xboxGreen, width: 42, height: 20, fontSize: 10)
-                    }
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.leading, 10)
+                    .padding(.top, 2)
 
                     DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.xboxGreen, style: .xboxDish) { dir in
                         controller.setGamepadHat(dir)
                     }
                     .frame(width: dpadSize, height: dpadSize)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 6)
+                    .padding(.trailing, 6)
+                    .padding(.bottom, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -242,29 +237,31 @@ struct GamepadSurfaceView: View {
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.trailing, 10)
+                    .padding(.top, 2)
 
-                    VStack(spacing: 4) {
-                        ThumbstickControl(
-                            label: "RS",
-                            accent: Self.xboxGreen,
-                            isClicked: controller.gamepadState.buttons.contains(.rightThumb),
-                            onClickChange: { pressed in
-                                controller.setGamepadButton(.rightThumb, pressed: pressed)
-                            }
-                        ) { x, y in
+                    ClickableThumbstickCluster(
+                        label: "RS",
+                        clickLabel: "R3",
+                        accent: Self.xboxGreen,
+                        pillActiveColor: Self.xboxGreen,
+                        stickSize: stickSize,
+                        pillPlacement: .trailing,
+                        isExternallyClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                        onClickChange: { pressed in
+                            controller.setGamepadButton(.rightThumb, pressed: pressed)
+                        },
+                        onStickChange: { x, y in
                             motion.updateManualRightStick(x: x, y: y)
                         }
-                        .frame(width: stickSize, height: stickSize)
-                        hardwarePill("R3", button: .rightThumb, activeColor: Self.xboxGreen, width: 42, height: 20, fontSize: 10)
-                    }
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(.leading, 4)
-                    .padding(.bottom, 6)
+                    .padding(.leading, 6)
+                    .padding(.bottom, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, 8)
+            .padding(.bottom, 22)
         }
     }
 
@@ -305,20 +302,21 @@ struct GamepadSurfaceView: View {
             }
 
             HStack {
-                VStack(spacing: 5) {
-                    ThumbstickControl(
-                        label: "LS",
-                        accent: Self.xboxGreen,
-                        isClicked: controller.gamepadState.buttons.contains(.leftThumb),
-                        onClickChange: { pressed in
-                            controller.setGamepadButton(.leftThumb, pressed: pressed)
-                        }
-                    ) { x, y in
+                ClickableThumbstickCluster(
+                    label: "LS",
+                    clickLabel: "L3",
+                    accent: Self.xboxGreen,
+                    pillActiveColor: Self.xboxGreen,
+                    stickSize: 122,
+                    pillPlacement: .bottom,
+                    isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                    onClickChange: { pressed in
+                        controller.setGamepadButton(.leftThumb, pressed: pressed)
+                    },
+                    onStickChange: { x, y in
                         motion.updateManualLeftStick(x: x, y: y)
                     }
-                    .frame(width: 128, height: 128)
-                    hardwarePill("L3", button: .leftThumb, activeColor: Self.xboxGreen, width: 48, height: 22, fontSize: 10)
-                }
+                )
                 Spacer()
                 faceDiamond(
                     top: ("Y", .north, Self.xboxYellow),
@@ -336,22 +334,23 @@ struct GamepadSurfaceView: View {
                 DPadControl(activeDirection: controller.gamepadState.hat, accent: Self.xboxGreen, style: .xboxDish) { dir in
                     controller.setGamepadHat(dir)
                 }
-                .frame(width: 122, height: 122)
+                .frame(width: 118, height: 118)
                 Spacer()
-                VStack(spacing: 5) {
-                    ThumbstickControl(
-                        label: "RS",
-                        accent: Self.xboxGreen,
-                        isClicked: controller.gamepadState.buttons.contains(.rightThumb),
-                        onClickChange: { pressed in
-                            controller.setGamepadButton(.rightThumb, pressed: pressed)
-                        }
-                    ) { x, y in
+                ClickableThumbstickCluster(
+                    label: "RS",
+                    clickLabel: "R3",
+                    accent: Self.xboxGreen,
+                    pillActiveColor: Self.xboxGreen,
+                    stickSize: 122,
+                    pillPlacement: .top,
+                    isExternallyClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                    onClickChange: { pressed in
+                        controller.setGamepadButton(.rightThumb, pressed: pressed)
+                    },
+                    onStickChange: { x, y in
                         motion.updateManualRightStick(x: x, y: y)
                     }
-                    .frame(width: 128, height: 128)
-                    hardwarePill("R3", button: .rightThumb, activeColor: Self.xboxGreen, width: 48, height: 22, fontSize: 10)
-                }
+                )
             }
 
             Text("横屏旋转可还原 1:1 实体 Xbox 手柄握持布局")
@@ -399,10 +398,11 @@ struct GamepadSurfaceView: View {
         let bottomBtn: GamepadButtons = switchNativeAB ? .south : .east
 
         if isLandscape {
-            let joyConWidth = min(215, max(168, size.width * 0.285))
-            let stickSize = min(104, max(82, size.height * 0.29))
-            let dpadSize = min(106, max(84, size.height * 0.30))
-            let faceBtn = min(38, max(32, size.height * 0.105))
+            let isExpanded = size.height > 480
+            let joyConWidth = min(isExpanded ? 290 : 215, max(168, size.width * 0.29))
+            let stickSize = min(isExpanded ? 148 : 104, max(82, size.height * (isExpanded ? 0.25 : 0.29)))
+            let dpadSize = min(isExpanded ? 142 : 106, max(84, size.height * (isExpanded ? 0.25 : 0.30)))
+            let faceBtn = min(isExpanded ? 54 : 38, max(32, size.height * (isExpanded ? 0.095 : 0.105)))
 
             return AnyView(
                 HStack(spacing: 6) {
@@ -444,21 +444,22 @@ struct GamepadSurfaceView: View {
                             .padding(.horizontal, 10)
                             .padding(.top, 8)
 
-                            // Upper-center Left Stick (pressable directly for L3: tap to click, double-tap & hold while moving)
-                            VStack(spacing: 3) {
-                                ThumbstickControl(
-                                    label: "L",
-                                    accent: .white,
-                                    isClicked: controller.gamepadState.buttons.contains(.leftThumb),
-                                    onClickChange: { pressed in
-                                        controller.setGamepadButton(.leftThumb, pressed: pressed)
-                                    }
-                                ) { x, y in
+                            // Upper-center Left Stick (press-and-drag L3 button OR double-tap-hold stick moves LS while clicking!)
+                            ClickableThumbstickCluster(
+                                label: "L",
+                                clickLabel: "L3",
+                                accent: .white,
+                                pillActiveColor: .black,
+                                stickSize: stickSize,
+                                pillPlacement: .trailing,
+                                isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                                onClickChange: { pressed in
+                                    controller.setGamepadButton(.leftThumb, pressed: pressed)
+                                },
+                                onStickChange: { x, y in
                                     motion.updateManualLeftStick(x: x, y: y)
                                 }
-                                .frame(width: stickSize, height: stickSize)
-                                hardwarePill("L3", button: .leftThumb, activeColor: .black, width: 38, height: 18, fontSize: 9)
-                            }
+                            )
 
                             Spacer(minLength: 2)
 
@@ -474,7 +475,7 @@ struct GamepadSurfaceView: View {
                                 shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
                             }
                             .padding(.horizontal, 14)
-                            .padding(.bottom, 8)
+                            .padding(.bottom, 14)
                         }
                     }
                     .frame(width: joyConWidth)
@@ -567,21 +568,22 @@ struct GamepadSurfaceView: View {
 
                             Spacer(minLength: 2)
 
-                            // Directly below ABXY: Right Stick (pressable directly for R3: tap to click, double-tap & hold while moving)
-                            VStack(spacing: 3) {
-                                ThumbstickControl(
-                                    label: "R",
-                                    accent: .white,
-                                    isClicked: controller.gamepadState.buttons.contains(.rightThumb),
-                                    onClickChange: { pressed in
-                                        controller.setGamepadButton(.rightThumb, pressed: pressed)
-                                    }
-                                ) { x, y in
+                            // Directly below ABXY: Right Stick (press-and-drag R3 button OR double-tap-hold stick moves RS while clicking!)
+                            ClickableThumbstickCluster(
+                                label: "R",
+                                clickLabel: "R3",
+                                accent: .white,
+                                pillActiveColor: .black,
+                                stickSize: stickSize,
+                                pillPlacement: .leading,
+                                isExternallyClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                                onClickChange: { pressed in
+                                    controller.setGamepadButton(.rightThumb, pressed: pressed)
+                                },
+                                onStickChange: { x, y in
                                     motion.updateManualRightStick(x: x, y: y)
                                 }
-                                .frame(width: stickSize, height: stickSize)
-                                hardwarePill("R3", button: .rightThumb, activeColor: .black, width: 38, height: 18, fontSize: 9)
-                            }
+                            )
 
                             // Bottom-inner Circle Home Button
                             HStack {
@@ -589,7 +591,7 @@ struct GamepadSurfaceView: View {
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
-                            .padding(.bottom, 8)
+                            .padding(.bottom, 14)
                         }
                     }
                     .frame(width: joyConWidth)
@@ -614,20 +616,21 @@ struct GamepadSurfaceView: View {
 
                             Spacer(minLength: 4)
 
-                            VStack(spacing: 6) {
-                                ThumbstickControl(
-                                    label: "L",
-                                    accent: .white,
-                                    isClicked: controller.gamepadState.buttons.contains(.leftThumb),
-                                    onClickChange: { pressed in
-                                        controller.setGamepadButton(.leftThumb, pressed: pressed)
-                                    }
-                                ) { x, y in
+                            ClickableThumbstickCluster(
+                                label: "L",
+                                clickLabel: "L3",
+                                accent: .white,
+                                pillActiveColor: .black,
+                                stickSize: 114,
+                                pillPlacement: .bottom,
+                                isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                                onClickChange: { pressed in
+                                    controller.setGamepadButton(.leftThumb, pressed: pressed)
+                                },
+                                onStickChange: { x, y in
                                     motion.updateManualLeftStick(x: x, y: y)
                                 }
-                                .frame(width: 118, height: 118)
-                                hardwarePill("L3", button: .leftThumb, activeColor: .black, width: 44, height: 22, fontSize: 10)
-                            }
+                            )
 
                             Spacer(minLength: 4)
 
@@ -672,20 +675,21 @@ struct GamepadSurfaceView: View {
 
                             Spacer(minLength: 4)
 
-                            VStack(spacing: 6) {
-                                ThumbstickControl(
-                                    label: "R",
-                                    accent: .white,
-                                    isClicked: controller.gamepadState.buttons.contains(.rightThumb),
-                                    onClickChange: { pressed in
-                                        controller.setGamepadButton(.rightThumb, pressed: pressed)
-                                    }
-                                ) { x, y in
+                            ClickableThumbstickCluster(
+                                label: "R",
+                                clickLabel: "R3",
+                                accent: .white,
+                                pillActiveColor: .black,
+                                stickSize: 114,
+                                pillPlacement: .top,
+                                isExternallyClicked: controller.gamepadState.buttons.contains(.rightThumb),
+                                onClickChange: { pressed in
+                                    controller.setGamepadButton(.rightThumb, pressed: pressed)
+                                },
+                                onStickChange: { x, y in
                                     motion.updateManualRightStick(x: x, y: y)
                                 }
-                                .frame(width: 118, height: 118)
-                                hardwarePill("R3", button: .rightThumb, activeColor: .black, width: 44, height: 22, fontSize: 10)
-                            }
+                            )
 
                             Spacer(minLength: 4)
 
@@ -779,6 +783,173 @@ struct GamepadSurfaceView: View {
         .accessibilityLabel(label)
     }
 
+    // MARK: - 2B. Standalone Horizontal Joy-Con L (Neon Blue) & Joy-Con R (Neon Red)
+
+    private enum SingleJoyConSide {
+        case left
+        case right
+    }
+
+    private func joyConSingleControllerShell(size: CGSize, side: SingleJoyConSide) -> some View {
+        let isLeft = (side == .left)
+        let primaryColor = isLeft ? Self.joyConBlue : Self.joyConRed
+        let gradientBottom = isLeft
+            ? Color(red: 0.02, green: 0.56, blue: 0.78)
+            : Color(red: 0.80, green: 0.14, blue: 0.12)
+
+        // Authentic horizontal Joy-Con face button mapping (respecting Nintendo vs PC A/B toggle).
+        let topBtn: GamepadButtons = switchNativeAB ? .north : .west
+        let leftBtn: GamepadButtons = switchNativeAB ? .west : .north
+        let rightBtn: GamepadButtons = switchNativeAB ? .east : .south
+        let bottomBtn: GamepadButtons = switchNativeAB ? .south : .east
+
+        let isExpanded = size.height > 480
+        let stickSize = min(isExpanded ? 186 : 132, max(102, size.height * (isExpanded ? 0.34 : 0.37)))
+        let faceBtn = min(isExpanded ? 68 : 50, max(40, size.height * (isExpanded ? 0.13 : 0.14)))
+
+        return ZStack {
+            // Iconic rounded horizontal Joy-Con shell with sleek dark rail accent across top edge
+            RoundedRectangle(cornerRadius: 42, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [primaryColor, gradientBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 42, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.24), lineWidth: 1.5)
+                )
+                .padding(6)
+
+            VStack(spacing: 6) {
+                // Top rail shoulder bar: SL — System buttons (-/Capture or +/Home) — SR (cleared of top-right FAB)
+                HStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        switchShoulder("SL", button: .leftShoulder, width: 88)
+                        if isLeft {
+                            switchTriggerShoulder("ZL", isLeft: true, width: 52)
+                        }
+                    }
+
+                    Spacer(minLength: 6)
+
+                    HStack(spacing: 10) {
+                        if isLeft {
+                            switchSmallButton("minus", label: "-", button: .select, square: false)
+                            shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
+                        } else {
+                            switchSmallButton("plus", label: "+", button: .start, square: false)
+                            switchSmallButton("house.fill", label: "Home", button: .home, square: false)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.black.opacity(0.32)))
+
+                    Spacer(minLength: 6)
+
+                    HStack(spacing: 6) {
+                        if !isLeft {
+                            switchTriggerShoulder("ZR", isLeft: false, width: 52)
+                        }
+                        switchShoulder("SR", button: .rightShoulder, width: 88)
+                    }
+                    .padding(.trailing, 52)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
+
+                // Main horizontal Joy-Con controls with generous bottom clearance above Home Indicator
+                HStack(alignment: .center, spacing: 14) {
+                    // Left: Primary single-Joy-Con analog stick + press-and-drag click pill (maps to Primary Left Stick + L3 so all games work out of the box)
+                    VStack {
+                        ClickableThumbstickCluster(
+                            label: isLeft ? "L" : "R",
+                            clickLabel: isLeft ? "L3" : "R3",
+                            accent: .white,
+                            pillActiveColor: .black,
+                            stickSize: stickSize,
+                            pillPlacement: .top,
+                            isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                            onClickChange: { pressed in
+                                controller.setGamepadButton(.leftThumb, pressed: pressed)
+                            },
+                            onStickChange: { x, y in
+                                motion.updateManualLeftStick(x: x, y: y)
+                            }
+                        )
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    // Center: Compact dark Joy-Con control pill
+                    VStack(spacing: 8) {
+                        Text(isLeft ? "JOY-CON (L)" : "JOY-CON (R)")
+                            .font(.caption2.monospaced().weight(.bold))
+                            .tracking(1.6)
+                            .foregroundStyle(.white.opacity(0.75))
+
+                        centerConsoleHUD(compact: true)
+
+                        Button {
+                            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.8, intensity: 0.6)
+                            controller.resetGamepad()
+                            switchNativeAB.toggle()
+                        } label: {
+                            Label(
+                                switchNativeAB ? "右 A 确认" : "下 B 确认",
+                                systemImage: "arrow.left.arrow.right"
+                            )
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                            .foregroundStyle(.white.opacity(0.95))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(12)
+                    .frame(width: min(210, size.width * 0.28))
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.black.opacity(0.45))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                            )
+                    )
+
+                    // Right: Authentic 4 circular Joy-Con face buttons
+                    VStack {
+                        if isLeft {
+                            faceDiamond(
+                                top: ("▶", topBtn, .white),
+                                left: ("▲", leftBtn, .white),
+                                right: ("▼", rightBtn, .white),
+                                bottom: ("◀", bottomBtn, .white),
+                                buttonSize: faceBtn,
+                                hardwareBlackCap: true
+                            )
+                        } else {
+                            faceDiamond(
+                                top: ("X", topBtn, .white),
+                                left: ("Y", leftBtn, .white),
+                                right: ("A", rightBtn, .white),
+                                bottom: ("B", bottomBtn, .white),
+                                buttonSize: faceBtn,
+                                hardwareBlackCap: true
+                            )
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 24)
+            }
+        }
+    }
+
     // MARK: - 3. PSP-3000 Piano-Black & Silver Physical Shell
 
     private func pspControllerShell(size: CGSize, isLandscape: Bool) -> some View {
@@ -814,10 +985,11 @@ struct GamepadSurfaceView: View {
     }
 
     private func pspLandscapeBody(size: CGSize) -> some View {
-        let sideWidth = min(195, max(156, size.width * 0.24))
-        let dpadSize = min(118, max(92, size.height * 0.34))
-        let nubSize = min(84, max(66, size.height * 0.24))
-        let faceBtn = min(46, max(38, size.height * 0.13))
+        let isExpanded = size.height > 480
+        let sideWidth = min(isExpanded ? 265 : 195, max(156, size.width * (isExpanded ? 0.25 : 0.24)))
+        let dpadSize = min(isExpanded ? 158 : 118, max(92, size.height * (isExpanded ? 0.30 : 0.34)))
+        let nubSize = min(isExpanded ? 114 : 84, max(66, size.height * (isExpanded ? 0.22 : 0.24)))
+        let faceBtn = min(isExpanded ? 62 : 46, max(38, size.height * (isExpanded ? 0.12 : 0.13)))
 
         return VStack(spacing: 6) {
             // Top iconic wide crystal L / R shoulders (R shifted clear of top-right FAB)
@@ -1122,40 +1294,6 @@ struct GamepadSurfaceView: View {
                     controller.resetGamepad()
                 }
             }
-
-            // Dedicated Standard SDL3 Gamepad protocol toggle (clean single-collection gamepad for Windows/lichii)
-            Button {
-                HapticFeedback.medium()
-                if isDedicatedGamepadProfile {
-                    hidProfileKindRaw = HIDDeviceProfileKind.universalComposite.rawValue
-                    controller.switchProfile(.universalComposite)
-                } else {
-                    hidProfileKindRaw = HIDDeviceProfileKind.gamepadOnly.rawValue
-                    controller.switchProfile(.gamepadOnly)
-                    showDedicatedGamepadGuide = true
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: isDedicatedGamepadProfile ? "checkmark.seal.fill" : "bolt.fill")
-                        .font(.caption2)
-                    Text(isDedicatedGamepadProfile ? "\(controller.activeProfile.kind.shortName)模式已开" : "切纯净手柄模式(Win推荐)")
-                        .font(.system(size: 10, weight: .bold))
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .frame(maxWidth: .infinity)
-                .background(
-                    Capsule()
-                        .fill(isDedicatedGamepadProfile ? Self.xboxGreen.opacity(0.28) : Color.orange.opacity(0.25))
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(isDedicatedGamepadProfile ? Self.xboxGreen : Color.orange, lineWidth: 1)
-                )
-                .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
 
             // Motion & Rumble quick pills
             HStack(spacing: 6) {
@@ -1594,17 +1732,254 @@ private struct TouchPressReceiver: UIViewRepresentable {
     }
 }
 
+enum StickClickPillPlacement {
+    case leading
+    case trailing
+    case top
+    case bottom
+}
+
+/// Unifies a thumbstick (`LS`/`RS`) with its clickable stick pill (`L3`/`R3`) using `ThumbstickClickCoordinator`:
+/// - Press & drag directly on `L3`/`R3` -> holds click DOWN while steering the stick 360° (stick cap follows visually!).
+/// - Double-tap & hold directly on the stick cap -> holds click DOWN while steering 360°.
+/// - Multi-touch holding `L3`/`R3` with one finger while steering the stick with another finger works concurrently.
+struct ClickableThumbstickCluster: View {
+    let label: String
+    let clickLabel: String
+    let accent: Color
+    let pillActiveColor: Color
+    let stickSize: CGFloat
+    var pillPlacement: StickClickPillPlacement = .trailing
+    let isExternallyClicked: Bool
+    let onClickChange: (Bool) -> Void
+    let onStickChange: (Double, Double) -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var coordinator = ThumbstickClickCoordinator()
+
+    private var effectiveClicked: Bool {
+        isExternallyClicked || coordinator.isClickPressed
+    }
+
+    private func syncOutputs(previousClick: Bool) {
+        let nextClick = coordinator.isClickPressed
+        if nextClick != previousClick {
+            onClickChange(nextClick)
+        }
+        let vec = coordinator.effectiveVector
+        onStickChange(vec.x, vec.y)
+    }
+
+    var body: some View {
+        let stick = ThumbstickControl(
+            label: label,
+            clickedLabel: clickLabel,
+            accent: accent,
+            isClicked: effectiveClicked,
+            externalOffset: (coordinator.isButtonHeld && coordinator.isButtonDragging)
+                ? CGPoint(x: coordinator.buttonDragVector.x, y: coordinator.buttonDragVector.y)
+                : nil,
+            externalActive: coordinator.isButtonHeld && coordinator.isButtonDragging,
+            onClickChange: { pressed in
+                let prev = coordinator.isClickPressed
+                coordinator.setStickClickHeld(pressed)
+                syncOutputs(previousClick: prev)
+            },
+            onChange: { _, _ in },
+            onStateUpdate: { x, y, active in
+                let prev = coordinator.isClickPressed
+                coordinator.updateStick(x: x, y: y, active: active)
+                syncOutputs(previousClick: prev)
+            }
+        )
+        .frame(width: stickSize, height: stickSize)
+
+        let dragRadius = max(28.0, Double(stickSize) * 0.36)
+        let pill = StickClickDragPill(
+            title: clickLabel,
+            isPressed: effectiveClicked,
+            activeColor: pillActiveColor,
+            dragRadius: dragRadius,
+            onBeginPress: {
+                let prev = coordinator.isClickPressed
+                coordinator.beginButtonPress()
+                syncOutputs(previousClick: prev)
+            },
+            onDragOffset: { dx, dy in
+                let prev = coordinator.isClickPressed
+                coordinator.updateButtonDrag(dx: dx, dy: dy, radius: dragRadius)
+                syncOutputs(previousClick: prev)
+            },
+            onEndPress: {
+                let prev = coordinator.isClickPressed
+                coordinator.endButtonPress()
+                syncOutputs(previousClick: prev)
+            }
+        )
+
+        Group {
+            switch pillPlacement {
+            case .leading:
+                HStack(spacing: 6) {
+                    pill
+                    stick
+                }
+            case .trailing:
+                HStack(spacing: 6) {
+                    stick
+                    pill
+                }
+            case .top:
+                VStack(spacing: 5) {
+                    pill
+                    stick
+                }
+            case .bottom:
+                VStack(spacing: 5) {
+                    stick
+                    pill
+                }
+            }
+        }
+        .onDisappear {
+            let prev = coordinator.isClickPressed
+            coordinator.reset()
+            syncOutputs(previousClick: prev)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                let prev = coordinator.isClickPressed
+                coordinator.reset()
+                syncOutputs(previousClick: prev)
+            }
+        }
+    }
+}
+
+private struct StickClickDragPill: View {
+    let title: String
+    let isPressed: Bool
+    let activeColor: Color
+    let dragRadius: Double
+    let onBeginPress: () -> Void
+    let onDragOffset: (Double, Double) -> Void
+    let onEndPress: () -> Void
+
+    var body: some View {
+        ZStack {
+            Capsule()
+                .fill(isPressed ? activeColor : Color.white.opacity(0.14))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isPressed ? Color.white.opacity(0.85) : Color.white.opacity(0.24), lineWidth: 1.1)
+                )
+            Text(title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .allowsHitTesting(false)
+
+            StickClickDragReceiver(
+                onBeginPress: onBeginPress,
+                onDragOffset: onDragOffset,
+                onEndPress: onEndPress
+            )
+        }
+        .frame(width: 44, height: 24)
+        .accessibilityLabel("\(title) 按下并拖动可同时操控摇杆")
+    }
+}
+
+private struct StickClickDragReceiver: UIViewRepresentable {
+    let onBeginPress: () -> Void
+    let onDragOffset: (Double, Double) -> Void
+    let onEndPress: () -> Void
+
+    func makeUIView(context: Context) -> StickClickDragUIView {
+        let view = StickClickDragUIView()
+        view.onBeginPress = onBeginPress
+        view.onDragOffset = onDragOffset
+        view.onEndPress = onEndPress
+        return view
+    }
+
+    func updateUIView(_ uiView: StickClickDragUIView, context: Context) {
+        uiView.onBeginPress = onBeginPress
+        uiView.onDragOffset = onDragOffset
+        uiView.onEndPress = onEndPress
+    }
+
+    @MainActor
+    final class StickClickDragUIView: UIView {
+        var onBeginPress: () -> Void = {}
+        var onDragOffset: (Double, Double) -> Void = { _, _ in }
+        var onEndPress: () -> Void = {}
+
+        private var activeTouch: UITouch?
+        private var startPoint: CGPoint = .zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isMultipleTouchEnabled = false
+            isExclusiveTouch = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard activeTouch == nil, let touch = touches.first else { return }
+            activeTouch = touch
+            startPoint = touch.location(in: window ?? self)
+            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.88, intensity: 0.78)
+            onBeginPress()
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            let loc = activeTouch.location(in: window ?? self)
+            onDragOffset(Double(loc.x - startPoint.x), Double(loc.y - startPoint.y))
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            onEndPress()
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let activeTouch, touches.contains(activeTouch) else { return }
+            self.activeTouch = nil
+            onEndPress()
+        }
+    }
+}
+
 struct ThumbstickControl: View {
     let label: String
+    var clickedLabel: String? = nil
     let accent: Color
     var isPSPNub: Bool = false
     var darkHardware: Bool = true
     var isClicked: Bool = false
+    var externalOffset: CGPoint? = nil
+    var externalActive: Bool = false
     var onClickChange: ((Bool) -> Void)? = nil
     let onChange: (Double, Double) -> Void
+    var onStateUpdate: ((Double, Double, Bool) -> Void)? = nil
 
     @State private var normalizedOffset: CGPoint = .zero
     @State private var isActive = false
+
+    private var displayedOffset: CGPoint {
+        isActive ? normalizedOffset : (externalOffset ?? normalizedOffset)
+    }
+
+    private var displayedActive: Bool {
+        isActive || externalActive
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -1628,18 +2003,18 @@ struct ThumbstickControl: View {
                             .strokeBorder(
                                 isClicked
                                     ? Color.orange
-                                    : (isActive ? accent.opacity(0.85) : Color.white.opacity(0.16)),
-                                lineWidth: (isActive || isClicked) ? 2.2 : 1.2
+                                    : (displayedActive ? accent.opacity(0.85) : Color.white.opacity(0.16)),
+                                lineWidth: (displayedActive || isClicked) ? 2.2 : 1.2
                             )
                     )
 
-                // Textured thumbstick cap (visibly depresses when L3/R3 clicked)
+                // Textured thumbstick cap (visibly depresses when L3/R3 clicked and follows L3/R3 press-drag too)
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: isClicked
                                 ? [accent.opacity(0.85), accent.opacity(0.45)]
-                                : (isActive
+                                : (displayedActive
                                     ? [Color(white: 0.28), Color(white: 0.13)]
                                     : [Color(white: 0.22), Color(white: 0.09)]),
                             center: .topLeading,
@@ -1651,29 +2026,33 @@ struct ThumbstickControl: View {
                     .overlay(
                         Circle()
                             .strokeBorder(
-                                isClicked ? Color.white : (isActive ? accent : Color.white.opacity(isPSPNub ? 0.35 : 0.22)),
+                                isClicked ? Color.white : (displayedActive ? accent : Color.white.opacity(isPSPNub ? 0.35 : 0.22)),
                                 style: StrokeStyle(lineWidth: isClicked ? 2.2 : 1.8, dash: isPSPNub ? [3, 2] : [])
                             )
                     )
                     .shadow(color: .black.opacity(0.6), radius: isClicked ? 2 : 6, x: 0, y: isClicked ? 1 : 3)
                     .overlay {
-                        Text(isClicked ? "\(label)3" : label)
+                        Text(isClicked ? (clickedLabel ?? "\(label)3") : label)
                             .font(.system(size: isPSPNub ? 9 : 11, weight: .bold))
-                            .foregroundStyle(isClicked ? .black : (isActive ? accent : Color.white.opacity(0.55)))
+                            .foregroundStyle(isClicked ? .black : (displayedActive ? accent : Color.white.opacity(0.55)))
                     }
                     .scaleEffect(isClicked ? 0.90 : 1.0)
                     .offset(
-                        x: normalizedOffset.x * maxTravel,
-                        y: normalizedOffset.y * maxTravel
+                        x: displayedOffset.x * maxTravel,
+                        y: displayedOffset.y * maxTravel
                     )
-                    .animation(.interactiveSpring(response: 0.12, dampingFraction: 0.80), value: normalizedOffset)
+                    .animation(.interactiveSpring(response: 0.12, dampingFraction: 0.80), value: displayedOffset)
                     .animation(.easeOut(duration: 0.09), value: isClicked)
 
                 ThumbstickTouchReceiver(
                     onUpdate: { point, active in
                         isActive = active
                         normalizedOffset = point
-                        onChange(Double(point.x), Double(point.y))
+                        if let onStateUpdate {
+                            onStateUpdate(Double(point.x), Double(point.y), active)
+                        } else {
+                            onChange(Double(point.x), Double(point.y))
+                        }
                     },
                     onClickChange: onClickChange
                 )
@@ -1731,7 +2110,7 @@ private struct ThumbstickTouchReceiver: UIViewRepresentable {
             maxTravel = 0
 
             // Double-tap & hold on the thumbstick engages continuous L3/R3 click while moving!
-            if onClickChange != nil && (touch.timestamp - lastTapEndTime) <= 0.30 {
+            if onClickChange != nil && (touch.timestamp - lastTapEndTime) <= 0.34 {
                 pulseTask?.cancel()
                 isClickHeld = true
                 GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.90, intensity: 0.80)

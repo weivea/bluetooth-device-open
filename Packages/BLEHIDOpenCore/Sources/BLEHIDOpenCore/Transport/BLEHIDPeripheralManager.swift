@@ -571,7 +571,7 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     public var enableServiceChangedWorkaround: Bool = true
 
     private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "BLEHIDCore",
+        subsystem: Bundle.main.bundleIdentifier ?? "BLEHIDOpenCore",
         category: "BLEHIDPeripheral"
     )
     private let maxDiagnosticLogs = 200

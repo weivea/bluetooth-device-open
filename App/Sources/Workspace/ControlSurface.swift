@@ -1,4 +1,4 @@
-import BLEHIDCore
+import BLEHIDOpenCore
 import SwiftUI
 
 /// Registry of pluggable remote control surfaces rendered on Layer 0 (the full-screen canvas).
@@ -8,10 +8,14 @@ import SwiftUI
 /// providing its SwiftUI surface view.
 enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
     case combo
+    case comboLandscape
     case airMouse
+    case airMouseLandscape
     case mediaPresenter
     case gamepadXbox
     case gamepadSwitch
+    case gamepadJoyConLeft
+    case gamepadJoyConRight
     case gamepadPSP
 
     var id: String { rawValue }
@@ -28,40 +32,54 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
 
     var isGamepadConsole: Bool {
         switch self {
-        case .gamepadXbox, .gamepadSwitch, .gamepadPSP: return true
+        case .gamepadXbox, .gamepadSwitch, .gamepadJoyConLeft, .gamepadJoyConRight, .gamepadPSP: return true
         default: return false
         }
+    }
+
+    var isAirMouseSurface: Bool {
+        self == .airMouse || self == .airMouseLandscape
     }
 
     var title: String {
         switch self {
         case .combo: return "键鼠一体"
+        case .comboLandscape: return "键鼠横屏"
         case .airMouse: return "飞行键鼠"
+        case .airMouseLandscape: return "飞鼠横屏"
         case .mediaPresenter: return "影音演示"
         case .gamepadXbox: return "Xbox 手柄"
         case .gamepadSwitch: return "Switch 手柄"
+        case .gamepadJoyConLeft: return "Joy-Con L"
+        case .gamepadJoyConRight: return "Joy-Con R"
         case .gamepadPSP: return "PSP 手柄"
         }
     }
 
     var shortSubtitle: String {
         switch self {
-        case .combo: return "触控板 · 悬浮全键盘"
-        case .airMouse: return "体感指哪打哪 · 键盘"
+        case .combo: return "竖屏 · 触控板"
+        case .comboLandscape: return "横屏 · 宽屏触控"
+        case .airMouse: return "竖屏 · 体感空鼠"
+        case .airMouseLandscape: return "横屏 · 横握空鼠"
         case .mediaPresenter: return "影音 · PPT翻页"
         case .gamepadXbox: return "Series X|S · 横屏"
         case .gamepadSwitch: return "双 Joy-Con · 横屏"
+        case .gamepadJoyConLeft: return "左单柄蓝 · 横屏"
+        case .gamepadJoyConRight: return "右单柄红 · 横屏"
         case .gamepadPSP: return "PSP-3000 · 横屏"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .combo: return "rectangle.and.hand.point.up.left.filled"
-        case .airMouse: return "scope"
+        case .combo, .comboLandscape: return "rectangle.and.hand.point.up.left.filled"
+        case .airMouse, .airMouseLandscape: return "scope"
         case .mediaPresenter: return "play.tv"
         case .gamepadXbox: return "gamecontroller.fill"
         case .gamepadSwitch: return "gamecontroller.fill"
+        case .gamepadJoyConLeft: return "l.joystick.tilt.left.fill"
+        case .gamepadJoyConRight: return "r.joystick.tilt.right.fill"
         case .gamepadPSP: return "gamecontroller"
         }
     }
@@ -69,25 +87,29 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
     var accentColor: Color {
         switch self {
         case .combo: return .blue
+        case .comboLandscape: return .indigo
         case .airMouse: return .cyan
+        case .airMouseLandscape: return .teal
         case .mediaPresenter: return .orange
         case .gamepadXbox: return Color(red: 0.09, green: 0.65, blue: 0.14)
         case .gamepadSwitch: return Color(red: 0.96, green: 0.28, blue: 0.26)
+        case .gamepadJoyConLeft: return Color(red: 0.04, green: 0.72, blue: 0.90)
+        case .gamepadJoyConRight: return Color(red: 0.99, green: 0.25, blue: 0.20)
         case .gamepadPSP: return .indigo
         }
     }
 
     var requiredCapabilities: HIDCapabilities {
         switch self {
-        case .combo: return [.mouse, .keyboard]
-        case .airMouse: return [.mouse, .keyboard]
+        case .combo, .comboLandscape: return [.mouse, .keyboard]
+        case .airMouse, .airMouseLandscape: return [.mouse, .keyboard]
         case .mediaPresenter: return [.consumerMedia]
-        case .gamepadXbox, .gamepadSwitch, .gamepadPSP: return [.gamepad]
+        case .gamepadXbox, .gamepadSwitch, .gamepadJoyConLeft, .gamepadJoyConRight, .gamepadPSP: return [.gamepad]
         }
     }
 
     var showsPointerSensitivityControl: Bool {
-        self == .combo
+        self == .combo || self == .comboLandscape
     }
 
     func isSupported(by capabilities: HIDCapabilities) -> Bool {

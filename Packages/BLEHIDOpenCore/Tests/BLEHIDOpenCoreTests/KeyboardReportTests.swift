@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Keyboard Report & US Layout")
 struct KeyboardReportTests {

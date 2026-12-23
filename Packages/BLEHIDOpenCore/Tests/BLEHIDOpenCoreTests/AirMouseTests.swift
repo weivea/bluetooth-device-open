@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import BLEHIDCore
+@testable import BLEHIDOpenCore
 
 @Suite("Absolute Mouse Report & Air Mouse Engine")
 struct AirMouseTests {
@@ -269,6 +269,78 @@ struct AirMouseTests {
         ))
         #expect((out.relativeDelta?.x ?? 0) > 5.0)
         #expect(abs(out.relativeDelta?.y ?? 99) < 0.01)
+    }
+
+    @Test("Landscape Left and Landscape Right map yaw and pitch cleanly in both absolute and relative modes")
+    func landscapeOrientationAbsoluteAndRelativeMapping() throws {
+        // When held in Landscape Right, portrait +X points forward (+Y_world): base attitude is +90° around +Z.
+        // When held in Landscape Left, portrait -X points forward (+Y_world): base attitude is -90° around +Z.
+        let cases: [(AirMouseDeviceOrientation, MotionQuaternion)] = [
+            (.landscapeRight, MotionQuaternion.fromAxisAngle(axis: .unitZ, angleRadians: 90.0 * .pi / 180.0)),
+            (.landscapeLeft, MotionQuaternion.fromAxisAngle(axis: .unitZ, angleRadians: -90.0 * .pi / 180.0))
+        ]
+
+        for (orientation, baseFlat) in cases {
+            for tiltDeg in [0.0, 40.0, 85.0] {
+                // Tilting screen top edge upward around World +X (worldRight) by tiltDeg
+                let tiltQ = MotionQuaternion.fromAxisAngle(axis: .unitX, angleRadians: tiltDeg * .pi / 180.0)
+                let baseAttitude = tiltQ * baseFlat
+
+                // 1. Absolute Raycast mode
+                var absConfig = AirMouseConfiguration(
+                    mode: .absoluteRaycast,
+                    orientation: orientation,
+                    horizontalFOVDegrees: 44.0,
+                    smoothingStrength: 0.0
+                )
+                absConfig.shakeToRecenterEnabled = false
+                var absProc = AirMouseProcessor(configuration: absConfig)
+                _ = absProc.process(AirMouseMotionSample(timestamp: 0.0, attitude: baseAttitude))
+
+                // Yaw RIGHT by 11° (around -Z_world) -> x > 0.5, y ≈ 0.5
+                let yawRight = MotionQuaternion.fromAxisAngle(axis: .unitZ, angleRadians: -11.0 * .pi / 180.0) * baseAttitude
+                let rightOut = try #require(absProc.process(AirMouseMotionSample(timestamp: 0.01, attitude: yawRight)).absolutePosition)
+                #expect(rightOut.x > 0.70 && rightOut.x < 0.80)
+                #expect(abs(rightOut.y - 0.5) < 0.02)
+
+                // Pitch UP by 6° (around +X_world = worldRight) -> y < 0.5, x ≈ 0.5
+                let pitchUp = MotionQuaternion.fromAxisAngle(axis: .unitX, angleRadians: 6.0 * .pi / 180.0) * baseAttitude
+                let upOut = try #require(absProc.process(AirMouseMotionSample(timestamp: 0.02, attitude: pitchUp)).absolutePosition)
+                #expect(abs(upOut.x - 0.5) < 0.02)
+                #expect(upOut.y < 0.35)
+
+                // 2. Relative Angular mode
+                var relConfig = AirMouseConfiguration(
+                    mode: .relativeAngular,
+                    orientation: orientation,
+                    relativeSensitivity: 1.0,
+                    smoothingStrength: 0.0
+                )
+                relConfig.shakeToRecenterEnabled = false
+                var relProc = AirMouseProcessor(configuration: relConfig)
+                _ = relProc.process(AirMouseMotionSample(timestamp: 0.0, attitude: baseAttitude))
+
+                // Pure pitch UP (+1.0 rad/s around +X_world = worldRight) -> dy < 0 (upward), dx ≈ 0
+                let bodyPitchUp = baseAttitude.inverse.rotate(MotionVec3(x: 1.0, y: 0, z: 0))
+                let relUp = try #require(relProc.process(AirMouseMotionSample(
+                    timestamp: 0.01,
+                    attitude: baseAttitude,
+                    rotationRate: bodyPitchUp
+                )).relativeDelta)
+                #expect(abs(relUp.x) < 0.05)
+                #expect(relUp.y < -5.0)
+
+                // Pure yaw RIGHT (-1.0 rad/s around +Z_world) -> dx > 0 (rightward), dy ≈ 0
+                let bodyYawRight = baseAttitude.inverse.rotate(MotionVec3(x: 0, y: 0, z: -1.0))
+                let relRight = try #require(relProc.process(AirMouseMotionSample(
+                    timestamp: 0.02,
+                    attitude: baseAttitude,
+                    rotationRate: bodyYawRight
+                )).relativeDelta)
+                #expect(relRight.x > 5.0)
+                #expect(abs(relRight.y) < 0.05)
+            }
+        }
     }
 
     @Test("OneEuroFilter attenuates resting tremor while tracking rapid sweeps")
