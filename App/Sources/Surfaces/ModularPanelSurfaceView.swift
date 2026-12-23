@@ -101,9 +101,14 @@ struct ModularPanelSurfaceView: View {
     @State private var panelNameDraft = ""
     @State private var lastCanvasSize: CGSize = .zero
 
+    @AppStorage("open.didShowWindowsKeepAliveTip") private var didShowWindowsKeepAliveTip = false
+
     @State private var feedbackBanner: String?
+    @State private var feedbackActionLabel: String?
+    @State private var feedbackAction: (() -> Void)?
     @State private var feedbackTask: Task<Void, Never>?
     @State private var dismissedOnboardingCard = false
+    @State private var windowsGuideTarget: (mode: WindowsKeepAliveGuideMode, hostName: String?)?
 
     private var deviceType: HostDeviceType {
         controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
@@ -213,20 +218,41 @@ struct ModularPanelSurfaceView: View {
 
             if let feedbackBanner, !isKeyboardPresented {
                 VStack {
-                    Text(feedbackBanner)
-                        .font(.caption.monospaced().weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule()
-                                .fill(Color.accentColor.opacity(0.92))
-                                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-                        )
-                        .padding(.top, 44)
+                    HStack(spacing: 8) {
+                        Text(feedbackBanner)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+
+                        if let actionLabel = feedbackActionLabel, let action = feedbackAction {
+                            Button {
+                                HapticFeedback.selection()
+                                self.feedbackBanner = nil
+                                self.feedbackActionLabel = nil
+                                self.feedbackAction = nil
+                                action()
+                            } label: {
+                                Text(actionLabel)
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Capsule().fill(Color.white.opacity(0.24)))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule()
+                            .fill(Color.accentColor.opacity(0.94))
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                    )
+                    .padding(.top, 46)
                     Spacer()
                 }
-                .allowsHitTesting(false)
+                .allowsHitTesting(feedbackAction != nil)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .zIndex(10)
             }
@@ -334,6 +360,32 @@ struct ModularPanelSurfaceView: View {
         .onChange(of: shakeRecenter) { syncAirMouseConfiguration() }
         .onChange(of: holdToAim) { syncAirMouseConfiguration() }
         .onChange(of: deviceType) { syncAirMouseConfiguration() }
+        .onChange(of: controller.activeHost?.id) { _, newHostID in
+            guard let newHostID,
+                  !didShowWindowsKeepAliveTip,
+                  controller.hostDeviceType(for: newHostID) == .windows else {
+                return
+            }
+            didShowWindowsKeepAliveTip = true
+            let winName = hostAliases.displayName(
+                for: newHostID,
+                fallbackName: controller.suggestedHostName(for: newHostID)
+            )
+            showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
+                windowsGuideTarget = (.recommended, winName)
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { windowsGuideTarget != nil },
+                set: { if !$0 { windowsGuideTarget = nil } }
+            )
+        ) {
+            if let target = windowsGuideTarget {
+                WindowsKeepAliveGuideSheet(mode: target.mode, hostDisplayName: target.hostName)
+                    .environmentObject(controller)
+            }
+        }
         .onChange(of: controller.activeProfile.kind) { syncAirMouseConfiguration() }
         .onChange(of: threeFingerDragEnabled) { _, enabled in
             if !enabled { resetTrackpadDragState(releaseMouseButton: true) }
@@ -1947,13 +1999,22 @@ struct ModularPanelSurfaceView: View {
         }
     }
 
-    private func showFeedback(_ text: String) {
+    private func showFeedback(
+        _ text: String,
+        actionLabel: String? = nil,
+        action: (() -> Void)? = nil
+    ) {
         feedbackTask?.cancel()
         feedbackBanner = text
+        feedbackActionLabel = actionLabel
+        feedbackAction = action
+        let durationNs: UInt64 = action != nil ? 4_500_000_000 : 1_200_000_000
         feedbackTask = Task {
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            try? await Task.sleep(nanoseconds: durationNs)
             guard !Task.isCancelled else { return }
             feedbackBanner = nil
+            feedbackActionLabel = nil
+            feedbackAction = nil
         }
     }
 

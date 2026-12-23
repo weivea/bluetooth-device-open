@@ -18,6 +18,7 @@ struct DevicesView: View {
     @State private var showPairingGuide = false
     @State private var showRenameSelfAlert = false
     @State private var showProShowcase = false
+    @State private var windowsGuideTarget: (mode: WindowsKeepAliveGuideMode, hostName: String?)?
 
     var body: some View {
         if embeddedInSheet {
@@ -34,11 +35,25 @@ struct DevicesView: View {
         List {
             connectionHeroSection
             hostsSection
+            if shouldShowWindowsKeepAliveSection {
+                windowsKeepAliveSection
+            }
             proCompanionPromoSection
             helpAndAdvancedSection
         }
         .sheet(isPresented: $showProShowcase) {
             ProUpgradeShowcaseSheet(initialSlide: .smoothTrackpad)
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { windowsGuideTarget != nil },
+                set: { if !$0 { windowsGuideTarget = nil } }
+            )
+        ) {
+            if let target = windowsGuideTarget {
+                WindowsKeepAliveGuideSheet(mode: target.mode, hostDisplayName: target.hostName)
+                    .environmentObject(controller)
+            }
         }
         .onAppear {
             if draftDeviceName.isEmpty {
@@ -239,6 +254,37 @@ struct DevicesView: View {
                 }
             }
 
+            if let stuckWin = stuckWindowsEntry(in: savedOrConnected) {
+                let winName = hostAliases.displayName(for: stuckWin.id, fallbackName: stuckWin.fallbackName)
+                Button {
+                    HapticFeedback.selection()
+                    windowsGuideTarget = (.recovery, winName)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Windows 断开连不上？")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.primary)
+                            Text("查看唤醒保活信标与双端删旧配对恢复步骤")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("去排查")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.orange.opacity(0.16)))
+                            .foregroundStyle(.orange)
+                    }
+                    .padding(.vertical, 3)
+                }
+                .buttonStyle(.plain)
+            }
+
             if !controller.connectedHosts.isEmpty || !controller.monitor.connectedPeerIDs.isEmpty {
                 Button {
                     HapticFeedback.selection()
@@ -340,6 +386,78 @@ struct DevicesView: View {
         .buttonStyle(.plain)
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.45 : 1)
+    }
+
+    // MARK: - Windows Keep-Alive Helper Section
+
+    private var shouldShowWindowsKeepAliveSection: Bool {
+        if HostDeviceType.fromStoredRawValue(shortcutPlatformRaw) == .windows {
+            return true
+        }
+        return controller.unifiedHosts.contains { $0.deviceType == .windows && $0.state != .nearbyDiscovered }
+    }
+
+    private func stuckWindowsEntry(in entries: [UnifiedHostEntry]) -> UnifiedHostEntry? {
+        entries.first { entry in
+            entry.deviceType == .windows && (
+                entry.state == .offlineFocused
+                || entry.state == .bleConnectedWaitingHID
+                || entry.state == .offlineKnown
+            )
+        }
+    }
+
+    private var windowsKeepAliveSection: some View {
+        let activeWin = controller.unifiedHosts.first { $0.deviceType == .windows && $0.state == .active }
+        let stuckWin = stuckWindowsEntry(in: controller.unifiedHosts)
+        let targetWin = stuckWin ?? activeWin
+        let targetName = targetWin.map { hostAliases.displayName(for: $0.id, fallbackName: $0.fallbackName) }
+        let isRecovery = (stuckWin != nil && activeWin == nil)
+
+        return Section {
+            Button {
+                HapticFeedback.selection()
+                windowsGuideTarget = (isRecovery ? .recovery : .recommended, targetName)
+            } label: {
+                HStack(spacing: 11) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill((isRecovery ? Color.orange : Color.blue).opacity(0.15))
+                            .frame(width: 36, height: 36)
+                        Image(systemName: isRecovery ? "wrench.and.screwdriver.fill" : "shield.checkered")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(isRecovery ? .orange : .blue)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("BT 外设助手 · Windows 版（开源免费）")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(
+                            isRecovery
+                                ? "遇到休眠/重开后连不上？一键唤醒或按指引双端重配"
+                                : "防止 Windows 断开失联与幽灵驱动，支持开机自启与自动重连"
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Text("指引")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill((isRecovery ? Color.orange : Color.blue).opacity(0.14)))
+                        .foregroundStyle(isRecovery ? .orange : .blue)
+                }
+                .padding(.vertical, 3)
+            }
+            .buttonStyle(.plain)
+        } header: {
+            Text("Windows 稳定连接推荐")
+        }
     }
 
     // MARK: - Pro Edition Showcase Section
