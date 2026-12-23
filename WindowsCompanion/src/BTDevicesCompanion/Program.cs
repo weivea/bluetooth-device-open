@@ -17,10 +17,14 @@ static class Program
                 return ProbeScanning().GetAwaiter().GetResult();
             if (args.Contains("--status"))
                 return PrintStatus().GetAwaiter().GetResult();
-            using var mutex = new Mutex(true, @"Local\BTDevicesCompanion_SingleInstance", out bool created);
-            if (!created) return 0;
+            using var mutex = new Mutex(true, SingleInstanceActivation.MutexName, out bool created);
+            if (!created)
+            {
+                SingleInstanceActivation.TrySignalExistingInstance();
+                return 0;
+            }
             var logger = new RollingFileLogger();
-            var config = CompanionConfig.Load();
+            var configResult = CompanionConfig.LoadSafe(log: logger.Write);
             ApplicationConfiguration.Initialize();
             Application.ThreadException += (_, e) =>
             {
@@ -30,8 +34,8 @@ static class Program
             {
                 logger.Write($"Unhandled AppDomain exception (terminating={e.IsTerminating}): {e.ExceptionObject}");
             };
-            logger.Write("Companion started.");
-            Application.Run(new TrayApplicationContext(config, logger));
+            logger.Write($"Companion started: version={AppPathsAndStartup.GetAppVersion()} exe={AppPathsAndStartup.ResolveExecutablePath()}");
+            Application.Run(new TrayApplicationContext(configResult.Config, logger, configResult.WarningMessage));
             logger.Write("Companion stopped.");
             return 0;
         }
@@ -46,7 +50,16 @@ static class Program
 
     private static async Task<int> PrintStatus()
     {
+        var logger = new RollingFileLogger();
+        using var adapterInspector = new WinRtBluetoothAdapterInspector(logger);
+        var adapter = await adapterInspector.InspectAsync();
+        Console.WriteLine($"Adapter: {adapter.Availability} name={adapter.AdapterName ?? "unknown"} address={adapter.BluetoothAddress ?? "unknown"} le={adapter.IsLowEnergySupported} peripheral={adapter.IsPeripheralRoleSupported}");
         var devices = await new CfgMgr32PnpInspector().InspectAsync();
+        if (devices.Count == 0)
+        {
+            Console.WriteLine("Paired BLE devices: 0");
+            return 0;
+        }
         foreach (var device in devices)
         {
             Console.WriteLine($"{device.DisplayName} {device.Address}: {DeviceFingerprintMatcher.GetStatus(device)} ({device.DeviceId})");

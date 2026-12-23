@@ -2,12 +2,19 @@ using System.Text.Json;
 
 namespace BTDevicesCompanion.Core;
 
+public sealed record CompanionConfigLoadResult(
+    CompanionConfig Config,
+    bool RecoveredFromCorruption,
+    string? BackupPath = null,
+    string? WarningMessage = null);
+
 public sealed class CompanionConfig
 {
     public bool AutoReconnectEnabled { get; set; } = true;
     public List<string> DisabledDeviceAddresses { get; set; } = [];
     public List<string> PinnedDeviceAddresses { get; set; } = [];
     public bool UseActiveScanning { get; set; }
+    public bool OnboardingCompleted { get; set; }
 
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BTDevicesCompanion");
@@ -22,6 +29,49 @@ public sealed class CompanionConfig
         if (config.DisabledDeviceAddresses is null || config.PinnedDeviceAddresses is null)
             throw new InvalidDataException("Address lists must not be null.");
         return config;
+    }
+
+    public static CompanionConfigLoadResult LoadSafe(string? path = null, Action<string>? log = null)
+    {
+        path ??= DefaultPath;
+        if (!File.Exists(path))
+            return new CompanionConfigLoadResult(new CompanionConfig(), RecoveredFromCorruption: false);
+
+        try
+        {
+            return new CompanionConfigLoadResult(Load(path), RecoveredFromCorruption: false);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            string? backupPath = null;
+            try
+            {
+                string fullPath = Path.GetFullPath(path);
+                backupPath = $"{fullPath}.corrupt.{DateTimeOffset.Now:yyyyMMdd-HHmmss}";
+                File.Move(fullPath, backupPath, overwrite: true);
+            }
+            catch (Exception backupEx)
+            {
+                log?.Invoke($"Failed to back up corrupted config '{path}': {backupEx.Message}");
+                backupPath = null;
+            }
+
+            log?.Invoke($"Config '{path}' was corrupted and reset to defaults (backup='{backupPath ?? "none"}'): {ex.Message}");
+            var defaults = new CompanionConfig();
+            try
+            {
+                defaults.Save(path);
+            }
+            catch (Exception saveEx)
+            {
+                log?.Invoke($"Failed to persist recovered default config '{path}': {saveEx.Message}");
+            }
+
+            string warning = backupPath is not null
+                ? $"检测到配置文件损坏，已将原文件备份至 {Path.GetFileName(backupPath)} 并恢复默认设置。"
+                : "检测到配置文件损坏，已自动恢复默认设置。";
+            return new CompanionConfigLoadResult(defaults, RecoveredFromCorruption: true, backupPath, warning);
+        }
     }
 
     public void Save(string? path = null)

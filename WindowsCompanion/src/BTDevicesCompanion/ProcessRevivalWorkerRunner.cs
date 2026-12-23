@@ -5,13 +5,11 @@ namespace BTDevicesCompanion;
 
 internal sealed class ProcessRevivalWorkerRunner : IRevivalWorkerRunner
 {
-    private readonly string executablePath;
     private readonly RollingFileLogger logger;
     private readonly ChildProcessRunner childRunner = new();
 
-    public ProcessRevivalWorkerRunner(string executablePath, RollingFileLogger logger)
+    public ProcessRevivalWorkerRunner(RollingFileLogger logger)
     {
-        this.executablePath = executablePath;
         this.logger = logger;
     }
 
@@ -20,13 +18,7 @@ internal sealed class ProcessRevivalWorkerRunner : IRevivalWorkerRunner
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
-        var info = new ProcessStartInfo(executablePath)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        info.ArgumentList.Add("--revive-id");
-        info.ArgumentList.Add(deviceId);
+        var info = AppPathsAndStartup.CreateSelfWorkerStartInfo(deviceId);
 
         try
         {

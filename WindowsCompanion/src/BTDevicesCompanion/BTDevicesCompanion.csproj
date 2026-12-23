@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BTDevicesCompanion.Core\BTDevicesCompanion.Core.csproj" />
+    <EmbeddedResource Include="Assets\AppIcon.ico" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -10,6 +11,15 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <Version>1.0.0</Version>
+    <AssemblyTitle>BT 外设助手 (BT Devices Companion)</AssemblyTitle>
+    <Product>BT 外设助手</Product>
+    <Company>weivea</Company>
+    <Description>Windows BLE HID Keep-Alive and Auto-Reconnect Companion for BT 外设</Description>
+    <Copyright>Copyright (c) weivea. Licensed under GPL-3.0-or-later.</Copyright>
   </PropertyGroup>
 
 </Project>

@@ -11,6 +11,8 @@ public sealed record CompanionOrchestratorOptions
     public TimeSpan ReverseWatcherSettleDelay { get; init; } = TimeSpan.FromMilliseconds(100);
     public TimeSpan PostRevivalPollTimeout { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan PostRevivalPollInterval { get; init; } = TimeSpan.FromMilliseconds(500);
+    public int ConsecutiveTimeoutsForRepairAttention { get; init; } = 2;
+    public int ConsecutiveFailuresForRepairAttention { get; init; } = 3;
 }
 
 public sealed class CompanionOrchestrator : IDisposable
@@ -20,6 +22,7 @@ public sealed class CompanionOrchestrator : IDisposable
     private readonly IBleWatcherController watcher;
     private readonly IReverseBeaconController beacon;
     private readonly IRevivalWorkerRunner workerRunner;
+    private readonly IBluetoothAdapterInspector? adapterInspector;
     private readonly RevivalCoordinatorPolicy policy;
     private readonly Action<string> log;
     private readonly Action<CompanionConfig> saveConfig;
@@ -30,17 +33,22 @@ public sealed class CompanionOrchestrator : IDisposable
     private readonly SemaphoreSlim inspectionGate = new(1, 1);
     private readonly SemaphoreSlim revivalGate = new(1, 1);
     private readonly HashSet<string> pendingAdvertisements = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DeviceRevivalHealth> deviceHealth = new(StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<PairedDevice> devices = [];
+    private BluetoothAdapterStatus adapterStatus = BluetoothAdapterStatus.Unknown;
     private RevivalTriggerKind? activeTrigger;
     private CancellationTokenSource? activeRevivalCts;
     private string? pendingReverseSessionDeviceId;
     private bool reverseHandoffPending;
     private int reverseDrainScheduled;
+    private int radioRefreshScheduled;
+    private int radioRefreshPending;
     private bool disposed;
 
     public event Action<CompanionSnapshot>? StateChanged;
     public event Action<string>? UserError;
+    public event Action<PairedDevice, DeviceRevivalHealth>? DeviceRepairAttentionNeeded;
 
     public CompanionOrchestrator(
         CompanionConfig config,
@@ -52,13 +60,15 @@ public sealed class CompanionOrchestrator : IDisposable
         Action<CompanionConfig>? saveConfig = null,
         RevivalCoordinatorPolicy? policy = null,
         TimeProvider? timeProvider = null,
-        CompanionOrchestratorOptions? options = null)
+        CompanionOrchestratorOptions? options = null,
+        IBluetoothAdapterInspector? adapterInspector = null)
     {
         this.config = config;
         this.inspector = inspector;
         this.watcher = watcher;
         this.beacon = beacon;
         this.workerRunner = workerRunner;
+        this.adapterInspector = adapterInspector;
         this.log = log;
         this.saveConfig = saveConfig ?? (c => c.Save());
         this.policy = policy ?? new RevivalCoordinatorPolicy();
@@ -68,6 +78,8 @@ public sealed class CompanionOrchestrator : IDisposable
         this.watcher.HidAdvertisement += OnHidAdvertisement;
         this.watcher.StoppedWithError += OnWatcherStoppedWithError;
         this.beacon.TriggerReceived += OnReverseBeaconTriggered;
+        if (this.adapterInspector is not null)
+            this.adapterInspector.RadioStateChanged += OnRadioStateChanged;
     }
 
     public CompanionConfig Config => config;
@@ -85,30 +97,33 @@ public sealed class CompanionOrchestrator : IDisposable
             int online = devices.Count(d =>
                 DeviceFingerprintMatcher.GetStatus(d) == DeviceStatus.Online &&
                 DeviceFingerprintMatcher.IsRevivalEnabled(d, config));
+            var healthCopy = new Dictionary<string, DeviceRevivalHealth>(deviceHealth, StringComparer.OrdinalIgnoreCase);
             return new CompanionSnapshot(
                 config.AutoReconnectEnabled,
                 activeTrigger is not null,
                 beacon.IsAdvertising,
                 online,
-                devices);
+                devices,
+                adapterStatus,
+                healthCopy);
         }
     }
 
     public async Task StartAsync()
     {
         if (IsDisposed()) return;
-        if (IsAutoReconnectEnabled())
-            await EnsureWatcherStartedAsync().ConfigureAwait(false);
         await RefreshAsync(waitForGate: true).ConfigureAwait(false);
+        if (IsAutoReconnectEnabled() && IsBluetoothReadyOrUnknown() && !IsReviving())
+            await EnsureWatcherStartedAsync().ConfigureAwait(false);
     }
 
     public async Task OnSystemResumeAsync()
     {
         if (IsDisposed()) return;
         log("System resume detected; refreshing BLE watcher, PnP status, and Reverse-BLE beacon.");
-        if (IsAutoReconnectEnabled() && !IsReviving())
-            await EnsureWatcherStartedAsync().ConfigureAwait(false);
         await RefreshAsync(waitForGate: true).ConfigureAwait(false);
+        if (IsAutoReconnectEnabled() && IsBluetoothReadyOrUnknown() && !IsReviving())
+            await EnsureWatcherStartedAsync().ConfigureAwait(false);
     }
 
     public async Task<bool> RefreshAsync(bool waitForGate = false)
@@ -118,8 +133,28 @@ public sealed class CompanionOrchestrator : IDisposable
             ? await inspectionGate.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false)
             : await inspectionGate.WaitAsync(0).ConfigureAwait(false);
         if (!acquired) return false;
+        bool pnpUpdated = false;
         try
         {
+            if (adapterInspector is not null)
+            {
+                try
+                {
+                    using var adapterCts = new CancellationTokenSource(options.InspectionTimeout);
+                    var nextAdapter = await adapterInspector.InspectAsync(adapterCts.Token)
+                        .WaitAsync(options.InspectionTimeout)
+                        .ConfigureAwait(false);
+                    lock (stateGate)
+                    {
+                        if (!disposed) adapterStatus = nextAdapter;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log($"Bluetooth adapter inspection failed: {ex.Message}");
+                }
+            }
+
             using var timeoutCts = new CancellationTokenSource(options.InspectionTimeout);
             var snapshot = await inspector.InspectAsync(timeoutCts.Token)
                 .WaitAsync(options.InspectionTimeout)
@@ -128,36 +163,83 @@ public sealed class CompanionOrchestrator : IDisposable
             {
                 if (disposed) return false;
                 devices = snapshot;
+                PruneDeviceHealthLocked(snapshot);
             }
+            pnpUpdated = true;
         }
         catch (Exception ex)
         {
             log($"PnP inspection failed: {ex.Message}");
-            return false;
         }
         finally
         {
             inspectionGate.Release();
         }
 
-        await SyncReverseBeaconAsync().ConfigureAwait(false);
+        if (!IsBluetoothReadyOrUnknown())
+        {
+            if (watcher.IsRunning) watcher.Stop();
+            if (beacon.IsAdvertising)
+                await beacon.StopAdvertisingAsync("bluetooth-unavailable").ConfigureAwait(false);
+            PublishState();
+            return pnpUpdated;
+        }
+
+        if (pnpUpdated)
+            await SyncReverseBeaconAsync().ConfigureAwait(false);
         PublishState();
-        return true;
+        return pnpUpdated;
     }
 
-    public async Task TriggerManualReconnectAsync()
+    public async Task<ManualReconnectResult> TriggerManualReconnectAsync()
     {
-        if (IsDisposed()) return;
+        if (IsDisposed())
+            return new ManualReconnectResult(ManualReconnectOutcome.NoEligibleDevice);
+        if (IsReviving())
+            return new ManualReconnectResult(ManualReconnectOutcome.AlreadyInProgress);
+
         await RefreshAsync(waitForGate: true).ConfigureAwait(false);
+        if (!IsBluetoothReadyOrUnknown())
+        {
+            log($"Manual reconnect skipped: Bluetooth unavailable ({adapterStatus.Availability}).");
+            return new ManualReconnectResult(ManualReconnectOutcome.BluetoothUnavailable);
+        }
+
         IReadOnlyList<PairedDevice> targets;
+        PairedDevice? firstUnhealthy = null;
+        int unhealthyCount = 0;
+        int onlineCount = 0;
         lock (stateGate)
+        {
             targets = DeviceFingerprintMatcher.SelectRevivalTargets(devices, null, config);
+            if (targets.Count == 0)
+            {
+                var enabled = devices.Where(d => DeviceFingerprintMatcher.IsRevivalEnabled(d, config)).ToArray();
+                var unhealthy = enabled.Where(d => DeviceFingerprintMatcher.GetStatus(d) == DeviceStatus.Unhealthy).ToArray();
+                unhealthyCount = unhealthy.Length;
+                firstUnhealthy = unhealthy.FirstOrDefault();
+                onlineCount = enabled.Count(d => DeviceFingerprintMatcher.GetStatus(d) == DeviceStatus.Online);
+            }
+        }
+
         if (targets.Count == 0)
         {
+            if (unhealthyCount > 0)
+            {
+                log($"Manual reconnect skipped: unhealthy HID node requires restart ({firstUnhealthy?.DisplayName}).");
+                return new ManualReconnectResult(ManualReconnectOutcome.UnhealthyNeedsNodeRestart, unhealthyCount, firstUnhealthy?.DisplayName);
+            }
+            if (onlineCount > 0)
+            {
+                log($"Manual reconnect skipped: {onlineCount} device(s) already online.");
+                return new ManualReconnectResult(ManualReconnectOutcome.AlreadyOnline, onlineCount);
+            }
             log("Manual reconnect skipped: no eligible device needs revival.");
-            return;
+            return new ManualReconnectResult(ManualReconnectOutcome.NoEligibleDevice);
         }
+
         await ExecuteRevivalBatchAsync(targets, RevivalTriggerKind.Manual, triggerDetail: null).ConfigureAwait(false);
+        return new ManualReconnectResult(ManualReconnectOutcome.Triggered, targets.Count, targets[0].DisplayName);
     }
 
     public async Task SetAutoReconnectAsync(bool enabled)
@@ -168,9 +250,9 @@ public sealed class CompanionOrchestrator : IDisposable
         PersistConfig();
         if (enabled)
         {
-            if (!IsReviving())
-                await EnsureWatcherStartedAsync().ConfigureAwait(false);
             await RefreshAsync(waitForGate: true).ConfigureAwait(false);
+            if (IsBluetoothReadyOrUnknown() && !IsReviving())
+                await EnsureWatcherStartedAsync().ConfigureAwait(false);
         }
         else
         {
@@ -179,6 +261,23 @@ public sealed class CompanionOrchestrator : IDisposable
             await beacon.StopAdvertisingAsync("auto-reconnect-disabled").ConfigureAwait(false);
             PublishState();
         }
+    }
+
+    public Task SetOnboardingCompletedAsync(bool completed)
+    {
+        if (IsDisposed()) return Task.CompletedTask;
+        bool changed;
+        lock (stateGate)
+        {
+            changed = config.OnboardingCompleted != completed;
+            config.OnboardingCompleted = completed;
+        }
+        if (changed)
+        {
+            PersistConfig();
+            PublishState();
+        }
+        return Task.CompletedTask;
     }
 
     public async Task ToggleDeviceOverrideAsync(string address)
@@ -196,6 +295,7 @@ public sealed class CompanionOrchestrator : IDisposable
             config.PinnedDeviceAddresses.RemoveAll(a => DeviceFingerprintMatcher.NormalizeAddress(a) == normalized);
             if (wasEnabled) config.DisabledDeviceAddresses.Add(normalized);
             else config.PinnedDeviceAddresses.Add(normalized);
+            deviceHealth.Remove(normalized);
         }
         PersistConfig();
 
@@ -432,6 +532,7 @@ public sealed class CompanionOrchestrator : IDisposable
         bool timedOut = false;
         bool preempted = false;
         bool watcherWasPaused = false;
+        string? failureReason = null;
 
         try
         {
@@ -463,11 +564,14 @@ public sealed class CompanionOrchestrator : IDisposable
                 case RevivalWorkerOutcome.Succeeded:
                     success = await PollPostRevivalPnPAsync(device.Address, elapsed, attemptCts.Token)
                         .ConfigureAwait(false);
+                    if (!success)
+                        failureReason = "GATT enumeration succeeded, but native HID nodes stayed offline";
                     log($"Revival completed: {device.Address} trigger={trigger} online={success} elapsedMs={elapsed.ElapsedMilliseconds}");
                     break;
 
                 case RevivalWorkerOutcome.TimedOut:
                     timedOut = true;
+                    failureReason = workerResult.Detail ?? "WinRT GATT revival timed out";
                     log($"Revival timed out: {device.Address} trigger={trigger} exitCode={workerResult.ExitCode} detail={workerResult.Detail} elapsedMs={elapsed.ElapsedMilliseconds}");
                     break;
 
@@ -477,6 +581,7 @@ public sealed class CompanionOrchestrator : IDisposable
                     break;
 
                 default:
+                    failureReason = workerResult.Detail ?? $"BLE worker failed (exit={workerResult.ExitCode})";
                     log($"Revival failed: {device.Address} trigger={trigger} exitCode={workerResult.ExitCode} detail={workerResult.Detail} elapsedMs={elapsed.ElapsedMilliseconds}");
                     break;
             }
@@ -489,23 +594,29 @@ public sealed class CompanionOrchestrator : IDisposable
         catch (TimeoutException ex)
         {
             timedOut = true;
+            failureReason = ex.Message;
             log($"Revival timed out: {device.Address} trigger={trigger}: {ex.Message}");
         }
         catch (Exception ex)
         {
+            failureReason = ex.Message;
             log($"Revival failed: {device.Address} trigger={trigger}: {ex}");
         }
         finally
         {
+            var completedAt = timeProvider.GetUtcNow();
             if (preempted)
                 policy.Cancel(device.Address);
             else
-                policy.Complete(device.Address, timeProvider.GetUtcNow(), success, trigger, timedOut);
+                policy.Complete(device.Address, completedAt, success, trigger, timedOut);
 
+            DeviceRevivalHealth? repairAttentionAlert = null;
             lock (stateGate)
             {
                 activeTrigger = null;
                 activeRevivalCts = null;
+                if (!preempted)
+                    repairAttentionAlert = RecordRevivalOutcomeLocked(device.Address, completedAt, success, timedOut, failureReason);
             }
 
             if (!IsDisposed())
@@ -513,7 +624,7 @@ public sealed class CompanionOrchestrator : IDisposable
                 // If a Reverse-BLE trigger preempted us and is waiting next, skip restarting the watcher
                 // only to pause it again milliseconds later.
                 bool handoffToReverse = preempted && HasPendingReverseTrigger();
-                if (!handoffToReverse && IsAutoReconnectEnabled() && (watcherWasPaused || !watcher.IsRunning))
+                if (!handoffToReverse && IsAutoReconnectEnabled() && IsBluetoothReadyOrUnknown() && (watcherWasPaused || !watcher.IsRunning))
                     await EnsureWatcherStartedAsync().ConfigureAwait(false);
 
                 if (!handoffToReverse)
@@ -521,6 +632,12 @@ public sealed class CompanionOrchestrator : IDisposable
 
                 PublishState();
                 log($"Revival released: {device.Address} trigger={trigger} online={success} timedOut={timedOut} preempted={preempted} beaconAdvertising={beacon.IsAdvertising} elapsedMs={elapsed.ElapsedMilliseconds}");
+
+                if (repairAttentionAlert is not null)
+                {
+                    log($"Repair attention triggered: address={device.Address} timeouts={repairAttentionAlert.ConsecutiveTimeouts} failures={repairAttentionAlert.ConsecutiveFailures} reason={repairAttentionAlert.LastFailureReason}");
+                    DeviceRepairAttentionNeeded?.Invoke(device, repairAttentionAlert);
+                }
             }
         }
     }
@@ -581,11 +698,28 @@ public sealed class CompanionOrchestrator : IDisposable
     {
         if (IsDisposed()) return;
         bool shouldAdvertise;
+        string effectiveStopReason = stopReason;
         lock (stateGate)
         {
             bool suppressForReverseRevival = activeTrigger == RevivalTriggerKind.ReverseBeacon;
-            shouldAdvertise = !suppressForReverseRevival &&
-                DeviceFingerprintMatcher.ShouldAdvertiseReverseBeacon(devices, config);
+            if (adapterStatus.Availability is BluetoothRadioAvailability.RadioOff
+                or BluetoothRadioAvailability.NoAdapter
+                or BluetoothRadioAvailability.UnsupportedLowEnergy)
+            {
+                shouldAdvertise = false;
+                effectiveStopReason = "bluetooth-unavailable";
+            }
+            else if (adapterStatus.Availability == BluetoothRadioAvailability.Available &&
+                     !adapterStatus.IsPeripheralRoleSupported)
+            {
+                shouldAdvertise = false;
+                effectiveStopReason = "peripheral-role-unsupported";
+            }
+            else
+            {
+                shouldAdvertise = !suppressForReverseRevival &&
+                    DeviceFingerprintMatcher.ShouldAdvertiseReverseBeacon(devices, config);
+            }
         }
 
         try
@@ -593,7 +727,7 @@ public sealed class CompanionOrchestrator : IDisposable
             if (shouldAdvertise)
                 await beacon.StartAdvertisingAsync().ConfigureAwait(false);
             else if (beacon.IsAdvertising)
-                await beacon.StopAdvertisingAsync(stopReason).ConfigureAwait(false);
+                await beacon.StopAdvertisingAsync(effectiveStopReason).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -601,9 +735,106 @@ public sealed class CompanionOrchestrator : IDisposable
         }
     }
 
+    private void OnRadioStateChanged()
+    {
+        if (IsDisposed()) return;
+        Interlocked.Exchange(ref radioRefreshPending, 1);
+        ScheduleRadioDrain();
+    }
+
+    private void ScheduleRadioDrain()
+    {
+        if (Interlocked.CompareExchange(ref radioRefreshScheduled, 1, 0) != 0) return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!IsDisposed() && Interlocked.Exchange(ref radioRefreshPending, 0) != 0)
+                    await OnBluetoothRadioChangedAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                log($"Bluetooth radio state refresh failed: {ex.Message}");
+            }
+            finally
+            {
+                Volatile.Write(ref radioRefreshScheduled, 0);
+                if (!IsDisposed() && Volatile.Read(ref radioRefreshPending) != 0)
+                    ScheduleRadioDrain();
+            }
+        });
+    }
+
+    private async Task OnBluetoothRadioChangedAsync()
+    {
+        if (IsDisposed()) return;
+        log("Bluetooth radio state change detected; refreshing adapter, watcher, PnP status, and Reverse-BLE beacon.");
+        await RefreshAsync(waitForGate: true).ConfigureAwait(false);
+        if (!IsDisposed() && IsAutoReconnectEnabled() && IsBluetoothReadyOrUnknown() && !IsReviving() && !watcher.IsRunning)
+            await EnsureWatcherStartedAsync().ConfigureAwait(false);
+    }
+
+    private DeviceRevivalHealth? RecordRevivalOutcomeLocked(
+        string address,
+        DateTimeOffset completedAt,
+        bool success,
+        bool timedOut,
+        string? failureReason)
+    {
+        string normalized = DeviceFingerprintMatcher.NormalizeAddress(address);
+        if (success)
+        {
+            deviceHealth.Remove(normalized);
+            return null;
+        }
+
+        deviceHealth.TryGetValue(normalized, out var previous);
+        int nextTimeouts = timedOut ? (previous?.ConsecutiveTimeouts ?? 0) + 1 : 0;
+        int nextFailures = (previous?.ConsecutiveFailures ?? 0) + 1;
+        bool wasAttention = previous?.NeedsRepairAttention ?? false;
+        bool needsAttention =
+            nextTimeouts >= options.ConsecutiveTimeoutsForRepairAttention ||
+            nextFailures >= options.ConsecutiveFailuresForRepairAttention;
+
+        var updated = new DeviceRevivalHealth(
+            nextTimeouts,
+            nextFailures,
+            completedAt,
+            failureReason,
+            needsAttention);
+        deviceHealth[normalized] = updated;
+        return !wasAttention && needsAttention ? updated : null;
+    }
+
+    private void PruneDeviceHealthLocked(IReadOnlyList<PairedDevice> snapshot)
+    {
+        if (deviceHealth.Count == 0) return;
+        var activeAddresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var device in snapshot)
+        {
+            string normalized = DeviceFingerprintMatcher.NormalizeAddress(device.Address);
+            if (!DeviceFingerprintMatcher.IsRevivalEnabled(device, config) ||
+                DeviceFingerprintMatcher.GetStatus(device) == DeviceStatus.Online)
+            {
+                deviceHealth.Remove(normalized);
+            }
+            else
+            {
+                activeAddresses.Add(normalized);
+            }
+        }
+
+        foreach (string tracked in deviceHealth.Keys.ToArray())
+        {
+            if (!activeAddresses.Contains(tracked))
+                deviceHealth.Remove(tracked);
+        }
+    }
+
     private async Task EnsureWatcherStartedAsync()
     {
-        if (IsDisposed() || !IsAutoReconnectEnabled()) return;
+        if (IsDisposed() || !IsAutoReconnectEnabled() || !IsBluetoothReadyOrUnknown()) return;
         try
         {
             await watcher.StartAsync().ConfigureAwait(false);
@@ -631,6 +862,7 @@ public sealed class CompanionOrchestrator : IDisposable
                 {
                     AutoReconnectEnabled = config.AutoReconnectEnabled,
                     UseActiveScanning = config.UseActiveScanning,
+                    OnboardingCompleted = config.OnboardingCompleted,
                     DisabledDeviceAddresses = [.. config.DisabledDeviceAddresses],
                     PinnedDeviceAddresses = [.. config.PinnedDeviceAddresses]
                 };
@@ -671,6 +903,12 @@ public sealed class CompanionOrchestrator : IDisposable
     private bool IsAutoReconnectEnabled()
     {
         lock (stateGate) return config.AutoReconnectEnabled;
+    }
+
+    private bool IsBluetoothReadyOrUnknown()
+    {
+        lock (stateGate)
+            return adapterStatus.Availability is BluetoothRadioAvailability.Unknown or BluetoothRadioAvailability.Available;
     }
 
     private bool HasPendingReverseTrigger()
@@ -714,6 +952,11 @@ public sealed class CompanionOrchestrator : IDisposable
         watcher.HidAdvertisement -= OnHidAdvertisement;
         watcher.StoppedWithError -= OnWatcherStoppedWithError;
         beacon.TriggerReceived -= OnReverseBeaconTriggered;
+        if (adapterInspector is not null)
+        {
+            adapterInspector.RadioStateChanged -= OnRadioStateChanged;
+            adapterInspector.Dispose();
+        }
 
         beacon.Dispose();
         watcher.Dispose();

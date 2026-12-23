@@ -12,6 +12,8 @@ public sealed class RollingFileLogger
         this.maxBytes = maxBytes;
     }
 
+    public string LogPath => path;
+
     public void Write(string message)
     {
         lock (gate)
@@ -29,6 +31,28 @@ public sealed class RollingFileLogger
                 File.AppendAllText(path, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
             }
             finally { mutex.ReleaseMutex(); }
+        }
+    }
+
+    public IReadOnlyList<string> ReadTailLines(int maxLines = 40)
+    {
+        if (maxLines <= 0) return [];
+        try
+        {
+            if (!File.Exists(path)) return [];
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream);
+            var ring = new Queue<string>(maxLines);
+            while (reader.ReadLine() is string line)
+            {
+                if (ring.Count == maxLines) ring.Dequeue();
+                ring.Enqueue(line);
+            }
+            return ring.ToArray();
+        }
+        catch
+        {
+            return [];
         }
     }
 }

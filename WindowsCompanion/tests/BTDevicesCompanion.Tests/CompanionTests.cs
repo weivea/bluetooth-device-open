@@ -514,11 +514,294 @@ public class CompanionTests
         Assert.DoesNotContain(logs, line => line.Contains("trigger=ForwardAdvertisement", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void LoadSafeBacksUpCorruptedConfigAndFallsBackToDefaults()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"companion-cfg-{Guid.NewGuid():N}");
+        string path = Path.Combine(dir, "config.json");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(path, "{ invalid json");
+            var logs = new List<string>();
+
+            var result = CompanionConfig.LoadSafe(path, logs.Add);
+
+            Assert.True(result.RecoveredFromCorruption);
+            Assert.NotNull(result.BackupPath);
+            Assert.True(File.Exists(result.BackupPath));
+            Assert.NotNull(result.WarningMessage);
+            Assert.True(result.Config.AutoReconnectEnabled);
+            Assert.False(result.Config.OnboardingCompleted);
+            Assert.NotEmpty(logs);
+
+            // Recovered file is now valid JSON and persists OnboardingCompleted cleanly
+            result.Config.OnboardingCompleted = true;
+            result.Config.Save(path);
+            var reloaded = CompanionConfig.LoadSafe(path, logs.Add);
+            Assert.False(reloaded.RecoveredFromCorruption);
+            Assert.True(reloaded.Config.OnboardingCompleted);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ConsecutiveTimeoutsRaiseRepairAttentionOnceAndResetWhenOnline()
+    {
+        const string aepId = "BluetoothLE#BluetoothLE04:7f:0e:00:03:44-a1:b2:c3:d4:e5:f6";
+        var needsRevival = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService)]);
+        var online = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService, true, 0), Hid(true, 0)]);
+
+        var inspector = new FakeInspector(needsRevival);
+        var watcher = new FakeWatcher();
+        var beacon = new FakeBeacon();
+        var worker = new FakeWorkerRunner
+        {
+            Handler = (_, _) => Task.FromResult(new RevivalWorkerResult(RevivalWorkerOutcome.TimedOut, 2, "WinRT stage timed out"))
+        };
+        var alerts = new List<(PairedDevice Device, DeviceRevivalHealth Health)>();
+
+        using var orchestrator = new CompanionOrchestrator(
+            new CompanionConfig { AutoReconnectEnabled = true },
+            inspector,
+            watcher,
+            beacon,
+            worker,
+            _ => { },
+            saveConfig: _ => { },
+            options: new CompanionOrchestratorOptions
+            {
+                ForwardDelayWhenBeaconActive = TimeSpan.Zero,
+                ForwardWatcherSettleDelay = TimeSpan.Zero,
+                ReverseWatcherSettleDelay = TimeSpan.Zero,
+                PostRevivalPollInterval = TimeSpan.FromMilliseconds(10),
+                PostRevivalPollTimeout = TimeSpan.FromMilliseconds(50),
+                ConsecutiveTimeoutsForRepairAttention = 2
+            });
+        orchestrator.DeviceRepairAttentionNeeded += (d, h) => alerts.Add((d, h));
+
+        await orchestrator.StartAsync();
+
+        // 1st timeout: tracked, not yet alerting
+        var r1 = await orchestrator.TriggerManualReconnectAsync();
+        Assert.Equal(ManualReconnectOutcome.Triggered, r1.Outcome);
+        Assert.Empty(alerts);
+        var h1 = CompanionPresentationBuilder.GetDeviceHealth(orchestrator.GetSnapshot(), Address);
+        Assert.NotNull(h1);
+        Assert.Equal(1, h1!.ConsecutiveTimeouts);
+        Assert.False(h1.NeedsRepairAttention);
+
+        // 2nd consecutive timeout: raises attention alert exactly once
+        var r2 = await orchestrator.TriggerManualReconnectAsync();
+        Assert.Equal(ManualReconnectOutcome.Triggered, r2.Outcome);
+        Assert.Single(alerts);
+        Assert.True(alerts[0].Health.NeedsRepairAttention);
+        Assert.Equal(2, alerts[0].Health.ConsecutiveTimeouts);
+
+        // 3rd consecutive timeout: increments count without firing duplicate notification
+        await orchestrator.TriggerManualReconnectAsync();
+        Assert.Single(alerts);
+        Assert.Equal(3, CompanionPresentationBuilder.GetDeviceHealth(orchestrator.GetSnapshot(), Address)!.ConsecutiveTimeouts);
+
+        // Once device returns Online, failure tracking resets completely
+        inspector.Current = [online];
+        await orchestrator.RefreshAsync(waitForGate: true);
+        Assert.Null(CompanionPresentationBuilder.GetDeviceHealth(orchestrator.GetSnapshot(), Address));
+    }
+
+    [Fact]
+    public async Task ManualReconnectReturnsStructuredOutcomesAcrossStates()
+    {
+        const string aepId = "BluetoothLE#BluetoothLE04:7f:0e:00:03:44-a1:b2:c3:d4:e5:f6";
+        var online = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService, true, 0), Hid(true, 0)]);
+        var unhealthy = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService, true, 10), Hid(false, 45)]);
+
+        var inspector = new FakeInspector();
+        var adapterInspector = new FakeAdapterInspector(
+            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true));
+
+        using var orchestrator = new CompanionOrchestrator(
+            new CompanionConfig { AutoReconnectEnabled = true },
+            inspector,
+            new FakeWatcher(),
+            new FakeBeacon(),
+            new FakeWorkerRunner(),
+            _ => { },
+            saveConfig: _ => { },
+            adapterInspector: adapterInspector);
+
+        await orchestrator.StartAsync();
+        Assert.Equal(ManualReconnectOutcome.BluetoothUnavailable, (await orchestrator.TriggerManualReconnectAsync()).Outcome);
+
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+        Assert.Equal(ManualReconnectOutcome.NoEligibleDevice, (await orchestrator.TriggerManualReconnectAsync()).Outcome);
+
+        inspector.Current = [unhealthy];
+        var unhealthyResult = await orchestrator.TriggerManualReconnectAsync();
+        Assert.Equal(ManualReconnectOutcome.UnhealthyNeedsNodeRestart, unhealthyResult.Outcome);
+        Assert.Equal("BT Devices", unhealthyResult.DeviceDisplayName);
+
+        inspector.Current = [online];
+        var onlineResult = await orchestrator.TriggerManualReconnectAsync();
+        Assert.Equal(ManualReconnectOutcome.AlreadyOnline, onlineResult.Outcome);
+        Assert.Equal(1, onlineResult.TargetCount);
+    }
+
+    [Fact]
+    public async Task BluetoothRadioToggleStopsAndAutomaticallyResumesWatcherAndBeacon()
+    {
+        const string aepId = "BluetoothLE#BluetoothLE04:7f:0e:00:03:44-a1:b2:c3:d4:e5:f6";
+        var needsRevival = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService)]);
+
+        var inspector = new FakeInspector(needsRevival);
+        var watcher = new FakeWatcher();
+        var beacon = new FakeBeacon();
+        var adapterInspector = new FakeAdapterInspector(
+            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true));
+
+        using var orchestrator = new CompanionOrchestrator(
+            new CompanionConfig { AutoReconnectEnabled = true },
+            inspector,
+            watcher,
+            beacon,
+            new FakeWorkerRunner(),
+            _ => { },
+            saveConfig: _ => { },
+            adapterInspector: adapterInspector);
+
+        await orchestrator.StartAsync();
+        Assert.False(watcher.IsRunning);
+        Assert.False(beacon.IsAdvertising);
+
+        // Turn radio ON with Peripheral Role support -> watcher & beacon resume automatically
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+        adapterInspector.RaiseRadioStateChanged();
+        for (int i = 0; i < 50 && (!watcher.IsRunning || !beacon.IsAdvertising); i++)
+            await Task.Delay(20);
+        Assert.True(watcher.IsRunning);
+        Assert.True(beacon.IsAdvertising);
+
+        // Adapter without Peripheral Role -> keeps watcher running, stops Reverse-BLE beacon
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "Legacy BT 4.0", "107C6132E385", true, false);
+        adapterInspector.RaiseRadioStateChanged();
+        for (int i = 0; i < 50 && beacon.IsAdvertising; i++)
+            await Task.Delay(20);
+        Assert.True(watcher.IsRunning);
+        Assert.False(beacon.IsAdvertising);
+
+        // Turn radio OFF again -> stops watcher cleanly
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "Legacy BT 4.0", "107C6132E385", true, false);
+        adapterInspector.RaiseRadioStateChanged();
+        for (int i = 0; i < 50 && watcher.IsRunning; i++)
+            await Task.Delay(20);
+        Assert.False(watcher.IsRunning);
+        Assert.False(beacon.IsAdvertising);
+    }
+
+    [Fact]
+    public void PresentationBuilderHandlesZeroDevicesAdapterStatesAndTooltipBounds()
+    {
+        var config = new CompanionConfig { AutoReconnectEnabled = true };
+        var availableWithPeripheral = new BluetoothAdapterStatus(
+            BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+        var availableForwardOnly = new BluetoothAdapterStatus(
+            BluetoothRadioAvailability.Available, "Generic BT", "107C6132E385", true, false);
+        var radioOff = new BluetoothAdapterStatus(
+            BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true);
+
+        var emptyPres = CompanionPresentationBuilder.Build(
+            new CompanionSnapshot(true, false, false, 0, [], availableWithPeripheral), config);
+        Assert.Equal(CompanionVisualSeverity.Idle, emptyPres.Severity);
+        Assert.Contains("未检测到已配对", emptyPres.Headline);
+        Assert.True(emptyPres.TrayTooltip.Length <= CompanionPresentationBuilder.MaxTrayTooltipLength);
+
+        var offPres = CompanionPresentationBuilder.Build(
+            new CompanionSnapshot(true, false, false, 0, [], radioOff), config);
+        Assert.Equal(CompanionVisualSeverity.Error, offPres.Severity);
+        Assert.Contains("蓝牙已关闭", offPres.Headline);
+
+        var phone = Device("iPhone", Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService));
+        var forwardOnlyPres = CompanionPresentationBuilder.Build(
+            new CompanionSnapshot(true, false, false, 0, [phone], availableForwardOnly), config);
+        Assert.Equal(CompanionVisualSeverity.Listening, forwardOnlyPres.Severity);
+        Assert.Contains("仅前向监听", forwardOnlyPres.Headline);
+
+        var attentionHealth = new Dictionary<string, DeviceRevivalHealth>(StringComparer.OrdinalIgnoreCase)
+        {
+            [Address] = new(2, 2, DateTimeOffset.UtcNow, "WinRT stage timed out", NeedsRepairAttention: true)
+        };
+        var repairPres = CompanionPresentationBuilder.Build(
+            new CompanionSnapshot(true, false, true, 0, [phone], availableWithPeripheral, attentionHealth), config);
+        Assert.Equal(CompanionVisualSeverity.Warning, repairPres.Severity);
+        Assert.True(repairPres.HasRepairAttentionDevices);
+        Assert.Contains("双端", repairPres.Headline);
+        Assert.True(repairPres.TrayTooltip.Length <= CompanionPresentationBuilder.MaxTrayTooltipLength);
+
+        // Tooltip truncation safety
+        string truncated = CompanionPresentationBuilder.TruncateTooltip(new string('A', 100));
+        Assert.Equal(CompanionPresentationBuilder.MaxTrayTooltipLength, truncated.Length);
+    }
+
+    [Fact]
+    public void DiagnosticReportBuilderIncludesAdapterDevicesHealthAndTailLogs()
+    {
+        string logPath = Path.Combine(Path.GetTempPath(), $"companion-log-{Guid.NewGuid():N}.log");
+        try
+        {
+            var logger = new RollingFileLogger(logPath);
+            logger.Write("line-1");
+            logger.Write("line-2");
+            logger.Write("line-3");
+            var tail = logger.ReadTailLines(2);
+            Assert.Equal(2, tail.Count);
+            Assert.Contains("line-2", tail[0]);
+            Assert.Contains("line-3", tail[1]);
+
+            var phone = Device("iPhone", Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService, true, 10));
+            var snapshot = new CompanionSnapshot(
+                AutoReconnectEnabled: true,
+                IsReviving: false,
+                IsBeaconAdvertising: false,
+                OnlineDeviceCount: 0,
+                Devices: [phone],
+                AdapterStatus: new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true));
+
+            string report = DiagnosticReportBuilder.Build(snapshot, new CompanionConfig(), "1.0.0", "Windows 11", tail);
+            Assert.Contains("BT 外设助手", report);
+            Assert.Contains("ASUS USB-BT500", report);
+            Assert.Contains("PeripheralRole=True", report);
+            Assert.Contains("problem=10", report);
+            Assert.Contains("line-3", report);
+        }
+        finally
+        {
+            if (File.Exists(logPath)) File.Delete(logPath);
+        }
+    }
+
     private sealed class FakeInspector(params PairedDevice[] initial) : IPnpDeviceInspector
     {
         public IReadOnlyList<PairedDevice> Current { get; set; } = initial;
         public Task<IReadOnlyList<PairedDevice>> InspectAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(Current);
+    }
+
+    private sealed class FakeAdapterInspector(BluetoothAdapterStatus initial) : IBluetoothAdapterInspector
+    {
+        public event Action? RadioStateChanged;
+        public BluetoothAdapterStatus Current { get; set; } = initial;
+        public Task<BluetoothAdapterStatus> InspectAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Current);
+        public void RaiseRadioStateChanged() => RadioStateChanged?.Invoke();
+        public void Dispose() { }
     }
 
     private sealed class FakeWatcher : IBleWatcherController
