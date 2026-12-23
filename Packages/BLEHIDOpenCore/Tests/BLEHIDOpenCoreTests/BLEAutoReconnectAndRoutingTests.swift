@@ -273,8 +273,8 @@ struct BLEAutoReconnectAndRoutingTests {
     @Test("HostDeviceType infers OS from host names, migrates legacy values, and preserves manual overrides")
     @MainActor
     func hostDeviceTypeInferenceAndPersistence() {
-        #expect(HostDeviceType.infer(fromName: "Jianli 的 MacBook Pro") == .macOS)
-        #expect(HostDeviceType.infer(fromName: "魏建立的 iPad (2)") == .iPadOS)
+        #expect(HostDeviceType.infer(fromName: "Alex 的 MacBook Pro") == .macOS)
+        #expect(HostDeviceType.infer(fromName: "小明的 iPad (2)") == .iPadOS)
         #expect(HostDeviceType.infer(fromName: "DESKTOP-9A3K2P") == .windows)
         #expect(HostDeviceType.infer(fromName: "客厅小米电视") == .androidTV)
         #expect(HostDeviceType.infer(fromName: "Google TV Shield") == .androidTV)
@@ -296,7 +296,7 @@ struct BLEAutoReconnectAndRoutingTests {
 
         let host = UUID()
         let manager = BLEHIDPeripheralManager(defaults: defaults)
-        manager.rememberHost(host, name: "魏建立的 iPad (2)")
+        manager.rememberHost(host, name: "小明的 iPad (2)")
         #expect(manager.hostDeviceType(for: host) == .iPadOS)
 
         // Manual override persists across relaunches and is never overwritten by name updates
@@ -311,22 +311,22 @@ struct BLEAutoReconnectAndRoutingTests {
     @Test("Multi-signal HostDeviceType inference detects custom-named Windows hosts without misclassifying Mac, iPad, or Android")
     @MainActor
     func multiSignalHostDeviceTypeInference() throws {
-        // Custom Windows hostname like WEIVEA subscribed to HOGP without Apple/Boot signals -> .windows
-        #expect(HostDeviceType.infer(fromName: "WEIVEA") == nil)
-        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WEIVEA", isSubscribedToHID: true)) == .windows)
-        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WEIVEA", isSubscribedToHID: false)) == nil)
+        // Custom Windows hostname like WORKSTATION subscribed to HOGP without Apple/Boot signals -> .windows
+        #expect(HostDeviceType.infer(fromName: "WORKSTATION") == nil)
+        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WORKSTATION", isSubscribedToHID: true)) == .windows)
+        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WORKSTATION", isSubscribedToHID: false)) == nil)
 
         // WindowsCompanion beacon & Microsoft 0x0006 company ID -> .windows
         #expect(HostDeviceSignals.manufacturerCompanyID(from: Data([0x06, 0x00, 0x01])) == 0x0006)
         #expect(HostDeviceSignals.manufacturerCompanyID(from: Data([0x4C, 0x00, 0x10])) == 0x004C)
         #expect(HostDeviceSignals.manufacturerCompanyID(from: Data([0x06])) == nil)
-        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WEIVEA", isCompanionBeaconPeer: true)) == .windows)
-        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WEIVEA", manufacturerCompanyID: 0x0006)) == .windows)
+        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WORKSTATION", isCompanionBeaconPeer: true)) == .windows)
+        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "WORKSTATION", manufacturerCompanyID: 0x0006)) == .windows)
 
         // Custom-named Apple host with Apple 0x004C or Continuity service -> .macOS, while explicit iPad name stays .iPadOS
         #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "Workstation", manufacturerCompanyID: 0x004C, isSubscribedToHID: true)) == .macOS)
         #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "Workstation", exposesAppleServices: true, isSubscribedToHID: true)) == .macOS)
-        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "魏建立的 iPad", manufacturerCompanyID: 0x004C, exposesAppleServices: true, isSubscribedToHID: true)) == .iPadOS)
+        #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "小明的 iPad", manufacturerCompanyID: 0x004C, exposesAppleServices: true, isSubscribedToHID: true)) == .iPadOS)
 
         // Custom-named Android host subscribing to Boot + Report in Report Mode -> .androidTablet (upgrading provisional .windows)
         #expect(HostDeviceType.infer(from: HostDeviceSignals(name: "MySlate", subscribesToBootInReportMode: true, isSubscribedToHID: true)) == .androidTablet)
@@ -336,23 +336,23 @@ struct BLEAutoReconnectAndRoutingTests {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        // Legacy persisted KnownHost without isDeviceTypeUserSelected & nil deviceType (like pre-fix WEIVEA)
-        let weiveaID = UUID()
+        // Legacy persisted KnownHost without isDeviceTypeUserSelected & nil deviceType
+        let workstationID = UUID()
         let legacyJSON = """
-        [{"id":"\(weiveaID.uuidString)","lastKnownName":"WEIVEA","lastConnectedAt":0}]
+        [{"id":"\(workstationID.uuidString)","lastKnownName":"WORKSTATION","lastConnectedAt":0}]
         """.data(using: .utf8)!
         defaults.set(legacyJSON, forKey: "ble.knownHosts")
 
         let manager = BLEHIDPeripheralManager(defaults: defaults)
-        #expect(manager.knownHost(for: weiveaID)?.isDeviceTypeUserSelected == false)
-        manager.rememberHost(weiveaID, name: "WEIVEA", signals: HostDeviceSignals(name: "WEIVEA", isSubscribedToHID: true))
-        #expect(manager.hostDeviceType(for: weiveaID) == .windows)
+        #expect(manager.knownHost(for: workstationID)?.isDeviceTypeUserSelected == false)
+        manager.rememberHost(workstationID, name: "WORKSTATION", signals: HostDeviceSignals(name: "WORKSTATION", isSubscribedToHID: true))
+        #expect(manager.hostDeviceType(for: workstationID) == .windows)
 
         // Late-arriving stronger signal upgrades provisional auto-inferred type when not user-locked
         let customMacID = UUID()
         manager.rememberHost(customMacID, name: nil, signals: HostDeviceSignals(isSubscribedToHID: true))
         #expect(manager.hostDeviceType(for: customMacID) == .windows)
-        manager.updateKnownHostName(customMacID, name: "Jianli 的 MacBook Pro")
+        manager.updateKnownHostName(customMacID, name: "Alex 的 MacBook Pro")
         #expect(manager.hostDeviceType(for: customMacID) == .macOS)
 
         // Late-arriving Android Boot subscription upgrades provisional .windows -> .androidTablet
@@ -580,13 +580,13 @@ struct BLEAutoReconnectAndRoutingTests {
         for name in [
             "Apple Watch",
             "Apple\u{00A0}Watch",
-            "魏建立’s Apple\u{00A0}Watch",
+            "小明’s Apple\u{00A0}Watch",
             "小明的Apple\u{202F}Watch Ultra 2",
-            "JianliWei’s Apple Watch",
-            "Jianli's Apple Watch Ultra 2",
+            "Alex’s Apple Watch",
+            "Alex's Apple Watch Ultra 2",
             "小明的 Apple Watch Series 10",
             "我的苹果手表",
-            "Jianli's Watch",
+            "Alex's Watch",
             "Watch Ultra 2",
             "Watch SE",
             "我的手表",
@@ -598,7 +598,7 @@ struct BLEAutoReconnectAndRoutingTests {
 
         for name in [
             "MacBook Pro",
-            "Jianli's iPad Pro",
+            "Alex's iPad Pro",
             "DESKTOP-WIN11",
             "Overwatch-PC",
             "Nightwatch-Linux",
@@ -616,7 +616,7 @@ struct BLEAutoReconnectAndRoutingTests {
         let watchID = UUID()
         let macID = UUID()
         let preSeeded = [
-            KnownHost(id: watchID, lastKnownName: "Jianli’s Apple Watch", lastConnectedAt: Date()),
+            KnownHost(id: watchID, lastKnownName: "Alex’s Apple Watch", lastConnectedAt: Date()),
             KnownHost(id: macID, lastKnownName: "MacBook Pro", lastConnectedAt: Date().addingTimeInterval(-60))
         ]
         defaults.set(try JSONEncoder().encode(preSeeded), forKey: "ble.knownHosts")
@@ -637,7 +637,7 @@ struct BLEAutoReconnectAndRoutingTests {
         let unnamedWatchID = UUID()
         manager.rememberHost(unnamedWatchID, name: nil)
         manager.purgeUnsupportedKnownHosts { id in
-            id == unnamedWatchID ? "Jianli’s Apple Watch" : "MacBook Pro"
+            id == unnamedWatchID ? "Alex’s Apple Watch" : "MacBook Pro"
         }
         #expect(manager.knownHost(for: unnamedWatchID) == nil)
 
@@ -646,12 +646,12 @@ struct BLEAutoReconnectAndRoutingTests {
             connectedHosts: [],
             focusedHostID: nil,
             nearbyDevices: [
-                NearbyBLEDevice(id: watchID, name: "Jianli’s Apple Watch", rssi: -45, isConnectable: true, isConnected: true),
+                NearbyBLEDevice(id: watchID, name: "Alex’s Apple Watch", rssi: -45, isConnectable: true, isConnected: true),
                 NearbyBLEDevice(id: macID, name: "MacBook Pro", rssi: -55, isConnectable: true, isConnected: false)
             ],
             connectingPeerIDs: [],
             connectedPeerIDs: [watchID],
-            nameLookup: { $0 == watchID ? "Jianli’s Apple Watch" : "MacBook Pro" }
+            nameLookup: { $0 == watchID ? "Alex’s Apple Watch" : "MacBook Pro" }
         )
         #expect(entries.map(\.id) == [macID])
     }

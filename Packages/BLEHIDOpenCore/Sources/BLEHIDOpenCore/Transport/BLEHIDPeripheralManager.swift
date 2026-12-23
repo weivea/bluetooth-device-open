@@ -436,7 +436,7 @@ public enum BLEHostEligibilityPolicy {
         if normalized.range(of: #"\bwatch\s*(\d+,\d+|ultra|se|series\s*\d+|s\d{1,2})\b"#, options: .regularExpression) != nil {
             return true
         }
-        // Standalone "Watch" or possessive forms ("Jianli's Watch", "我的 Watch", "的手表")
+        // Standalone "Watch" or possessive forms ("Alex's Watch", "我的 Watch", "的手表")
         // with optional trailing "(2)" / digits, without false-positiving on PCs like "Overwatch-PC" or "Nightwatch".
         let strippedSuffix = normalized.replacingOccurrences(of: #"\s*(\(\d+\)|\d+)$"#, with: "", options: .regularExpression)
         if strippedSuffix == "watch"

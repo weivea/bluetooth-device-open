@@ -156,7 +156,7 @@ struct WindowsKeepAliveGuideSheet: View {
                 index: 2,
                 tint: .orange,
                 title: "若仍无法连接，请先双端删除旧配对再重配",
-                detail: "① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT 外设助手」内一键点击「打开 Windows 蓝牙设置」），找到旧的「\(advertisedName)」或「\(UIDevice.current.name)」并点击「删除设备」；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 回到本 App 点下方「开启新设备配对广播」，在 Windows 蓝牙中重新添加即可。"
+                detail: "① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT 外设助手」内一键点击「打开 Windows 蓝牙设置」），删除旧的「\(advertisedName)」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「\(advertisedName)」（不要选带手机图标的系统经典蓝牙）完成配对。"
             )
 
             HStack(alignment: .top, spacing: 7) {

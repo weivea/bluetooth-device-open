@@ -625,7 +625,7 @@ public class CompanionTests
 
         var inspector = new FakeInspector();
         var adapterInspector = new FakeAdapterInspector(
-            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true));
+            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "AABBCCDDEEFF", true, true));
 
         using var orchestrator = new CompanionOrchestrator(
             new CompanionConfig { AutoReconnectEnabled = true },
@@ -640,7 +640,7 @@ public class CompanionTests
         await orchestrator.StartAsync();
         Assert.Equal(ManualReconnectOutcome.BluetoothUnavailable, (await orchestrator.TriggerManualReconnectAsync()).Outcome);
 
-        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
         Assert.Equal(ManualReconnectOutcome.NoEligibleDevice, (await orchestrator.TriggerManualReconnectAsync()).Outcome);
 
         inspector.Current = [unhealthy];
@@ -665,7 +665,7 @@ public class CompanionTests
         var watcher = new FakeWatcher();
         var beacon = new FakeBeacon();
         var adapterInspector = new FakeAdapterInspector(
-            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true));
+            new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "AABBCCDDEEFF", true, true));
 
         using var orchestrator = new CompanionOrchestrator(
             new CompanionConfig { AutoReconnectEnabled = true },
@@ -682,7 +682,7 @@ public class CompanionTests
         Assert.False(beacon.IsAdvertising);
 
         // Turn radio ON with Peripheral Role support -> watcher & beacon resume automatically
-        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
         adapterInspector.RaiseRadioStateChanged();
         for (int i = 0; i < 50 && (!watcher.IsRunning || !beacon.IsAdvertising); i++)
             await Task.Delay(20);
@@ -690,7 +690,7 @@ public class CompanionTests
         Assert.True(beacon.IsAdvertising);
 
         // Adapter without Peripheral Role -> keeps watcher running, stops Reverse-BLE beacon
-        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "Legacy BT 4.0", "107C6132E385", true, false);
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "Legacy BT 4.0", "AABBCCDDEEFF", true, false);
         adapterInspector.RaiseRadioStateChanged();
         for (int i = 0; i < 50 && beacon.IsAdvertising; i++)
             await Task.Delay(20);
@@ -698,7 +698,7 @@ public class CompanionTests
         Assert.False(beacon.IsAdvertising);
 
         // Turn radio OFF again -> stops watcher cleanly
-        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "Legacy BT 4.0", "107C6132E385", true, false);
+        adapterInspector.Current = new BluetoothAdapterStatus(BluetoothRadioAvailability.RadioOff, "Legacy BT 4.0", "AABBCCDDEEFF", true, false);
         adapterInspector.RaiseRadioStateChanged();
         for (int i = 0; i < 50 && watcher.IsRunning; i++)
             await Task.Delay(20);
@@ -711,11 +711,11 @@ public class CompanionTests
     {
         var config = new CompanionConfig { AutoReconnectEnabled = true };
         var availableWithPeripheral = new BluetoothAdapterStatus(
-            BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true);
+            BluetoothRadioAvailability.Available, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
         var availableForwardOnly = new BluetoothAdapterStatus(
-            BluetoothRadioAvailability.Available, "Generic BT", "107C6132E385", true, false);
+            BluetoothRadioAvailability.Available, "Generic BT", "AABBCCDDEEFF", true, false);
         var radioOff = new BluetoothAdapterStatus(
-            BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "107C6132E385", true, true);
+            BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
 
         var emptyPres = CompanionPresentationBuilder.Build(
             new CompanionSnapshot(true, false, false, 0, [], availableWithPeripheral), config);
@@ -772,7 +772,7 @@ public class CompanionTests
                 IsBeaconAdvertising: false,
                 OnlineDeviceCount: 0,
                 Devices: [phone],
-                AdapterStatus: new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "107C6132E385", true, true));
+                AdapterStatus: new BluetoothAdapterStatus(BluetoothRadioAvailability.Available, "ASUS USB-BT500", "AABBCCDDEEFF", true, true));
 
             string report = DiagnosticReportBuilder.Build(snapshot, new CompanionConfig(), "1.0.0", "Windows 11", tail);
             Assert.Contains("BT 外设助手", report);

@@ -39,7 +39,7 @@
   3. **`BleAdvertisementMonitor.StartAsync` 启动竞态修复**：通过 `startGeneration` / `stoppedGeneration` 代次区分「旧的 `Stopped` 过渡态」与「本次启动触发的 `OnStopped` 失败」，消除 `BLE watcher failed to start: Stopped` 误报。
   4. **iOS 多主机事件风暴修复**：`HIDDeviceController` 与 `BLEConnectionMonitor.canonicalWatchedPeerIDs` 按集合顺序归一化监听主机列表，避免 Mac / iPad / Apple Watch 订阅刷新 `lastConnectedAt` 重排 `knownHosts` 时反复调用 `registerForConnectionEvents`、触发数十条重复 `peerConnected` 与中途 Service Changed 打断 Windows GATT 枚举。
   5. **`Code 10 (CM_PROB_FAILED_START)` 识别与单节点重启**：当 `0x1812` 父节点存在且带错误码（即使 6 个子设备均缺席）时，`DeviceFingerprintMatcher.GetStatus` 准确判为 `Unhealthy`；托盘右键菜单提供显式用户触发的「重启异常 HID 驱动节点（需管理员）」入口，仅针对该精确实例 ID 执行 `pnputil.exe /restart-device`。
-  6. **实机回归结果**：2026-12-21 在 `win-jianliwei`（Windows 11 `26300.10191` + ASUS USB-BT500）上连续 4 轮（覆盖安装冷启、重启、8 秒冷重连、2 秒快速强杀）均在 **6.4–8.4 秒**内全自动恢复 `Online` 与全部 6 个 HID 子设备，`InvalidOperationException` / `BLE watcher failed to start` / 无效前向子进程 / `Code 10` / `peerConnected` 风暴均为 **0**，且已连 Mac 保持正常。
+  6. **实机回归结果**：2026-12-21 在 Windows 11 测试机（`26300.10191` + ASUS USB-BT500）上连续 4 轮（覆盖安装冷启、重启、8 秒冷重连、2 秒快速强杀）均在 **6.4–8.4 秒**内全自动恢复 `Online` 与全部 6 个 HID 子设备，`InvalidOperationException` / `BLE watcher failed to start` / 无效前向子进程 / `Code 10` / `peerConnected` 风暴均为 **0**，且已连 Mac 保持正常。
 - **遗留硬件限制（BARROT 6.0 `USB\VID_33FA&PID_0012`）**：
   1. **RPA 轮换后前向唤醒超时**：iOS 轮换 15 分钟 RPA 后，子进程内 `GetGattServicesAsync(Uncached)` 保持 `Disconnected` 直至超时。
   2. **Reverse-BLE 反向信标空口不可见（待定论）**：WinRT 报告 `IsPeripheralRoleSupported = True` 且进入 `Started`，但近距离抓包看到来自 BARROT 适配器的 `7E57C0DE-...0099` 广播包为 **0**，而在同套代码下的 ASUS USB-BT500 上 60–145ms 即可被 iPhone 扫描命中，说明该现象大概率为 BARROT 外设广播驱动/固件限制。

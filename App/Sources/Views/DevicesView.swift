@@ -182,8 +182,8 @@ struct DevicesView: View {
                 }
                 Text(
                     isDiscoverable
-                        ? "正在对外广播 · 请在电脑/平板蓝牙列表中选择「\(advertisedName)」"
-                        : "配对时在目标主机蓝牙列表中搜索此名称（部分系统也会显示为「\(UIDevice.current.name)」）"
+                        ? "正在对外广播 · 保持本 App 在前台，在电脑蓝牙选择「\(advertisedName)」（勿选手机图标）"
+                        : "配对时请保持本 App 在前台，在目标主机蓝牙列表中搜索「\(advertisedName)」"
                 )
                 .font(.caption2)
                 .foregroundStyle(isDiscoverable ? Color.blue : Color.secondary)
