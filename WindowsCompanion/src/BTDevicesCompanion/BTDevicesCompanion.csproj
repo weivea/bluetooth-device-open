@@ -14,7 +14,7 @@
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <AssemblyTitle>BT 外设助手 (BT Devices Companion)</AssemblyTitle>
     <Product>BT 外设助手</Product>
     <Company>weivea</Company>
