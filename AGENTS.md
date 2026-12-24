@@ -2,6 +2,12 @@
 
 Repository guide for AI coding agents working on `weivea/bluetooth-device-open`.
 
+## Project Boundary
+
+This repository is **BT 外设 Open** (`io.github.weivea.bluetooth-devices-open`, `BluetoothDevicesOpen` scheme, `Packages/BLEHIDOpenCore`). It may be checked out as the gitignored `bluetooth-device-open/` directory inside the separate **BT 外设 Pro** repository (`weivea/bluetooth-devices`, `io.github.weivea.bluetooth-devices`, `BluetoothDevices`, `Packages/BLEHIDCore`); it is not a submodule.
+
+Confirm the requested edition and installed bundle ID before editing, building, or deploying. Check `git status` in each relevant repository, follow that repository's instructions and scope, and do not propagate changes to the other edition without authorization. Run each modified edition's own tests and report validation separately.
+
 ## Overview
 
 `BT 外设` (`io.github.weivea.bluetooth-devices-open`, GPL-3.0) is an open-source iOS 17+ SwiftUI application and Swift Package (`BLEHIDOpenCore`) that turns an iPhone / iPad into a standard Bluetooth Low Energy HID over GATT Profile (HOGP) peripheral (keyboard, relative/absolute mouse & trackpad, air mouse, media/presentation remote, and gamepad) for macOS, iPadOS, Windows, Linux, Android tablets, and Android TV.

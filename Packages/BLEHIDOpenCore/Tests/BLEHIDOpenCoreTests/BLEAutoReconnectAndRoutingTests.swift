@@ -750,4 +750,89 @@ struct BLEAutoReconnectAndRoutingTests {
         #expect(androidAssessment.isPairingRemoved)
         #expect(androidAssessment.userMessage.contains("忽略此设备"))
     }
+
+    @Test("Turning Bluetooth off or resetting clears connected hosts, service readiness, local inputs, and flags GATT reinstall")
+    @MainActor
+    func bluetoothPowerOffClearsConnectedHostsAndRequiresServiceReinstall() throws {
+        let suiteName = "BLEHIDOpenCoreTests.BTPowerOff.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let controller = HIDDeviceController(
+            configuration: HIDDeviceConfiguration(deviceName: "TestBTPowerOff"),
+            defaults: defaults
+        )
+        let peripheral = controller.peripheral
+        let pixelID = UUID()
+        peripheral.rememberHost(pixelID, name: "Pixel 7")
+
+        // Simulate an active HID-subscribed session with held inputs.
+        peripheral.applyTestConnectedSession(
+            hosts: [
+                ConnectedHost(
+                    id: pixelID,
+                    subscribedCharacteristics: [HIDUUID.report.uuidString],
+                    subscribedInputReportIDs: [HIDReportID.keyboard.rawValue, HIDReportID.mouse.rawValue],
+                    isPaused: false
+                )
+            ],
+            serviceReady: true,
+            advertising: true,
+            discoverable: true,
+            shouldAdvertise: true,
+            ledState: .capsLock
+        )
+        peripheral.focusHost(pixelID)
+        controller.monitor.applyTestPeerState(
+            connected: [pixelID],
+            nearby: [NearbyBLEDevice(id: pixelID, name: "Pixel 7", rssi: -52, isConnectable: true, isConnected: true)],
+            scanning: true
+        )
+        controller.setMouseButton(.left, pressed: true)
+        controller.setHeldModifier(.leftGUI, pressed: true)
+
+        #expect(controller.hasActiveHost)
+        #expect(controller.unifiedHosts.first?.state == .active)
+
+        // Powering iOS Bluetooth OFF must immediately drop stale connected hosts and GATT readiness
+        // (CoreBluetooth does not fire didUnsubscribeFrom and wipes published services).
+        peripheral.handleBluetoothStateUpdate(.poweredOff)
+        controller.monitor.handleCentralStateUpdate(.poweredOff)
+
+        #expect(peripheral.bluetoothState == .poweredOff)
+        #expect(peripheral.connectedHosts.isEmpty)
+        #expect(!peripheral.isServiceReady)
+        #expect(!peripheral.isAdvertising)
+        #expect(!peripheral.isDiscoverableForNewHost)
+        #expect(peripheral.hostLEDState.isEmpty)
+        #expect(peripheral.isPendingServiceReinstallAfterRadioReset)
+        #expect(!controller.hasActiveHost)
+        #expect(controller.pressedMouseButtons.isEmpty)
+        #expect(controller.heldModifiers.isEmpty)
+        #expect(controller.monitor.connectedPeerIDs.isEmpty)
+        #expect(controller.monitor.connectingPeerIDs.isEmpty)
+        #expect(controller.monitor.nearbyDevices.isEmpty)
+        #expect(!controller.monitor.isScanning)
+        #expect(controller.unifiedHosts.first?.id == pixelID)
+        #expect(controller.unifiedHosts.first?.state == .offlineFocused)
+
+        // Same invariant holds for .resetting (CoreBluetooth daemon crash/restart).
+        peripheral.applyTestConnectedSession(
+            hosts: [
+                ConnectedHost(
+                    id: pixelID,
+                    subscribedCharacteristics: [HIDUUID.report.uuidString],
+                    subscribedInputReportIDs: [HIDReportID.mouse.rawValue],
+                    isPaused: false
+                )
+            ],
+            serviceReady: true,
+            advertising: true
+        )
+        peripheral.handleBluetoothStateUpdate(.resetting)
+        #expect(peripheral.connectedHosts.isEmpty)
+        #expect(!peripheral.isServiceReady)
+        #expect(peripheral.isPendingServiceReinstallAfterRadioReset)
+    }
 }

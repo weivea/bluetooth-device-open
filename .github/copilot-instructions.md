@@ -2,6 +2,10 @@
 
 This repository implements the open-source (GPL-3.0) pure-BLE HID over GATT Profile (HOGP) iOS peripheral app (`App/` + `Packages/BLEHIDOpenCore/`) alongside the `.NET 8` Windows BLE reconnection helper (`WindowsCompanion/`).
 
+## Edition Boundary
+
+This is **BT 外设 Open** (`io.github.weivea.bluetooth-devices-open`, `BluetoothDevicesOpen`, `BLEHIDOpenCore`), a separate Git repository from **BT 外设 Pro** (`io.github.weivea.bluetooth-devices`, `BluetoothDevices`, `BLEHIDCore`). It may be nested in Pro as a gitignored `bluetooth-device-open/` checkout. Confirm the requested edition and installed bundle ID before editing or deploying, check each repository's status separately, and do not propagate changes between editions without authorization. See `AGENTS.md` for details.
+
 ## Quick Reference
 
 - **Architecture & commands**: See `AGENTS.md`.

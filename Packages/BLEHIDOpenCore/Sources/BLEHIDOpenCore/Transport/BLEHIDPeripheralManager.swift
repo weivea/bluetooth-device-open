@@ -663,6 +663,13 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     /// Invoked on the MainActor when a host subscribes to an HID input characteristic.
     public var onHostSubscribedToHID: (@MainActor (UUID) -> Void)?
 
+    /// Invoked on the MainActor when Bluetooth leaves `.poweredOn` (e.g. `.poweredOff` or `.resetting`).
+    public var onBluetoothUnavailable: (@MainActor () -> Void)?
+
+    /// Invoked on the MainActor when Bluetooth transitions to `.poweredOn`; the boolean indicates
+    /// whether peripheral advertising is expected to be active.
+    public var onBluetoothPoweredOn: (@MainActor (Bool) -> Void)?
+
     public var configuration: HIDDeviceConfiguration
     public var enableServiceChangedWorkaround: Bool = true
     public var peerNameLookup: (@MainActor (UUID) -> String?)?
@@ -700,6 +707,7 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     private var peripheralManager: CBPeripheralManager?
     private var shouldAdvertiseWhenReady = false
     private var wasExplicitlyStoppedByUser = false
+    private var needsServiceReinstallAfterRadioReset = false
     private var isInForeground = true
     private var lastAdvertisingStartAt: Date?
     private var advertisingRetryCount = 0
@@ -1384,6 +1392,11 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
 
     private func installServices() {
         guard let peripheralManager, !isServiceReady, batteryService == nil else { return }
+        if needsServiceReinstallAfterRadioReset {
+            needsServiceReinstallAfterRadioReset = false
+            recordLog("GATT", "Clearing stale GATT table before reinstalling services after Bluetooth reset")
+            peripheralManager.removeAllServices()
+        }
         recordLog("GATT", "Installing Battery -> DIS -> HID services")
         let battery = makeBatteryService()
         batteryService = battery
@@ -2105,13 +2118,21 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     private func resetPublishedServicesState() {
         cancelAutoReconnectTasks()
         isAdvertising = false
+        isDiscoverableForNewHost = false
+        isAdvertisingAsleep = false
         isServiceReady = false
         isTransmitQueueReady = true
         lastAdvertisingStartAt = nil
         advertisingRetryCount = 0
+        hostsBeforeDiscoverable.removeAll()
         protocolMode = 0x01
         notificationQueue.removeAll()
         pendingHostReleases.removeAll()
+        cachedMouseReport = .neutral
+        cachedAbsoluteMouseReport = .centered
+        cachedKeyboardReport = .released
+        cachedConsumerReport = .released
+        cachedGamepadReport = .neutral
         batteryService = nil
         deviceInfoService = nil
         hidService = nil
@@ -2144,7 +2165,57 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
         peripheralManager?.stopAdvertising()
         peripheralManager?.removeAllServices()
         peripheralManager = nil
+        needsServiceReinstallAfterRadioReset = false
         resetPublishedServicesState()
+    }
+
+    /// Centralizes CoreBluetooth radio state transitions so `.poweredOff` / `.resetting`
+    /// immediately clears stale host subscriptions and GATT handles (which CoreBluetooth drops
+    /// without firing `didUnsubscribeFrom`), forcing a clean `Battery -> DIS -> HID` reinstall
+    /// when Bluetooth returns to `.poweredOn`.
+    func handleBluetoothStateUpdate(_ state: CBManagerState) {
+        let previousState = bluetoothState
+        bluetoothState = state
+        recordLog("State", "Bluetooth state -> \(Self.describe(state: state))")
+
+        if state == .poweredOn {
+            if shouldAdvertiseWhenReady {
+                if !isServiceReady {
+                    installServices()
+                } else {
+                    beginAdvertising()
+                }
+            }
+            onBluetoothPoweredOn?(shouldAdvertiseWhenReady)
+            return
+        }
+
+        if previousState == .poweredOn || isServiceReady || !connectedHosts.isEmpty || batteryService != nil {
+            needsServiceReinstallAfterRadioReset = true
+        }
+        resetPublishedServicesState()
+        onBluetoothUnavailable?()
+    }
+
+    var isPendingServiceReinstallAfterRadioReset: Bool {
+        needsServiceReinstallAfterRadioReset
+    }
+
+    func applyTestConnectedSession(
+        hosts: [ConnectedHost],
+        serviceReady: Bool = true,
+        advertising: Bool = true,
+        discoverable: Bool = false,
+        shouldAdvertise: Bool = true,
+        ledState: KeyboardLEDState = []
+    ) {
+        bluetoothState = .poweredOn
+        shouldAdvertiseWhenReady = shouldAdvertise
+        isServiceReady = serviceReady
+        isAdvertising = advertising
+        isDiscoverableForNewHost = discoverable
+        connectedHosts = hosts
+        hostLEDState = ledState
     }
 
     private func ensureHostTracked(_ central: CBCentral) {
@@ -2287,23 +2358,18 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
 
 extension BLEHIDPeripheralManager: @preconcurrency CBPeripheralManagerDelegate {
     public func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-        bluetoothState = peripheral.state
-        recordLog("State", "Bluetooth state -> \(Self.describe(state: peripheral.state))")
-        if peripheral.state == .poweredOn, shouldAdvertiseWhenReady {
-            if isServiceReady {
-                beginAdvertising()
-            } else {
-                installServices()
-            }
-        } else if peripheral.state != .poweredOn {
-            isAdvertising = false
-        }
+        handleBluetoothStateUpdate(peripheral.state)
     }
 
     public func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
         if let error {
             lastError = error.localizedDescription
             recordLog("Error", "Failed to add service \(service.uuid): \(error.localizedDescription)")
+            if !isServiceReady {
+                batteryService = nil
+                deviceInfoService = nil
+                hidService = nil
+            }
             return
         }
         recordLog("GATT", "Added service \(service.uuid)")

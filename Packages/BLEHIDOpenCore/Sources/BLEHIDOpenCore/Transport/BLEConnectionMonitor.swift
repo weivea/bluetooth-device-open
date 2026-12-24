@@ -270,7 +270,9 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
         companionScanTimeoutTask?.cancel()
         companionScanTimeoutTask = nil
         if isScanningCompanionBeacon {
-            centralManager?.stopScan()
+            if centralManager?.state == .poweredOn {
+                centralManager?.stopScan()
+            }
             isScanningCompanionBeacon = false
         }
     }
@@ -323,7 +325,9 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
         scanTimeoutTask?.cancel()
         scanTimeoutTask = nil
         if isScanning {
-            centralManager?.stopScan()
+            if centralManager?.state == .poweredOn {
+                centralManager?.stopScan()
+            }
             isScanning = false
         }
         stopCompanionBeaconScan()
@@ -456,18 +460,18 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
         companionReleaseTasks[peerID]?.cancel()
         companionReleaseTasks.removeValue(forKey: peerID)
     }
-}
 
-extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
-    public func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        state = central.state
-        if central.state == .poweredOn {
-            seedConnectedPeripheralNames(from: central)
-            #if os(iOS)
-            registerWatchedConnectionEvents(on: central)
-            #endif
+    func handleCentralStateUpdate(_ newState: CBManagerState, central: CBCentralManager? = nil) {
+        state = newState
+        if newState == .poweredOn {
+            if let central {
+                seedConnectedPeripheralNames(from: central)
+                #if os(iOS)
+                registerWatchedConnectionEvents(on: central)
+                #endif
+            }
             onCentralPoweredOn?()
-            if wantsCompanionScanWhenPoweredOn && !isScanning {
+            if let central, wantsCompanionScanWhenPoweredOn && !isScanning {
                 beginCompanionBeaconScan(using: central)
             }
         } else {
@@ -477,10 +481,30 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
             connectingPeerIDs.removeAll()
             connectedPeerIDs.removeAll()
             nearbyDevices.removeAll()
+            discoveredPeripherals.removeAll()
             companionHandshakePeers.removeAll()
             for task in companionReleaseTasks.values { task.cancel() }
             companionReleaseTasks.removeAll()
         }
+    }
+
+    func applyTestPeerState(
+        connecting: Set<UUID> = [],
+        connected: Set<UUID> = [],
+        nearby: [NearbyBLEDevice] = [],
+        scanning: Bool = false
+    ) {
+        state = .poweredOn
+        connectingPeerIDs = connecting
+        connectedPeerIDs = connected
+        nearbyDevices = nearby
+        isScanning = scanning
+    }
+}
+
+extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
+    public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        handleCentralStateUpdate(central.state, central: central)
     }
 
     public func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {

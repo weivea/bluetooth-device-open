@@ -20,6 +20,8 @@ Every constraint below was discovered through real-device testing and packet-lev
 - **Async fresh-instance `cycleServiceChanged`**:
   - Correct: Remove existing `serviceChangedTriggerService`, wait ~150ms, then add a **brand-new** `CBMutableService` instance with the deterministic UUID `HIDUUID.serviceChangedTriggerService` (`7E57C0DE-1812-4A4B-9C5D-B7D3E1000001`).
   - Wrong: Synchronously calling `remove(existing)` + `add(existing)` on the same instance, or generating random UUIDs (causes Windows PnP phantom device accumulation).
+- **Clean reset & GATT reinstall across `.poweredOff` / `.resetting`**:
+  - CoreBluetooth does NOT fire `didUnsubscribeFrom` when Bluetooth powers off/resets and drops published GATT services (`0x180F`/`0x180A`/`0x1812`) plus invalidates cached `CBPeripheral` handles. `BLEHIDPeripheralManager.handleBluetoothStateUpdate` MUST clear `connectedHosts`/subscriptions/service handles on non-`.poweredOn` and reinstall `Battery -> DIS -> HID` when `.poweredOn` returns; `BLEConnectionMonitor.handleCentralStateUpdate` MUST also clear `discoveredPeripherals`.
 
 ## 2. Boot vs Report Protocol Routing (Android Backpressure Storm Guard)
 

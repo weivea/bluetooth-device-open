@@ -75,8 +75,11 @@ public final class HIDDeviceController: ObservableObject {
     private var heldKeyPressStartNanos: [HIDKeyCode: UInt64] = [:]
     private var heldKeyReleaseTasks: [HIDKeyCode: Task<Void, Never>] = [:]
 
-    public init(configuration: HIDDeviceConfiguration = HIDDeviceConfiguration()) {
-        self.peripheral = BLEHIDPeripheralManager(configuration: configuration)
+    public init(
+        configuration: HIDDeviceConfiguration = HIDDeviceConfiguration(),
+        defaults: UserDefaults = .standard
+    ) {
+        self.peripheral = BLEHIDPeripheralManager(configuration: configuration, defaults: defaults)
         self.monitor = BLEConnectionMonitor()
 
         peripheral.peerNameLookup = { [weak self] id in
@@ -93,6 +96,9 @@ public final class HIDDeviceController: ObservableObject {
             self.peripheral.purgeUnsupportedKnownHosts { id in
                 self.monitor.knownName(for: id)
             }
+            if !self.isBackgroundInputSuspended && self.peripheral.bluetoothState == .poweredOn && self.peripheral.isAdvertising {
+                self.monitor.startCompanionBeaconScan(resetCooldown: true)
+            }
         }
         peripheral.onHostSubscribedToHID = { [weak self] hostID in
             guard let self else { return }
@@ -102,6 +108,17 @@ public final class HIDDeviceController: ObservableObject {
             if self.pendingHostSelection == hostID {
                 self.pendingHostSelection = nil
                 self.focusHost(hostID)
+            }
+        }
+        peripheral.onBluetoothUnavailable = { [weak self] in
+            guard let self else { return }
+            self.pendingHostSelection = nil
+            self.resetLocalInputState()
+        }
+        peripheral.onBluetoothPoweredOn = { [weak self] shouldAdvertise in
+            guard let self else { return }
+            if shouldAdvertise && !self.isBackgroundInputSuspended && self.monitor.state == .poweredOn {
+                self.monitor.startCompanionBeaconScan(resetCooldown: true)
             }
         }
         monitor.onPeerConnected = { [weak self] hostID in
