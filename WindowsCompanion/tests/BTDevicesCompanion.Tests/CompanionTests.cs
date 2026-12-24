@@ -787,6 +787,60 @@ public class CompanionTests
         }
     }
 
+    [Fact]
+    public async Task ReverseBeaconRevivalStillLaunchesWorkerWhenWatcherPauseTimesOut()
+    {
+        const string aepId = "BluetoothLE#BluetoothLE04:7f:0e:00:03:44-a1:b2:c3:d4:e5:f6";
+        var needsRevival = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService)]);
+        var online = new PairedDevice(Address, aepId, "BT Devices",
+            [Service(Apple, true, 0), Service(DeviceFingerprintMatcher.HidService, true, 0), Hid(true, 0)]);
+
+        var inspector = new FakeInspector(needsRevival);
+        var watcher = new FakeWatcher
+        {
+            PauseHandler = (_, _) => throw new TimeoutException("BLE watcher did not stop: Stopping")
+        };
+        var beacon = new FakeBeacon();
+        var workerStarted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker = new FakeWorkerRunner
+        {
+            Handler = (deviceId, _) =>
+            {
+                workerStarted.TrySetResult(deviceId);
+                inspector.Current = [online];
+                return Task.FromResult(new RevivalWorkerResult(RevivalWorkerOutcome.Succeeded, 0));
+            }
+        };
+
+        using var orchestrator = new CompanionOrchestrator(
+            new CompanionConfig { AutoReconnectEnabled = true },
+            inspector,
+            watcher,
+            beacon,
+            worker,
+            _ => { },
+            saveConfig: _ => { },
+            options: new CompanionOrchestratorOptions
+            {
+                ForwardDelayWhenBeaconActive = TimeSpan.Zero,
+                ForwardWatcherSettleDelay = TimeSpan.Zero,
+                ReverseWatcherSettleDelay = TimeSpan.Zero,
+                PostRevivalPollInterval = TimeSpan.FromMilliseconds(10),
+                PostRevivalPollTimeout = TimeSpan.FromMilliseconds(100)
+            });
+
+        await orchestrator.StartAsync();
+        beacon.RaiseTrigger(aepId);
+
+        string revivedId = await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(aepId, revivedId);
+
+        for (int i = 0; i < 50 && orchestrator.GetSnapshot().OnlineDeviceCount != 1; i++)
+            await Task.Delay(20);
+        Assert.Equal(1, orchestrator.GetSnapshot().OnlineDeviceCount);
+    }
+
     private sealed class FakeInspector(params PairedDevice[] initial) : IPnpDeviceInspector
     {
         public IReadOnlyList<PairedDevice> Current { get; set; } = initial;
@@ -812,13 +866,21 @@ public class CompanionTests
         public int StartCallCount { get; private set; }
         public string StatusDescription => IsRunning ? "Started" : "Stopped";
 
+        public Func<TimeSpan, CancellationToken, Task>? PauseHandler { get; set; }
+
         public Task StartAsync(CancellationToken cancellationToken = default)
         {
             StartCallCount++;
             IsRunning = true;
             return Task.CompletedTask;
         }
-        public Task PauseAsync(TimeSpan settleDelay, CancellationToken cancellationToken = default) { IsRunning = false; return Task.CompletedTask; }
+        public Task PauseAsync(TimeSpan settleDelay, CancellationToken cancellationToken = default)
+        {
+            if (PauseHandler is not null)
+                return PauseHandler(settleDelay, cancellationToken);
+            IsRunning = false;
+            return Task.CompletedTask;
+        }
         public void Stop() => IsRunning = false;
         public void RaiseAdvertisement(string address) => HidAdvertisement?.Invoke(address);
         public void RaiseError(string error) => StoppedWithError?.Invoke(error);

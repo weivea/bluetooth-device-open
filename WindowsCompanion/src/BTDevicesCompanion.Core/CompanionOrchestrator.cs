@@ -551,9 +551,22 @@ public sealed class CompanionOrchestrator : IDisposable
                 var settle = trigger == RevivalTriggerKind.ReverseBeacon
                     ? options.ReverseWatcherSettleDelay
                     : options.ForwardWatcherSettleDelay;
-                await watcher.PauseAsync(settle, attemptCts.Token).ConfigureAwait(false);
-                watcherWasPaused = true;
-                log($"BLE watcher paused: status={watcher.StatusDescription} settleMs={(int)settle.TotalMilliseconds}");
+                try
+                {
+                    await watcher.PauseAsync(settle, attemptCts.Token).ConfigureAwait(false);
+                    watcherWasPaused = true;
+                    log($"BLE watcher paused: status={watcher.StatusDescription} settleMs={(int)settle.TotalMilliseconds}");
+                }
+                catch (OperationCanceledException) when (attemptCts.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (trigger != RevivalTriggerKind.ForwardAdvertisement)
+                {
+                    // Never allow a wedged passive BLE watcher to abort a live Reverse-BLE or Manual revival.
+                    watcherWasPaused = true;
+                    log($"BLE watcher pause failed ({ex.Message}); proceeding with {trigger} revival anyway.");
+                }
             }
 
             var workerResult = await workerRunner.RunAsync(device.DeviceId, options.WorkerTimeout, attemptCts.Token)

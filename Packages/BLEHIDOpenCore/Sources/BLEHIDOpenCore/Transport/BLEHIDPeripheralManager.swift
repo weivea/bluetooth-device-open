@@ -79,29 +79,29 @@ public enum BLEStartupServiceChangedPolicy {
         hasEmittedForCurrentSession: Bool,
         focusedHostID: UUID?,
         knownHosts: [KnownHost],
-        subscribedHostIDs: Set<UUID>
+        subscribedHostIDs: Set<UUID>,
+        trackedHostIDs: Set<UUID> = []
     ) -> Bool {
         guard enableWorkaround, !hasEmittedForCurrentSession else {
             return false
         }
+        let activeWindowsHostIDs = subscribedHostIDs.union(trackedHostIDs)
+        let hasActiveWindowsHost = knownHosts.contains { host in
+            activeWindowsHostIDs.contains(host.id) && host.deviceType == .windows
+        }
+        if hasActiveWindowsHost {
+            return false
+        }
         if let focusedHostID,
-           knownHosts.contains(where: { $0.id == focusedHostID }),
+           let focusedHost = knownHosts.first(where: { $0.id == focusedHostID }),
            !subscribedHostIDs.contains(focusedHostID) {
-            return true
+            return focusedHost.deviceType != .windows
         }
-        let hasSubscribedWindowsHost = knownHosts.contains { host in
-            subscribedHostIDs.contains(host.id) && host.deviceType == .windows
+        let hasUnsubscribedAndroidHost = knownHosts.contains { host in
+            !subscribedHostIDs.contains(host.id)
+                && (host.deviceType == .androidTablet || host.deviceType == .androidTV)
         }
-        if !hasSubscribedWindowsHost {
-            let hasUnsubscribedAndroidHost = knownHosts.contains { host in
-                !subscribedHostIDs.contains(host.id)
-                    && (host.deviceType == .androidTablet || host.deviceType == .androidTV)
-            }
-            if hasUnsubscribedAndroidHost {
-                return true
-            }
-        }
-        return false
+        return hasUnsubscribedAndroidHost
     }
 }
 
@@ -119,9 +119,9 @@ public struct BLEPeerWakeRecoveryStep: Equatable, Sendable {
 /// connects or exits suspend without subscribing to HID input reports (e.g., Android Pixel 7
 /// waking from sleep and reusing cached CCCDs without re-writing 0x2902).
 ///
-/// Protects healthy Windows `mshidumdf` sessions from repeated mid-session Service Changed
-/// indications while guaranteeing a reliable 2-step wake recovery when no Windows host is
-/// simultaneously subscribed (or when the user explicitly requests a sync).
+/// Strictly protects Windows `hidbthle.sys` / `mshidumdf` sessions from unsolicited Service Changed
+/// indications (which cause `CM_PROB_FAILED_START` Code 10 / `0xC00000E5` if delivered while
+/// Windows is enumerating or starting `BTHLEDevice\{00001812}`).
 public enum BLEPeerWakeRecoveryPolicy {
     public static func retrySchedule(
         enableWorkaround: Bool,
@@ -129,7 +129,8 @@ public enum BLEPeerWakeRecoveryPolicy {
         isExplicitConnect: Bool,
         isKnownHost: Bool,
         isWakeExitSuspend: Bool,
-        hasHealthySubscribedWindowsHost: Bool
+        hostDeviceType: HostDeviceType? = nil,
+        hasActiveOrStartingWindowsHost: Bool
     ) -> [BLEPeerWakeRecoveryStep] {
         guard enableWorkaround, !isSubscribedToHID else { return [] }
         if !isExplicitConnect && !isKnownHost && !isWakeExitSuspend {
@@ -141,17 +142,15 @@ public enum BLEPeerWakeRecoveryPolicy {
                 BLEPeerWakeRecoveryStep(delayNanoseconds: 2_500_000_000, ignoreCooldown: true)
             ]
         }
-        if !hasHealthySubscribedWindowsHost {
-            return [
-                BLEPeerWakeRecoveryStep(
-                    delayNanoseconds: isWakeExitSuspend ? 800_000_000 : 1_000_000_000,
-                    ignoreCooldown: true
-                ),
-                BLEPeerWakeRecoveryStep(delayNanoseconds: 2_800_000_000, ignoreCooldown: true)
-            ]
+        if hostDeviceType == .windows || hasActiveOrStartingWindowsHost {
+            return []
         }
         return [
-            BLEPeerWakeRecoveryStep(delayNanoseconds: 1_200_000_000, ignoreCooldown: false)
+            BLEPeerWakeRecoveryStep(
+                delayNanoseconds: isWakeExitSuspend ? 800_000_000 : 1_000_000_000,
+                ignoreCooldown: true
+            ),
+            BLEPeerWakeRecoveryStep(delayNanoseconds: 2_800_000_000, ignoreCooldown: true)
         ]
     }
 }
@@ -1916,8 +1915,8 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
             evictUnsupportedHost(hostID, name: peerNameLookup?(hostID))
             return
         }
-        let hasHealthySubscribedWindowsHost = connectedHosts.contains { host in
-            host.id != hostID && host.isSubscribedToHID && hostDeviceType(for: host.id) == .windows
+        let hasActiveOrStartingWindowsHost = connectedHosts.contains { host in
+            host.id != hostID && hostDeviceType(for: host.id) == .windows
         }
         let schedule = BLEPeerWakeRecoveryPolicy.retrySchedule(
             enableWorkaround: enableServiceChangedWorkaround,
@@ -1925,7 +1924,8 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
             isExplicitConnect: isExplicitConnect,
             isKnownHost: knownHost(for: hostID) != nil,
             isWakeExitSuspend: isWakeExitSuspend,
-            hasHealthySubscribedWindowsHost: hasHealthySubscribedWindowsHost
+            hostDeviceType: hostDeviceType(for: hostID),
+            hasActiveOrStartingWindowsHost: hasActiveOrStartingWindowsHost
         )
         guard !schedule.isEmpty else { return }
 
@@ -1971,12 +1971,14 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
             guard let self, !Task.isCancelled else { return }
             self.startupServiceChangedTask = nil
             let subscribedIDs = Set(self.connectedHosts.filter(\.isSubscribedToHID).map(\.id))
+            let trackedIDs = Set(self.connectedHosts.map(\.id))
             guard BLEStartupServiceChangedPolicy.shouldEmitStartupRefresh(
                 enableWorkaround: self.enableServiceChangedWorkaround,
                 hasEmittedForCurrentSession: self.hasEmittedStartupServiceChanged,
                 focusedHostID: self.focusedHostID,
                 knownHosts: self.knownHosts,
-                subscribedHostIDs: subscribedIDs
+                subscribedHostIDs: subscribedIDs,
+                trackedHostIDs: trackedIDs
             ) else {
                 return
             }
@@ -2030,6 +2032,9 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     private func scheduleServiceChangedCheck(for hostID: UUID) {
         guard enableServiceChangedWorkaround,
               !isHostSubscribedToHID(hostID),
+              !reportMapReadHosts.contains(hostID),
+              hostDeviceType(for: hostID) != .windows,
+              !connectedHosts.contains(where: { hostDeviceType(for: $0.id) == .windows }),
               !serviceChangedArmedHosts.contains(hostID) else { return }
         serviceChangedArmedHosts.insert(hostID)
         Task { [weak self] in
@@ -2039,7 +2044,12 @@ public final class BLEHIDPeripheralManager: NSObject, ObservableObject {
     }
 
     private func triggerServiceChangedIfHostUnsubscribed(_ hostID: UUID) {
-        guard !isHostSubscribedToHID(hostID) else { return }
+        guard !isHostSubscribedToHID(hostID),
+              !reportMapReadHosts.contains(hostID),
+              hostDeviceType(for: hostID) != .windows,
+              !connectedHosts.contains(where: { hostDeviceType(for: $0.id) == .windows }) else {
+            return
+        }
         cycleServiceChanged(reason: "host \(shortID(hostID)) did not subscribe to HID", ignoreCooldown: false)
     }
 

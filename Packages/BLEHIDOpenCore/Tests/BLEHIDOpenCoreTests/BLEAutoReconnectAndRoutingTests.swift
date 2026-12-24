@@ -467,6 +467,25 @@ struct BLEAutoReconnectAndRoutingTests {
             subscribedHostIDs: [windowsPC]
         ) == false)
 
+        // Focused Windows host NOT yet subscribed (starting hidbthle.sys) -> stay silent to prevent Code 10
+        #expect(BLEStartupServiceChangedPolicy.shouldEmitStartupRefresh(
+            enableWorkaround: true,
+            hasEmittedForCurrentSession: false,
+            focusedHostID: windowsPC,
+            knownHosts: knownHosts,
+            subscribedHostIDs: []
+        ) == false)
+
+        // Focused Android host, but a Windows host is actively starting (tracked) -> stay silent to prevent Code 10
+        #expect(BLEStartupServiceChangedPolicy.shouldEmitStartupRefresh(
+            enableWorkaround: true,
+            hasEmittedForCurrentSession: false,
+            focusedHostID: androidPad,
+            knownHosts: knownHosts,
+            subscribedHostIDs: [],
+            trackedHostIDs: [windowsPC]
+        ) == false)
+
         // Focused Mac already subscribed and Windows is NOT subscribed, while a known Android tablet
         // hasn't subscribed yet -> emit once so Android can appear as standby
         #expect(BLEStartupServiceChangedPolicy.shouldEmitStartupRefresh(
@@ -657,7 +676,7 @@ struct BLEAutoReconnectAndRoutingTests {
         #expect(entries.map(\.id) == [macID])
     }
 
-    @Test("BLEPeerWakeRecoveryPolicy schedules 2-step wake recovery for Android sleep/wake while protecting healthy Windows sessions")
+    @Test("BLEPeerWakeRecoveryPolicy schedules 2-step wake recovery for Android sleep/wake while protecting starting and healthy Windows sessions")
     func peerWakeRecoveryPolicyScheduleAndWindowsGuard() {
         #expect(BLEPeerWakeRecoveryPolicy.retrySchedule(
             enableWorkaround: true,
@@ -665,7 +684,19 @@ struct BLEAutoReconnectAndRoutingTests {
             isExplicitConnect: false,
             isKnownHost: true,
             isWakeExitSuspend: true,
-            hasHealthySubscribedWindowsHost: false
+            hostDeviceType: .androidTablet,
+            hasActiveOrStartingWindowsHost: false
+        ).isEmpty)
+
+        // Connecting Windows host MUST NOT receive unsolicited Service Changed mid-startup (prevents Code 10 / 0xC00000E5).
+        #expect(BLEPeerWakeRecoveryPolicy.retrySchedule(
+            enableWorkaround: true,
+            isSubscribedToHID: false,
+            isExplicitConnect: false,
+            isKnownHost: true,
+            isWakeExitSuspend: false,
+            hostDeviceType: .windows,
+            hasActiveOrStartingWindowsHost: false
         ).isEmpty)
 
         let wakeSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
@@ -674,21 +705,21 @@ struct BLEAutoReconnectAndRoutingTests {
             isExplicitConnect: false,
             isKnownHost: true,
             isWakeExitSuspend: true,
-            hasHealthySubscribedWindowsHost: false
+            hostDeviceType: .androidTablet,
+            hasActiveOrStartingWindowsHost: false
         )
         #expect(wakeSteps.count == 2)
         #expect(wakeSteps.allSatisfy { $0.ignoreCooldown })
 
-        let guardedSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
+        #expect(BLEPeerWakeRecoveryPolicy.retrySchedule(
             enableWorkaround: true,
             isSubscribedToHID: false,
             isExplicitConnect: false,
             isKnownHost: true,
             isWakeExitSuspend: false,
-            hasHealthySubscribedWindowsHost: true
-        )
-        #expect(guardedSteps.count == 1)
-        #expect(!guardedSteps[0].ignoreCooldown)
+            hostDeviceType: .androidTablet,
+            hasActiveOrStartingWindowsHost: true
+        ).isEmpty)
 
         let explicitSteps = BLEPeerWakeRecoveryPolicy.retrySchedule(
             enableWorkaround: true,
@@ -696,7 +727,8 @@ struct BLEAutoReconnectAndRoutingTests {
             isExplicitConnect: true,
             isKnownHost: true,
             isWakeExitSuspend: false,
-            hasHealthySubscribedWindowsHost: true
+            hostDeviceType: .windows,
+            hasActiveOrStartingWindowsHost: true
         )
         #expect(explicitSteps.count == 2)
         #expect(explicitSteps.allSatisfy { $0.ignoreCooldown })
