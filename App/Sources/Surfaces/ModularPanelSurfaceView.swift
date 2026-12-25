@@ -1303,7 +1303,7 @@ struct ModularPanelSurfaceView: View {
     ) -> some View {
         switch widget {
         case .trackpad:
-            modularTrackpadWidget
+            modularTrackpadWidget(pixelHeight: pixelHeight)
 
         case .airMouseRadar:
             unifiedAirMouseControlModule(preset: preset, pixelHeight: pixelHeight)
@@ -1667,8 +1667,10 @@ struct ModularPanelSurfaceView: View {
             && !dismissedOnboardingCard
     }
 
-    private var modularTrackpadWidget: some View {
+    private func modularTrackpadWidget(pixelHeight: CGFloat) -> some View {
         let isHighlighted = isThreeFingerDragging || isDragLockedActive || controller.isTaskSwitcherActive
+        let showFullOnboarding = shouldShowZeroDeviceOnboarding && pixelHeight >= 195
+        let showCompactOnboarding = shouldShowZeroDeviceOnboarding && !showFullOnboarding
         return ZStack {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color(uiColor: .secondarySystemGroupedBackground))
@@ -1684,13 +1686,14 @@ struct ModularPanelSurfaceView: View {
             if !shouldShowZeroDeviceOnboarding {
                 VStack(spacing: 6) {
                     Image(systemName: controller.isTaskSwitcherActive ? "square.stack.fill" : (isThreeFingerDragging ? "hand.draw.fill" : "hand.point.up.left"))
-                        .font(.system(size: 28, weight: .ultraLight))
+                        .font(.system(size: pixelHeight < 140 ? 22 : 28, weight: .ultraLight))
                         .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary.opacity(0.42))
 
                     Text(trackpadHintText)
                         .font(.caption2)
                         .foregroundStyle(isHighlighted ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.75)))
                         .multilineTextAlignment(.center)
+                        .lineLimit(2)
                         .padding(.horizontal, 16)
                 }
                 .allowsHitTesting(false)
@@ -1770,12 +1773,30 @@ struct ModularPanelSurfaceView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
-            if shouldShowZeroDeviceOnboarding {
+            if showFullOnboarding {
                 zeroDeviceOnboardingCard
                     .padding(14)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if showCompactOnboarding {
+                Button {
+                    HapticFeedback.selection()
+                    onTriggerFeatureModule(.openDevices)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "dot.radiowaves.left.and.right")
+                            .font(.caption.weight(.semibold))
+                        Text("轻点连接蓝牙设备")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                    .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.plain)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var zeroDeviceOnboardingCard: some View {

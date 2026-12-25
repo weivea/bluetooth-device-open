@@ -30,4 +30,30 @@ struct DialDetentAccumulatorTests {
         #expect(TapticDialMode.scroll.nextMode() == .volume)
         #expect(TapticDialMode.brightness.nextMode() == .scroll)
     }
+
+    @Test("v3 built-in creativeDial and updated presets expose Taptic Dial with valid geometry")
+    func v3BuiltInDialPresetsGeometry() {
+        for sc in ModularScreenClass.allCases {
+            let presets = [
+                ModularPanelPreset.defaultCreativeDialPreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultAirMousePreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultAirMouseLandscapePreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultComboLandscapePreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultMediaPresenterPreset(for: .macOS, screenClass: sc),
+                ModularPanelPreset.defaultIPadPreset(screenClass: sc),
+                ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc)
+            ]
+            for preset in presets {
+                #expect(preset.widgets.contains { $0.item == .interactive(.tapticDial) })
+                #expect(preset.widget(atRow: preset.customizeRow, col: preset.customizeCol) == nil)
+                for i in 0..<preset.widgets.count {
+                    let w = preset.widgets[i]
+                    #expect(preset.isValidRect(row: w.row, col: w.col, colSpan: w.colSpan, rowSpan: w.rowSpan))
+                    for j in (i + 1)..<preset.widgets.count {
+                        #expect(!w.overlaps(preset.widgets[j]))
+                    }
+                }
+            }
+        }
+    }
 }

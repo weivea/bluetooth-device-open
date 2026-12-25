@@ -12,6 +12,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
     case airMouse
     case airMouseLandscape
     case mediaPresenter
+    case creativeDial
     case iPadWorkspace
     case androidTabletWorkspace
     case androidTVRemote
@@ -51,6 +52,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
         case .airMouse: return "飞行键鼠"
         case .airMouseLandscape: return "飞鼠横屏"
         case .mediaPresenter: return "影音演示"
+        case .creativeDial: return "创意旋钮"
         case .iPadWorkspace: return "iPad 随行台"
         case .androidTabletWorkspace: return "Android 平板"
         case .androidTVRemote: return "Android TV"
@@ -68,7 +70,8 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
         case .comboLandscape: return "横屏 · 宽屏触控"
         case .airMouse: return "竖屏 · 体感空鼠"
         case .airMouseLandscape: return "横屏 · 横握空鼠"
-        case .mediaPresenter: return "影音 · PPT翻页"
+        case .mediaPresenter: return "PPT · 影音 · 旋钮"
+        case .creativeDial: return "Taptic 旋钮 · 剪辑缩放"
         case .iPadWorkspace: return "聚焦 · 主屏 · 触控"
         case .androidTabletWorkspace: return "三大金刚键 · 触控"
         case .androidTVRemote: return "客厅大十字 · 音量"
@@ -85,6 +88,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
         case .combo, .comboLandscape: return "rectangle.and.hand.point.up.left.filled"
         case .airMouse, .airMouseLandscape: return "scope"
         case .mediaPresenter: return "play.tv"
+        case .creativeDial: return "dial.high.fill"
         case .iPadWorkspace: return "ipad.landscape"
         case .androidTabletWorkspace: return "apps.ipad.landscape"
         case .androidTVRemote: return "tv"
@@ -103,6 +107,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
         case .airMouse: return .cyan
         case .airMouseLandscape: return .teal
         case .mediaPresenter: return .orange
+        case .creativeDial: return .mint
         case .iPadWorkspace: return .purple
         case .androidTabletWorkspace: return .green
         case .androidTVRemote: return .pink
@@ -116,7 +121,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
 
     var requiredCapabilities: HIDCapabilities {
         switch self {
-        case .combo, .comboLandscape, .iPadWorkspace, .androidTabletWorkspace: return [.mouse, .keyboard]
+        case .combo, .comboLandscape, .creativeDial, .iPadWorkspace, .androidTabletWorkspace: return [.mouse, .keyboard]
         case .airMouse, .airMouseLandscape: return [.mouse, .keyboard]
         case .mediaPresenter: return [.consumerMedia]
         case .androidTVRemote: return [.keyboard, .consumerMedia]
@@ -125,7 +130,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
     }
 
     var showsPointerSensitivityControl: Bool {
-        self == .combo || self == .comboLandscape || self == .iPadWorkspace || self == .androidTabletWorkspace
+        self == .combo || self == .comboLandscape || self == .creativeDial || self == .iPadWorkspace || self == .androidTabletWorkspace
     }
 
     func isSupported(by capabilities: HIDCapabilities) -> Bool {

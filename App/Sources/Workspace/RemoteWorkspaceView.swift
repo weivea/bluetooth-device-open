@@ -43,6 +43,8 @@ struct RemoteWorkspaceView: View {
             return ModularPanelPreset.airMouseLandscapeBuiltInID
         case .mediaPresenter:
             return ModularPanelPreset.mediaPresenterBuiltInID
+        case .creativeDial:
+            return ModularPanelPreset.creativeDialBuiltInID
         case .iPadWorkspace:
             return ModularPanelPreset.iPadBuiltInID
         case .androidTabletWorkspace:
@@ -230,6 +232,9 @@ struct RemoteWorkspaceView: View {
         case ModularPanelPreset.mediaPresenterBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.mediaPresenter.rawValue
+        case ModularPanelPreset.creativeDialBuiltInID:
+            panelStore.activeCustomPanelID = nil
+            activeSurfaceRaw = ControlSurfaceKind.creativeDial.rawValue
         case ModularPanelPreset.iPadBuiltInID:
             panelStore.activeCustomPanelID = nil
             activeSurfaceRaw = ControlSurfaceKind.iPadWorkspace.rawValue

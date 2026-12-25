@@ -690,6 +690,7 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     public static let airMouseBuiltInID = "builtin.airMouse"
     public static let airMouseLandscapeBuiltInID = "builtin.airMouse.landscape"
     public static let mediaPresenterBuiltInID = "builtin.mediaPresenter"
+    public static let creativeDialBuiltInID = "builtin.creativeDial"
     public static let iPadBuiltInID = "builtin.ipad"
     public static let androidTabletBuiltInID = "builtin.androidTablet"
     public static let androidTVBuiltInID = "builtin.androidTV"
@@ -1390,38 +1391,40 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedComboLandscapePreset(for: deviceType)
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Left 7×5 deck: Wide Multi-Touch Trackpad (7×4) + Mouse Left (3×1) | Middle Wheel (1×1) | Right (3×1)
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 7, rowSpan: 4),
-            stableWidget(.interactive(.mouseLeft), row: 4, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 3, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 4, col: 4, colSpan: 3, rowSpan: 1),
+            // Left 6×5 deck: Wide Multi-Touch Trackpad (6×4) + Mouse Left (2×1) | Middle Wheel (2×1) | Right (2×1)
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 4),
+            stableWidget(.interactive(.mouseLeft), row: 4, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 2, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 4, col: 4, colSpan: 2, rowSpan: 1),
 
-            // Right 5×5 worker command deck (cols 7..11, reserved Customize at (4, 11))
-            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 3, rowSpan: 1),
+            // Right 6×5 worker command deck (cols 6..11, reserved Customize at (4, 11)): Taptic Dial + Edit + Inverted-T
+            stableWidget(.interactive(.tapticDial), row: 0, col: 6, colSpan: 2, rowSpan: 2),
+            stableWidget(.module(.fullKeyboard), row: 0, col: 8, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.appSwitch), row: 0, col: 10),
             stableWidget(.shortcut(.spotlight), row: 0, col: 11),
 
-            // Row 1..2: Editing strip + Tall 1×2 Enter
-            stableWidget(.shortcut(.copy), row: 1, col: 7),
-            stableWidget(.shortcut(.paste), row: 1, col: 8),
-            stableWidget(.shortcut(.undo), row: 1, col: 9),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 10),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 1, col: 11, colSpan: 1, rowSpan: 2),
+            stableWidget(.shortcut(.copy), row: 1, col: 8),
+            stableWidget(.shortcut(.paste), row: 1, col: 9),
+            stableWidget(.shortcut(.undo), row: 1, col: 10),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 11),
 
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 7),
-            stableWidget(.shortcut(.screenshot), row: 2, col: 8),
-            stableWidget(.shortcut(.switchInputMethod), row: 2, col: 9),
-            stableWidget(.module(.quickShortcutsMenu), row: 2, col: 10),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 6),
+            stableWidget(.shortcut(.screenshot), row: 2, col: 7),
+            stableWidget(.shortcut(.switchInputMethod), row: 2, col: 8),
+            stableWidget(.media(.playPause), row: 2, col: 9),
+            stableWidget(.media(.mute), row: 2, col: 10),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 11, colSpan: 1, rowSpan: 2),
 
-            // Row 3..4: Isolated Inverted-T arrows with breathing shoulders at (3, 8) and (3, 10)
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 3, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 3, col: 9),
-            stableWidget(.media(.mute), row: 3, col: 11),
+            // Row 3..4: Isolated Inverted-T arrows with breathing shoulders at (3, 7) and (3, 9)
+            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 3, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 3, col: 8),
+            stableWidget(.module(.quickShortcutsMenu), row: 3, col: 10),
 
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 7),
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 4, col: 8),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 9),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 4, col: 10)
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 4, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 8),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 4, col: 9),
+            stableWidget(.shortcut(.redo), row: 4, col: 10)
         ]
 
         return ModularPanelPreset(
@@ -1453,31 +1456,35 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 2, colSpan: 1, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 4, col: 3, colSpan: 2, rowSpan: 2),
 
-            // Row 6: Big one-handed Keyboard (3×1) + Big Esc (2×1)
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            // Rows 6..7: Pure-BLE 2×2 Taptic Dial on left + Keyboard / Edit / Tall Enter on right
+            stableWidget(.interactive(.tapticDial), row: 6, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.module(.fullKeyboard), row: 6, col: 2, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 6, col: 4),
 
-            // Row 7..8: App Switch (2×1) + breathing cell (7,2) + Backspace + Tall 1×2 Enter
-            stableWidget(.shortcut(.appSwitch), row: 7, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 3),
+            stableWidget(.shortcut(.copy), row: 7, col: 2),
+            stableWidget(.shortcut(.paste), row: 7, col: 3),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 4, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.shortcut(.copy), row: 8, col: 0),
-            stableWidget(.shortcut(.paste), row: 8, col: 1),
-            stableWidget(.shortcut(.undo), row: 8, col: 2),
-            stableWidget(.shortcut(.spotlight), row: 8, col: 3),
+            // Row 8: Esc + breathing shoulder (8,1) + Up + breathing shoulder (8,3)
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 8, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 8, col: 2),
 
-            // Row 9..10: Generous thumb-friendly Volume & Playback deck
-            stableWidget(.media(.volumeDown), row: 9, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.media(.mute), row: 9, col: 2),
-            stableWidget(.media(.volumeUp), row: 9, col: 3, colSpan: 2, rowSpan: 1),
+            // Row 9: App Switch + Inverted-T Left/Down/Right + Mute
+            stableWidget(.shortcut(.appSwitch), row: 9, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 3),
+            stableWidget(.media(.mute), row: 9, col: 4),
 
+            // Row 10: Couch / Media Playback deck
             stableWidget(.media(.previousTrack), row: 10, col: 0),
-            stableWidget(.media(.playPause), row: 10, col: 1, colSpan: 3, rowSpan: 1),
-            stableWidget(.media(.nextTrack), row: 10, col: 4),
+            stableWidget(.media(.playPause), row: 10, col: 1, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.nextTrack), row: 10, col: 3),
+            stableWidget(.media(.volumeUp), row: 10, col: 4),
 
-            // Row 11: Big Back (2×1) + breathing cell (11,2) + Lightning Drawer + Fixed Customize at (11, 4)
-            stableWidget(.shortcut(.navigateBack), row: 11, col: 0, colSpan: 2, rowSpan: 1),
+            // Row 11: Back + Wide Space (2×1) + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.shortcut(.navigateBack), row: 11, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 11, col: 1, colSpan: 2, rowSpan: 1),
             stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
@@ -1502,32 +1509,38 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedAirMouseLandscapePreset(for: deviceType)
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Left 7×5 deck: Wide Air Mouse Laser Radar (7×3) + Big Left (3×2) | Tall Wheel (1×2) | Big Right (3×2)
-            stableWidget(.interactive(.airMouseRadar), row: 0, col: 0, colSpan: 7, rowSpan: 3),
-            stableWidget(.interactive(.mouseLeft), row: 3, col: 0, colSpan: 3, rowSpan: 2),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 3, col: 3, colSpan: 1, rowSpan: 2),
-            stableWidget(.interactive(.mouseRight), row: 3, col: 4, colSpan: 3, rowSpan: 2),
+            // Left 6×5 deck: Wide Air Mouse Laser Radar (6×3) + Big Left (2×2) | Tall Wheel (2×2) | Big Right (2×2)
+            stableWidget(.interactive(.airMouseRadar), row: 0, col: 0, colSpan: 6, rowSpan: 3),
+            stableWidget(.interactive(.mouseLeft), row: 3, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 3, col: 2, colSpan: 2, rowSpan: 2),
+            stableWidget(.interactive(.mouseRight), row: 3, col: 4, colSpan: 2, rowSpan: 2),
 
-            // Right 5×5 command deck (cols 7..11, reserved Customize at (4, 11))
-            stableWidget(.module(.fullKeyboard), row: 0, col: 7, colSpan: 3, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 0, col: 10, colSpan: 2, rowSpan: 1),
+            // Right 6×5 command deck (cols 6..11, reserved Customize at (4, 11)): Taptic Dial + Edit + Media
+            stableWidget(.interactive(.tapticDial), row: 0, col: 6, colSpan: 2, rowSpan: 2),
+            stableWidget(.module(.fullKeyboard), row: 0, col: 8, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 0, col: 10),
+            stableWidget(.shortcut(.appSwitch), row: 0, col: 11),
 
-            stableWidget(.shortcut(.appSwitch), row: 1, col: 7, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 1, col: 9),
+            stableWidget(.shortcut(.copy), row: 1, col: 8),
+            stableWidget(.shortcut(.paste), row: 1, col: 9),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 10),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 1, col: 11, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.shortcut(.copy), row: 2, col: 7),
-            stableWidget(.shortcut(.paste), row: 2, col: 8),
-            stableWidget(.shortcut(.undo), row: 2, col: 9),
-            stableWidget(.shortcut(.navigateBack), row: 2, col: 10),
+            stableWidget(.media(.volumeDown), row: 2, col: 6),
+            stableWidget(.media(.playPause), row: 2, col: 7, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 2, col: 9),
+            stableWidget(.media(.mute), row: 2, col: 10),
 
-            stableWidget(.media(.volumeDown), row: 3, col: 7, colSpan: 2, rowSpan: 1),
-            stableWidget(.media(.mute), row: 3, col: 9),
-            stableWidget(.media(.volumeUp), row: 3, col: 10, colSpan: 2, rowSpan: 1),
+            // Row 3..4: Isolated Up arrow with breathing shoulders + Inverted-T
+            stableWidget(.shortcut(.navigateBack), row: 3, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 3, col: 8),
+            stableWidget(.module(.quickShortcutsMenu), row: 3, col: 10),
 
-            stableWidget(.media(.playPause), row: 4, col: 7, colSpan: 3, rowSpan: 1),
-            stableWidget(.module(.quickShortcutsMenu), row: 4, col: 10)
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 6),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 4, col: 7),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 8),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 4, col: 9),
+            stableWidget(.shortcut(.spotlight), row: 4, col: 10)
         ]
 
         return ModularPanelPreset(
@@ -1560,32 +1573,29 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 7: Spacious Keyboard (3×1) + Spotlight Search (2×1)
+            // Row 7: Spacious Keyboard (3×1) + Spotlight + Home
             stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 7, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 7, col: 3),
+            stableWidget(.shortcut(.home), row: 7, col: 4),
 
-            // Row 8: iPadOS Multitasking (2×1) + Home + Back + Screenshot
-            stableWidget(.shortcut(.appSwitch), row: 8, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.home), row: 8, col: 2),
-            stableWidget(.shortcut(.navigateBack), row: 8, col: 3),
-            stableWidget(.shortcut(.screenshot), row: 8, col: 4),
+            // Row 8: iPadOS Multitasking + Screenshot + Copy/Paste + Tall 1×2 Return
+            stableWidget(.shortcut(.appSwitch), row: 8, col: 0),
+            stableWidget(.shortcut(.screenshot), row: 8, col: 1),
+            stableWidget(.shortcut(.copy), row: 8, col: 2),
+            stableWidget(.shortcut(.paste), row: 8, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4, colSpan: 1, rowSpan: 2),
 
-            // Row 9..10: Editing + Tall 1×2 Return
-            stableWidget(.shortcut(.copy), row: 9, col: 0),
-            stableWidget(.shortcut(.paste), row: 9, col: 1),
-            stableWidget(.shortcut(.undo), row: 9, col: 2),
+            // Rows 9..10: Pure-BLE 2×2 Taptic Dial + breathing cell (9,2) + Backspace + Media/Volume
+            stableWidget(.interactive(.tapticDial), row: 9, col: 0, colSpan: 2, rowSpan: 2),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 9, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 9, col: 4, colSpan: 1, rowSpan: 2),
-
-            // Row 10: Language switch + Brightness + Play/Pause
-            stableWidget(.shortcut(.switchInputMethod), row: 10, col: 0),
-            stableWidget(.media(.brightnessDown), row: 10, col: 1),
-            stableWidget(.media(.brightnessUp), row: 10, col: 2),
+            stableWidget(.media(.volumeDown), row: 10, col: 2),
             stableWidget(.media(.playPause), row: 10, col: 3),
+            stableWidget(.media(.volumeUp), row: 10, col: 4),
 
-            // Row 11: Breathing cell (11,0) + Volume -/+ + Lightning Drawer + Fixed Customize at (11, 4)
-            stableWidget(.media(.volumeDown), row: 11, col: 1),
-            stableWidget(.media(.volumeUp), row: 11, col: 2),
+            // Row 11: Language switch + Mute + Brightness + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.shortcut(.switchInputMethod), row: 11, col: 0),
+            stableWidget(.media(.mute), row: 11, col: 1),
+            stableWidget(.media(.brightnessUp), row: 11, col: 2),
             stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
@@ -1617,30 +1627,27 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 7: Full Keyboard (3×1) + Android Multitask Overview (Meta+Tab, 2×1)
-            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            // Row 7: Android System Navigation Bar — Big Back (2×1) + Home (1×1) + Big Multitask (2×1)
+            stableWidget(.shortcut(.navigateBack), row: 7, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.home), row: 7, col: 2, colSpan: 1, rowSpan: 1),
             stableWidget(.shortcut(.appSwitch), row: 7, col: 3, colSpan: 2, rowSpan: 1),
 
-            // Row 8: Android System Navigation Bar — Big Back (2×1) + Big Home (2×1) + Screenshot
-            stableWidget(.shortcut(.navigateBack), row: 8, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.home), row: 8, col: 2, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.screenshot), row: 8, col: 4),
+            // Row 8: Full Keyboard (3×1) + Backspace + Tall 1×2 Return
+            stableWidget(.module(.fullKeyboard), row: 8, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 8, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 8, col: 4, colSpan: 1, rowSpan: 2),
 
-            // Row 9..10: Editing + Tall 1×2 Return
-            stableWidget(.shortcut(.copy), row: 9, col: 0),
-            stableWidget(.shortcut(.paste), row: 9, col: 1),
-            stableWidget(.shortcut(.undo), row: 9, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 9, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 9, col: 4, colSpan: 1, rowSpan: 2),
+            // Rows 9..10: Pure-BLE 2×2 Taptic Dial + Copy/Paste + Media/Volume
+            stableWidget(.interactive(.tapticDial), row: 9, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.shortcut(.copy), row: 9, col: 2),
+            stableWidget(.shortcut(.paste), row: 9, col: 3),
+            stableWidget(.media(.volumeDown), row: 10, col: 2),
+            stableWidget(.media(.playPause), row: 10, col: 3),
+            stableWidget(.media(.volumeUp), row: 10, col: 4),
 
-            // Row 10: Language switch + Volume cluster
-            stableWidget(.shortcut(.switchInputMethod), row: 10, col: 0),
-            stableWidget(.media(.volumeDown), row: 10, col: 1),
-            stableWidget(.media(.mute), row: 10, col: 2),
-            stableWidget(.media(.volumeUp), row: 10, col: 3),
-
-            // Row 11: Big Play/Pause (2×1) + breathing cell (11,2) + Lightning Drawer + Fixed Customize at (11, 4)
-            stableWidget(.media(.playPause), row: 11, col: 0, colSpan: 2, rowSpan: 1),
+            // Row 11: Mute + Screenshot + breathing cell (11,2) + Lightning Drawer + Fixed Customize at (11, 4)
+            stableWidget(.media(.mute), row: 11, col: 0),
+            stableWidget(.shortcut(.screenshot), row: 11, col: 1),
             stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
@@ -1718,54 +1725,132 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedMediaPresenterPreset(for: deviceType)
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Rows 0..2: Huge blind-operable PPT / Keynote Previous (2×3) & Next (3×3) Slide buttons
-            stableWidget(.presenter(.previousSlide), row: 0, col: 0, colSpan: 2, rowSpan: 3),
-            stableWidget(.presenter(.nextSlide), row: 0, col: 2, colSpan: 3, rowSpan: 3),
+            // Rows 0..1: Blind-operable PPT / Keynote Previous (2×2) & Next (3×2) Slide buttons
+            stableWidget(.presenter(.previousSlide), row: 0, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.presenter(.nextSlide), row: 0, col: 2, colSpan: 3, rowSpan: 2),
 
-            // Row 3: Presentation controls
-            stableWidget(.presenter(.startPresentation), row: 3, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.presenter(.blackScreen), row: 3, col: 2, colSpan: 2, rowSpan: 1),
-            stableWidget(.presenter(.exitPresentation), row: 3, col: 4, colSpan: 1, rowSpan: 1),
+            // Row 2: Presentation controls
+            stableWidget(.presenter(.startPresentation), row: 2, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.presenter(.blackScreen), row: 2, col: 2, colSpan: 2, rowSpan: 1),
+            stableWidget(.presenter(.exitPresentation), row: 2, col: 4, colSpan: 1, rowSpan: 1),
 
-            // Rows 4..5: Playback cluster (Prev 1×2 | Big Play/Pause 3×2 | Next 1×2)
-            stableWidget(.media(.previousTrack), row: 4, col: 0, colSpan: 1, rowSpan: 2),
-            stableWidget(.media(.playPause), row: 4, col: 1, colSpan: 3, rowSpan: 2),
-            stableWidget(.media(.nextTrack), row: 4, col: 4, colSpan: 1, rowSpan: 2),
+            // Rows 3..4: Playback cluster (Prev 1×2 | Big Play/Pause 3×2 | Next 1×2)
+            stableWidget(.media(.previousTrack), row: 3, col: 0, colSpan: 1, rowSpan: 2),
+            stableWidget(.media(.playPause), row: 3, col: 1, colSpan: 3, rowSpan: 2),
+            stableWidget(.media(.nextTrack), row: 3, col: 4, colSpan: 1, rowSpan: 2),
 
-            // Rows 6..7: Volume cluster (Vol- 2×2 | Mute 1×2 | Vol+ 2×2)
-            stableWidget(.media(.volumeDown), row: 6, col: 0, colSpan: 2, rowSpan: 2),
-            stableWidget(.media(.mute), row: 6, col: 2, colSpan: 1, rowSpan: 2),
-            stableWidget(.media(.volumeUp), row: 6, col: 3, colSpan: 2, rowSpan: 2),
+            // Rows 5..7: Hero 3×3 Pure-BLE Taptic Dial + Volume / Brightness / Mute controls
+            stableWidget(.interactive(.tapticDial), row: 5, col: 0, colSpan: 3, rowSpan: 3),
+            stableWidget(.media(.volumeDown), row: 5, col: 3),
+            stableWidget(.media(.volumeUp), row: 5, col: 4),
+            stableWidget(.media(.mute), row: 6, col: 3),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 4),
+            stableWidget(.media(.brightnessDown), row: 7, col: 3),
+            stableWidget(.media(.brightnessUp), row: 7, col: 4),
 
-            // Row 8: Brightness + Navigation + Devices
-            stableWidget(.media(.brightnessDown), row: 8, col: 0),
-            stableWidget(.media(.brightnessUp), row: 8, col: 1),
-            stableWidget(.shortcut(.navigateBack), row: 8, col: 2),
-            stableWidget(.shortcut(.home), row: 8, col: 3),
+            // Row 8: Navigation & System Shortcuts
+            stableWidget(.shortcut(.navigateBack), row: 8, col: 0),
+            stableWidget(.shortcut(.home), row: 8, col: 1),
+            stableWidget(.shortcut(.spotlight), row: 8, col: 2),
+            stableWidget(.shortcut(.screenshot), row: 8, col: 3),
             stableWidget(.module(.openDevices), row: 8, col: 4),
 
-            // Row 9: Keyboard & System Shortcuts
-            stableWidget(.module(.fullKeyboard), row: 9, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 9, col: 2),
-            stableWidget(.shortcut(.screenshot), row: 9, col: 3),
+            // Row 9: Keyboard + breathing cells
+            stableWidget(.module(.fullKeyboard), row: 9, col: 0, colSpan: 3, rowSpan: 1),
             stableWidget(.shortcut(.lockScreen), row: 9, col: 4),
 
             // Row 10..11: Quick utility keys + Lightning Drawer + Fixed 1×1 Customize at (11, 4)
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 10, col: 0),
             stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 10, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.appSwitch), row: 10, col: 3),
-            stableWidget(.module(.quickShortcutsMenu), row: 10, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 10, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 10, col: 4),
 
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 11, col: 0),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 11, col: 1),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 11, col: 2),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 11, col: 3)
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 11, col: 2),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
         ]
 
         return ModularPanelPreset(
             id: Self.mediaPresenterBuiltInID,
             name: "影音演示",
             systemImage: "play.tv",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 5,
+            gridRows: 12,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    /// Dedicated Pure-BLE Creative & Editing preset anchored by an oversized CoreHaptics Taptic Dial,
+    /// precision mini trackpad, editing/zoom/tab shortcuts, and media transport.
+    public static func defaultCreativeDialPreset(
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass = .compact
+    ) -> ModularPanelPreset {
+        if screenClass == .expanded {
+            return defaultExpandedCreativeDialPreset(for: deviceType)
+        }
+        let widgets: [ModularWidgetPlacement] = [
+            // Rows 0..2: Oversized 3×3 Hero Taptic Dial + Undo/Redo, Zoom, and Tab controls
+            stableWidget(.interactive(.tapticDial), row: 0, col: 0, colSpan: 3, rowSpan: 3),
+            stableWidget(.shortcut(.undo), row: 0, col: 3),
+            stableWidget(.shortcut(.redo), row: 0, col: 4),
+            stableWidget(.shortcut(.zoomOut), row: 1, col: 3),
+            stableWidget(.shortcut(.zoomIn), row: 1, col: 4),
+            stableWidget(.shortcut(.previousTab), row: 2, col: 3),
+            stableWidget(.shortcut(.nextTab), row: 2, col: 4),
+
+            // Rows 3..5: Precision Trackpad (5×2) + Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
+            stableWidget(.interactive(.trackpad), row: 3, col: 0, colSpan: 5, rowSpan: 2),
+            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 2, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+
+            // Row 6: Full Keyboard (2×1) + Pure-BLE Productivity Tabs & App Switch
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.shortcut(.newTab), row: 6, col: 2),
+            stableWidget(.shortcut(.closeTab), row: 6, col: 3),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 4),
+
+            // Row 7: Core Edit + Backspace + Tall ISO Return (1×2 spanning rows 7..8)
+            stableWidget(.shortcut(.cut), row: 7, col: 0),
+            stableWidget(.shortcut(.copy), row: 7, col: 1),
+            stableWidget(.shortcut(.paste), row: 7, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 4, colSpan: 1, rowSpan: 2),
+
+            // Row 8: Save / Find + Up + breathing shoulder (8,3)
+            stableWidget(.shortcut(.save), row: 8, col: 0),
+            stableWidget(.shortcut(.find), row: 8, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 8, col: 2),
+
+            // Row 9: Space + Inverted-T Left/Down/Right + Screenshot
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 3),
+            stableWidget(.shortcut(.screenshot), row: 9, col: 4),
+
+            // Row 10: Timeline / Media Transport + Mute
+            stableWidget(.media(.previousTrack), row: 10, col: 0),
+            stableWidget(.media(.playPause), row: 10, col: 1, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.nextTrack), row: 10, col: 3),
+            stableWidget(.media(.mute), row: 10, col: 4),
+
+            // Row 11: Esc / Select All / Spotlight / Lightning Drawer + Reserved Customize at (11,4)
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 11, col: 0),
+            stableWidget(.shortcut(.selectAll), row: 11, col: 1),
+            stableWidget(.shortcut(.spotlight), row: 11, col: 2),
+            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
+        ]
+
+        return ModularPanelPreset(
+            id: Self.creativeDialBuiltInID,
+            name: "创意旋钮",
+            systemImage: "dial.high.fill",
             isBuiltIn: true,
             lockedOrientation: .portrait,
             gridColumns: 5,
@@ -1838,7 +1923,7 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 2, rowSpan: 1),
             stableWidget(.interactive(.mouseRight), row: 6, col: 4, colSpan: 2, rowSpan: 1),
 
-            // Right 4×7 (cols 6..9, reserved Customize at (6, 9))
+            // Right 4×7 (cols 6..9, reserved Customize at (6, 9)): Keyboard + Edit + 2×2 Taptic Dial + Arrows
             stableWidget(.module(.fullKeyboard), row: 0, col: 6, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.appSwitch), row: 0, col: 8),
             stableWidget(.shortcut(.spotlight), row: 0, col: 9),
@@ -1849,18 +1934,14 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.shortcut(.screenshot), row: 1, col: 9),
 
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 2, col: 7),
+            stableWidget(.shortcut(.switchInputMethod), row: 2, col: 7),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 2, col: 8),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 2, col: 9, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.shortcut(.switchInputMethod), row: 3, col: 6),
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 3, col: 7),
-            stableWidget(.module(.quickShortcutsMenu), row: 3, col: 8),
-
-            // Row 4: Media breathing bar
-            stableWidget(.media(.volumeDown), row: 4, col: 6),
-            stableWidget(.media(.playPause), row: 4, col: 7, colSpan: 2, rowSpan: 1),
-            stableWidget(.media(.volumeUp), row: 4, col: 9),
+            stableWidget(.interactive(.tapticDial), row: 3, col: 6, colSpan: 2, rowSpan: 2),
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 3, col: 8),
+            stableWidget(.media(.playPause), row: 4, col: 8),
+            stableWidget(.module(.quickShortcutsMenu), row: 4, col: 9),
 
             // Row 5..6: Isolated Inverted-T arrows (empty shoulders at (5,6), (5,8))
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 5, col: 7),
@@ -1893,17 +1974,16 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 3, colSpan: 2, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 4, col: 5, colSpan: 3, rowSpan: 2),
 
-            // Row 6: Big Keyboard (3×1) + Big Esc (2×1) + App Switch (2×1) + Spotlight
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 6, col: 3, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.appSwitch), row: 6, col: 5, colSpan: 2, rowSpan: 1),
+            // Rows 6..7: Pure-BLE 2×2 Taptic Dial on left + Keyboard / Edit / Return on right
+            stableWidget(.interactive(.tapticDial), row: 6, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.module(.fullKeyboard), row: 6, col: 2, colSpan: 3, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 6, col: 5),
+            stableWidget(.shortcut(.appSwitch), row: 6, col: 6),
             stableWidget(.shortcut(.spotlight), row: 6, col: 7),
 
-            // Row 7: Clean Editing + breathing gap (7,4..5) + Backspace + Tall 1×2 Return
-            stableWidget(.shortcut(.copy), row: 7, col: 0),
-            stableWidget(.shortcut(.paste), row: 7, col: 1),
-            stableWidget(.shortcut(.undo), row: 7, col: 2),
-            stableWidget(.shortcut(.navigateBack), row: 7, col: 3),
+            stableWidget(.shortcut(.copy), row: 7, col: 2),
+            stableWidget(.shortcut(.paste), row: 7, col: 3),
+            stableWidget(.shortcut(.undo), row: 7, col: 4),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
 
@@ -1939,13 +2019,11 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 2, colSpan: 2, rowSpan: 2),
             stableWidget(.interactive(.mouseRight), row: 5, col: 4, colSpan: 2, rowSpan: 2),
 
-            // Right 4×7 (cols 6..9, reserved Customize at (6, 9))
-            stableWidget(.module(.fullKeyboard), row: 0, col: 6, colSpan: 2, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 0, col: 8, colSpan: 2, rowSpan: 1),
-
-            stableWidget(.shortcut(.appSwitch), row: 1, col: 6, colSpan: 2, rowSpan: 1),
-            stableWidget(.shortcut(.spotlight), row: 1, col: 8),
-            stableWidget(.shortcut(.navigateBack), row: 1, col: 9),
+            // Right 4×7 (cols 6..9, reserved Customize at (6, 9)): Taptic Dial + Edit + Media
+            stableWidget(.interactive(.tapticDial), row: 0, col: 6, colSpan: 2, rowSpan: 2),
+            stableWidget(.module(.fullKeyboard), row: 0, col: 8, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 1, col: 8),
+            stableWidget(.shortcut(.appSwitch), row: 1, col: 9),
 
             stableWidget(.shortcut(.copy), row: 2, col: 6),
             stableWidget(.shortcut(.paste), row: 2, col: 7),
@@ -1994,20 +2072,18 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.shortcut(.copy), row: 7, col: 0),
             stableWidget(.shortcut(.paste), row: 7, col: 1),
             stableWidget(.shortcut(.undo), row: 7, col: 2),
-            stableWidget(.shortcut(.navigateBack), row: 7, col: 3),
             stableWidget(.shortcut(.screenshot), row: 7, col: 4),
             stableWidget(.shortcut(.switchInputMethod), row: 7, col: 5),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.media(.brightnessDown), row: 8, col: 0),
-            stableWidget(.media(.brightnessUp), row: 8, col: 1),
-            stableWidget(.media(.volumeDown), row: 8, col: 3),
-            stableWidget(.media(.mute), row: 8, col: 4),
+            // Rows 8..9: Pure-BLE 2×2 Taptic Dial + Media / Arrows
+            stableWidget(.interactive(.tapticDial), row: 8, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.media(.volumeDown), row: 8, col: 2),
+            stableWidget(.media(.playPause), row: 8, col: 3, colSpan: 2, rowSpan: 1),
             stableWidget(.media(.volumeUp), row: 8, col: 5),
-            stableWidget(.media(.playPause), row: 8, col: 6),
+            stableWidget(.media(.mute), row: 8, col: 6),
 
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0, colSpan: 2, rowSpan: 1),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 4),
@@ -2043,19 +2119,17 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.shortcut(.copy), row: 7, col: 0),
             stableWidget(.shortcut(.paste), row: 7, col: 1),
             stableWidget(.shortcut(.undo), row: 7, col: 2),
-            stableWidget(.shortcut(.selectAll), row: 7, col: 3),
             stableWidget(.shortcut(.switchInputMethod), row: 7, col: 4),
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 7, col: 6),
             stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 7, col: 7, colSpan: 1, rowSpan: 2),
 
-            stableWidget(.media(.previousTrack), row: 8, col: 0),
-            stableWidget(.media(.playPause), row: 8, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.media(.nextTrack), row: 8, col: 3),
-            stableWidget(.media(.volumeDown), row: 8, col: 4),
-            stableWidget(.media(.mute), row: 8, col: 5),
-            stableWidget(.media(.volumeUp), row: 8, col: 6),
+            // Rows 8..9: Pure-BLE 2×2 Taptic Dial + Media / Arrows
+            stableWidget(.interactive(.tapticDial), row: 8, col: 0, colSpan: 2, rowSpan: 2),
+            stableWidget(.media(.volumeDown), row: 8, col: 2),
+            stableWidget(.media(.playPause), row: 8, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.volumeUp), row: 8, col: 5),
+            stableWidget(.media(.mute), row: 8, col: 6),
 
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 0, colSpan: 2, rowSpan: 1),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 4),
@@ -2121,46 +2195,118 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedMediaPresenterPreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            // Rows 0..2 (8×3): Large blind-operable PPT/Keynote slides
-            stableWidget(.presenter(.previousSlide), row: 0, col: 0, colSpan: 3, rowSpan: 3),
-            stableWidget(.presenter(.nextSlide), row: 0, col: 3, colSpan: 5, rowSpan: 3),
+            // Rows 0..1 (8×2): Large blind-operable PPT/Keynote slides
+            stableWidget(.presenter(.previousSlide), row: 0, col: 0, colSpan: 3, rowSpan: 2),
+            stableWidget(.presenter(.nextSlide), row: 0, col: 3, colSpan: 5, rowSpan: 2),
 
-            // Row 3: Presentation controls
-            stableWidget(.presenter(.startPresentation), row: 3, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.presenter(.blackScreen), row: 3, col: 3, colSpan: 3, rowSpan: 1),
-            stableWidget(.presenter(.exitPresentation), row: 3, col: 6, colSpan: 2, rowSpan: 1),
+            // Row 2: Presentation controls
+            stableWidget(.presenter(.startPresentation), row: 2, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.presenter(.blackScreen), row: 2, col: 3, colSpan: 3, rowSpan: 1),
+            stableWidget(.presenter(.exitPresentation), row: 2, col: 6, colSpan: 2, rowSpan: 1),
 
-            // Rows 4..5: Playback cluster
-            stableWidget(.media(.previousTrack), row: 4, col: 0, colSpan: 2, rowSpan: 2),
-            stableWidget(.media(.playPause), row: 4, col: 2, colSpan: 4, rowSpan: 2),
-            stableWidget(.media(.nextTrack), row: 4, col: 6, colSpan: 2, rowSpan: 2),
+            // Rows 3..5: 3×3 Pure-BLE Taptic Dial on left + Playback & Volume on right
+            stableWidget(.interactive(.tapticDial), row: 3, col: 0, colSpan: 3, rowSpan: 3),
+            stableWidget(.media(.previousTrack), row: 3, col: 3),
+            stableWidget(.media(.playPause), row: 3, col: 4, colSpan: 3, rowSpan: 2),
+            stableWidget(.media(.nextTrack), row: 3, col: 7),
+            stableWidget(.media(.volumeDown), row: 4, col: 3),
+            stableWidget(.media(.volumeUp), row: 4, col: 7),
+            stableWidget(.media(.mute), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+            stableWidget(.media(.brightnessDown), row: 5, col: 5),
+            stableWidget(.media(.brightnessUp), row: 5, col: 6),
+            stableWidget(.shortcut(.appSwitch), row: 5, col: 7),
 
-            // Rows 6..7: Volume cluster
-            stableWidget(.media(.volumeDown), row: 6, col: 0, colSpan: 3, rowSpan: 2),
-            stableWidget(.media(.mute), row: 6, col: 3, colSpan: 2, rowSpan: 2),
-            stableWidget(.media(.volumeUp), row: 6, col: 5, colSpan: 3, rowSpan: 2),
+            // Row 7..8: Keyboard, Navigation & Devices (Row 6 intentional breathing separator!)
+            stableWidget(.shortcut(.navigateBack), row: 7, col: 0),
+            stableWidget(.shortcut(.home), row: 7, col: 1),
+            stableWidget(.module(.fullKeyboard), row: 7, col: 2, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.spotlight), row: 7, col: 5),
+            stableWidget(.shortcut(.screenshot), row: 7, col: 6),
+            stableWidget(.module(.openDevices), row: 7, col: 7),
 
-            // Row 8: Brightness, nav, keyboard & devices
-            stableWidget(.media(.brightnessDown), row: 8, col: 0),
-            stableWidget(.media(.brightnessUp), row: 8, col: 1),
-            stableWidget(.shortcut(.navigateBack), row: 8, col: 2),
-            stableWidget(.shortcut(.home), row: 8, col: 3),
-            stableWidget(.module(.fullKeyboard), row: 8, col: 4, colSpan: 2, rowSpan: 1),
-            stableWidget(.module(.quickShortcutsMenu), row: 8, col: 6),
-            stableWidget(.module(.openDevices), row: 8, col: 7),
-
-            // Row 9: Esc / Space + Arrows + Fixed Customize at (9, 7)
+            // Row 9: Esc / Space + Arrows + Lightning + Fixed Customize at (9, 7)
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 9, col: 0),
-            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 1, colSpan: 2, rowSpan: 1),
-            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 3),
-            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 4),
-            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 5),
-            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 6)
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 9, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 9, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 9, col: 3),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 9, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 9, col: 5),
+            stableWidget(.module(.quickShortcutsMenu), row: 9, col: 6)
         ]
         return ModularPanelPreset(
             id: Self.mediaPresenterBuiltInID,
             name: "影音演示",
             systemImage: "play.tv",
+            isBuiltIn: true,
+            lockedOrientation: .portrait,
+            gridColumns: 8,
+            gridRows: 10,
+            widgets: widgets,
+            radarSwipes: .default
+        )
+    }
+
+    private static func defaultExpandedCreativeDialPreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
+        let widgets: [ModularWidgetPlacement] = [
+            // Rows 0..3: 4×4 Hero Taptic Dial on left + 4×3 Trackpad & Mouse L/M/R on right
+            stableWidget(.interactive(.tapticDial), row: 0, col: 0, colSpan: 4, rowSpan: 4),
+            stableWidget(.interactive(.trackpad), row: 0, col: 4, colSpan: 4, rowSpan: 3),
+            stableWidget(.interactive(.mouseLeft), row: 3, col: 4, colSpan: 2, rowSpan: 1),
+            stableWidget(.interactive(.mouseMiddleWheel), row: 3, col: 6, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.mouseRight), row: 3, col: 7, colSpan: 1, rowSpan: 1),
+
+            // Row 4: Full Keyboard (3×1) + Pure-BLE Tabs / System
+            stableWidget(.module(.fullKeyboard), row: 4, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.shortcut(.newTab), row: 4, col: 3),
+            stableWidget(.shortcut(.closeTab), row: 4, col: 4),
+            stableWidget(.shortcut(.appSwitch), row: 4, col: 5),
+            stableWidget(.shortcut(.spotlight), row: 4, col: 6),
+            stableWidget(.media(.mute), row: 4, col: 7),
+
+            // Row 5: Editing & Return
+            stableWidget(.shortcut(.undo), row: 5, col: 0),
+            stableWidget(.shortcut(.redo), row: 5, col: 1),
+            stableWidget(.shortcut(.cut), row: 5, col: 2),
+            stableWidget(.shortcut(.copy), row: 5, col: 3),
+            stableWidget(.shortcut(.paste), row: 5, col: 4),
+            stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 5, col: 5),
+            stableWidget(.plainKey(HIDKeyCode.return.rawValue), row: 5, col: 6, colSpan: 2, rowSpan: 1),
+
+            // Row 6: Zoom, Tabs, Save, Find, Screenshot, Select All
+            stableWidget(.shortcut(.zoomOut), row: 6, col: 0),
+            stableWidget(.shortcut(.zoomIn), row: 6, col: 1),
+            stableWidget(.shortcut(.previousTab), row: 6, col: 2),
+            stableWidget(.shortcut(.nextTab), row: 6, col: 3),
+            stableWidget(.shortcut(.save), row: 6, col: 4),
+            stableWidget(.shortcut(.find), row: 6, col: 5),
+            stableWidget(.shortcut(.screenshot), row: 6, col: 6),
+            stableWidget(.shortcut(.selectAll), row: 6, col: 7),
+
+            // Row 7: Esc + isolated Up arrow with breathing shoulders + Transport
+            stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 7, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 7, col: 2),
+            stableWidget(.media(.previousTrack), row: 7, col: 5),
+            stableWidget(.media(.playPause), row: 7, col: 6),
+            stableWidget(.media(.nextTrack), row: 7, col: 7),
+
+            // Row 8: Space + Inverted-T Left/Down/Right + breathing col 4 + Volume + Lightning
+            stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 8, col: 0),
+            stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 8, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 8, col: 2),
+            stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 8, col: 3),
+            stableWidget(.media(.volumeDown), row: 8, col: 5),
+            stableWidget(.media(.volumeUp), row: 8, col: 6),
+            stableWidget(.module(.quickShortcutsMenu), row: 8, col: 7),
+
+            // Row 9: Brightness + Tab + breathing cells + Reserved Customize at (9,7)
+            stableWidget(.media(.brightnessDown), row: 9, col: 0),
+            stableWidget(.media(.brightnessUp), row: 9, col: 1),
+            stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 9, col: 2)
+        ]
+        return ModularPanelPreset(
+            id: Self.creativeDialBuiltInID,
+            name: "创意旋钮",
+            systemImage: "dial.high.fill",
             isBuiltIn: true,
             lockedOrientation: .portrait,
             gridColumns: 8,
@@ -2310,7 +2456,7 @@ public final class ModularPanelStore: ObservableObject {
 
     /// Current built-in preset layout revision. Bumping this automatically refreshes persisted built-in
     /// defaults on existing installs while preserving 100% of user-created custom panels.
-    public static let currentBuiltInLayoutRevision = 2
+    public static let currentBuiltInLayoutRevision = 3
 
     private let defaults: UserDefaults
     private let keyPrefix: String
@@ -2408,6 +2554,8 @@ public final class ModularPanelStore: ObservableObject {
             return ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.mediaPresenterBuiltInID:
             return ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.creativeDialBuiltInID:
+            return ModularPanelPreset.defaultCreativeDialPreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.iPadBuiltInID:
             return ModularPanelPreset.defaultIPadPreset(screenClass: sc)
         case ModularPanelPreset.androidTabletBuiltInID:
@@ -2561,6 +2709,8 @@ public final class ModularPanelStore: ObservableObject {
             return ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.mediaPresenterBuiltInID:
             return ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
+        case ModularPanelPreset.creativeDialBuiltInID:
+            return ModularPanelPreset.defaultCreativeDialPreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.iPadBuiltInID:
             return ModularPanelPreset.defaultIPadPreset(screenClass: sc)
         case ModularPanelPreset.androidTabletBuiltInID:
@@ -2646,6 +2796,7 @@ public final class ModularPanelStore: ObservableObject {
             ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: screenClass),
             ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: screenClass),
             ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: screenClass),
+            ModularPanelPreset.defaultCreativeDialPreset(for: deviceType, screenClass: screenClass),
             ModularPanelPreset.defaultIPadPreset(screenClass: screenClass),
             ModularPanelPreset.defaultAndroidTabletPreset(screenClass: screenClass),
             ModularPanelPreset.defaultAndroidTVPreset(screenClass: screenClass),

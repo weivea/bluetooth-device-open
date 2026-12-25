@@ -364,6 +364,8 @@ struct FloatingOverlayLayer: View {
             return panelStore.preset(id: ModularPanelPreset.airMouseLandscapeBuiltInID, for: deviceType)
         case .mediaPresenter:
             return panelStore.preset(id: ModularPanelPreset.mediaPresenterBuiltInID, for: deviceType)
+        case .creativeDial:
+            return panelStore.preset(id: ModularPanelPreset.creativeDialBuiltInID, for: deviceType)
         case .iPadWorkspace:
             return panelStore.preset(id: ModularPanelPreset.iPadBuiltInID, for: deviceType)
         case .androidTabletWorkspace:
@@ -590,7 +592,7 @@ struct FloatingOverlayLayer: View {
                         )
                         orientableSurfaceTile(
                             title: "飞行键鼠",
-                            subtitle: "体感空鼠 · 四向轻扫",
+                            subtitle: "体感空鼠 · 旋钮遥控",
                             systemImage: "scope",
                             accentColor: .cyan,
                             portraitSurface: .airMouse,
@@ -598,6 +600,7 @@ struct FloatingOverlayLayer: View {
                             compact: compact
                         )
                         surfaceTile(.mediaPresenter, compact: compact)
+                        surfaceTile(.creativeDial, compact: compact)
                     }
                 } else {
                     LazyVGrid(columns: primaryColumns, spacing: 8) {
@@ -612,7 +615,7 @@ struct FloatingOverlayLayer: View {
                         )
                         orientableSurfaceTile(
                             title: "飞行键鼠",
-                            subtitle: "体感空鼠 · 四向轻扫",
+                            subtitle: "体感空鼠 · 旋钮遥控",
                             systemImage: "scope",
                             accentColor: .cyan,
                             portraitSurface: .airMouse,
@@ -620,7 +623,10 @@ struct FloatingOverlayLayer: View {
                             compact: compact
                         )
                     }
-                    mediaPresenterFullWidthRow(compact: compact)
+                    HStack(spacing: 8) {
+                        surfaceTile(.mediaPresenter, compact: compact)
+                        surfaceTile(.creativeDial, compact: compact)
+                    }
                 }
             }
 
@@ -802,61 +808,6 @@ struct FloatingOverlayLayer: View {
                         ? Color.accentColor
                         : (parentSelected ? Color.white.opacity(0.92) : Color.secondary)
                 )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func mediaPresenterFullWidthRow(compact: Bool) -> some View {
-        let surface: ControlSurfaceKind = .mediaPresenter
-        let isSelected = (panelStore.activeCustomPanelID == nil) && (activeSurface == surface)
-        return Button {
-            activateSurface(surface)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: surface.systemImage)
-                    .font(.system(size: compact ? 15 : 17, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : surface.accentColor)
-                    .frame(width: 24)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(surface.title)
-                        .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
-                        .foregroundStyle(isSelected ? .white : .primary)
-                    Text("PPT / Keynote 盲操翻页 · 影音与音量遥控")
-                        .font(.caption2)
-                        .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.92))
-                } else {
-                    Text("竖屏")
-                        .font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.primary.opacity(0.07)))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, compact ? 10 : 12)
-            .padding(.vertical, compact ? 8 : 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? AnyShapeStyle(surface.accentColor.gradient) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground).opacity(0.78)))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.white.opacity(0.25) : Color.primary.opacity(0.08),
-                        lineWidth: 1
-                    )
-            )
         }
         .buttonStyle(.plain)
     }
