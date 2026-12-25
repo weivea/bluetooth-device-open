@@ -863,6 +863,7 @@ struct GamepadSurfaceView: View {
         let stickSize = min(isExpanded ? 176 : 126, max(98, size.height * (isExpanded ? 0.32 : 0.35)))
         let faceBtn = min(isExpanded ? 62 : 46, max(38, size.height * (isExpanded ? 0.115 : 0.125)))
         let thumbBtn: GamepadButtons = usesRightStick ? .rightThumb : .leftThumb
+        let shoulders = JoyConShoulderMapping.mapping(for: side)
 
         let shellShape = UnevenRoundedRectangle(
             topLeadingRadius: 16,
@@ -878,9 +879,9 @@ struct GamepadSurfaceView: View {
                 // Authentic Top Matte-Black Slide Rail: [SL] — [Subtle embossed label] — [SR] (cleared of top-right FAB)
                 ZStack {
                     HStack(spacing: 12) {
-                        joyConRailButton("SL", button: .leftShoulder, width: isExpanded ? 116 : 94, height: railHeight - 10)
+                        joyConRailButton("SL", output: shoulders.sl, width: isExpanded ? 116 : 94, height: railHeight - 10)
                         Spacer(minLength: 8)
-                        joyConRailButton("SR", button: .rightShoulder, width: isExpanded ? 116 : 94, height: railHeight - 10)
+                        joyConRailButton("SR", output: shoulders.sr, width: isExpanded ? 116 : 94, height: railHeight - 10)
                             .padding(.trailing, 54)
                     }
                     .padding(.horizontal, 18)
@@ -930,8 +931,8 @@ struct GamepadSurfaceView: View {
                         // Left Joy-Con outer curved side edge: L & ZL (former top edge rotated 90° CCW)
                         if isLeft {
                             VStack(spacing: 8) {
-                                joyConSideEdgeShoulder("L", button: .leftShoulder, width: 32, height: 56)
-                                joyConSideEdgeTrigger("ZL", isLeft: true, width: 32, height: 64)
+                                joyConSideEdgeButton("L", output: shoulders.outerShoulder, width: 32, height: 56)
+                                joyConSideEdgeButton("ZL", output: shoulders.outerTrigger, width: 32, height: 64)
                             }
                             .padding(.leading, 10)
                         }
@@ -998,8 +999,8 @@ struct GamepadSurfaceView: View {
                         // Right Joy-Con outer curved side edge: R & ZR (former top edge rotated 90° CW)
                         if !isLeft {
                             VStack(spacing: 8) {
-                                joyConSideEdgeShoulder("R", button: .rightShoulder, width: 32, height: 56)
-                                joyConSideEdgeTrigger("ZR", isLeft: false, width: 32, height: 64)
+                                joyConSideEdgeButton("R", output: shoulders.outerShoulder, width: 32, height: 56)
+                                joyConSideEdgeButton("ZR", output: shoulders.outerTrigger, width: 32, height: 64)
                             }
                             .padding(.trailing, 10)
                         }
@@ -1051,6 +1052,7 @@ struct GamepadSurfaceView: View {
         let dpadSize = min(156, max(124, bodyWidth * 0.44))
         let faceBtn = min(54, max(44, bodyWidth * 0.155))
         let thumbBtn: GamepadButtons = usesRightStick ? .rightThumb : .leftThumb
+        let shoulders = JoyConShoulderMapping.mapping(for: side)
 
         let shellShape = UnevenRoundedRectangle(
             topLeadingRadius: isLeft ? 54 : 14,
@@ -1066,17 +1068,17 @@ struct GamepadSurfaceView: View {
             // Joy-Con (L) right rail: SL top, SR bottom.
             // Joy-Con (R) left rail:  SR top, SL bottom (becomes SL left / SR right when rotated 90° CW!).
             if isLeft {
-                joyConRailButton("SL", button: .leftShoulder, width: railWidth - 6, height: 76)
+                joyConRailButton("SL", output: shoulders.sl, width: railWidth - 6, height: 76)
             } else {
-                joyConRailButton("SR", button: .rightShoulder, width: railWidth - 6, height: 76)
+                joyConRailButton("SR", output: shoulders.sr, width: railWidth - 6, height: 76)
             }
 
             Spacer(minLength: 24)
 
             if isLeft {
-                joyConRailButton("SR", button: .rightShoulder, width: railWidth - 6, height: 76)
+                joyConRailButton("SR", output: shoulders.sr, width: railWidth - 6, height: 76)
             } else {
-                joyConRailButton("SL", button: .leftShoulder, width: railWidth - 6, height: 76)
+                joyConRailButton("SL", output: shoulders.sl, width: railWidth - 6, height: 76)
             }
             Spacer(minLength: 44)
         }
@@ -1092,16 +1094,16 @@ struct GamepadSurfaceView: View {
         )
 
         let faceColumn = VStack(spacing: 10) {
-            // Top curved outer shoulder triggers (cleared of top-right floating FAB)
+            // Top curved outer shoulder triggers (cleared of top-right floating FAB, collision-free from SL/SR)
             HStack(spacing: 8) {
                 if isLeft {
-                    switchTriggerShoulder("ZL", isLeft: true, width: 68)
-                    switchShoulder("L", button: .leftShoulder, width: 64)
+                    joyConTopShoulderPill("ZL", output: shoulders.outerTrigger, width: 68)
+                    joyConTopShoulderPill("L", output: shoulders.outerShoulder, width: 64)
                     Spacer(minLength: 8)
                 } else {
                     Spacer(minLength: 4)
-                    switchShoulder("R", button: .rightShoulder, width: 60)
-                    switchTriggerShoulder("ZR", isLeft: false, width: 64)
+                    joyConTopShoulderPill("R", output: shoulders.outerShoulder, width: 60)
+                    joyConTopShoulderPill("ZR", output: shoulders.outerTrigger, width: 64)
                     Spacer(minLength: 46)
                 }
             }
@@ -1423,13 +1425,35 @@ struct GamepadSurfaceView: View {
 
     // MARK: - Authentic Joy-Con Hardware Micro-Components
 
-    private func joyConRailButton(_ title: String, button: GamepadButtons, width: CGFloat, height: CGFloat) -> some View {
-        let isPressed = controller.gamepadState.buttons.contains(button)
+    private func isJoyConShoulderPressed(_ output: JoyConShoulderOutput) -> Bool {
+        switch output {
+        case .button(let btn):
+            return controller.gamepadState.buttons.contains(btn)
+        case .leftTrigger:
+            return controller.gamepadState.isLeftTriggerPressed
+        case .rightTrigger:
+            return controller.gamepadState.isRightTriggerPressed
+        }
+    }
+
+    private func setJoyConShoulderOutput(_ output: JoyConShoulderOutput, pressed: Bool) {
+        switch output {
+        case .button(let btn):
+            controller.setGamepadButton(btn, pressed: pressed)
+        case .leftTrigger:
+            controller.setLeftTrigger(pressed ? 1.0 : 0.0)
+        case .rightTrigger:
+            controller.setRightTrigger(pressed ? 1.0 : 0.0)
+        }
+    }
+
+    private func joyConRailButton(_ title: String, output: JoyConShoulderOutput, width: CGFloat, height: CGFloat) -> some View {
+        let isPressed = isJoyConShoulderPressed(output)
         return MultiTouchPadButton(
             isPressed: isPressed,
             onPressChange: { pressed in
                 if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.82, intensity: 0.68) }
-                controller.setGamepadButton(button, pressed: pressed)
+                setJoyConShoulderOutput(output, pressed: pressed)
             }
         ) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -1447,41 +1471,31 @@ struct GamepadSurfaceView: View {
         .frame(width: width, height: height)
     }
 
-    private func joyConSideEdgeShoulder(_ title: String, button: GamepadButtons, width: CGFloat, height: CGFloat) -> some View {
-        let isPressed = controller.gamepadState.buttons.contains(button)
+    private func joyConTopShoulderPill(_ title: String, output: JoyConShoulderOutput, width: CGFloat) -> some View {
+        let isPressed = isJoyConShoulderPressed(output)
         return MultiTouchPadButton(
             isPressed: isPressed,
             onPressChange: { pressed in
-                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.78, intensity: 0.65) }
-                controller.setGamepadButton(button, pressed: pressed)
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.72, intensity: 0.68) }
+                setJoyConShoulderOutput(output, pressed: pressed)
             }
         ) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isPressed ? Color.white : Color.black.opacity(0.68))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
-                )
-                .overlay {
-                    Text(title)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(isPressed ? .black : .white)
-                }
+            Text(title)
+                .font(.caption.weight(.bold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Capsule().fill(isPressed ? Color.white : Color.black.opacity(0.72)))
+                .foregroundStyle(isPressed ? .black : .white)
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: 30)
     }
 
-    private func joyConSideEdgeTrigger(_ title: String, isLeft: Bool, width: CGFloat, height: CGFloat) -> some View {
-        let isPressed = isLeft ? controller.gamepadState.isLeftTriggerPressed : controller.gamepadState.isRightTriggerPressed
+    private func joyConSideEdgeButton(_ title: String, output: JoyConShoulderOutput, width: CGFloat, height: CGFloat) -> some View {
+        let isPressed = isJoyConShoulderPressed(output)
         return MultiTouchPadButton(
             isPressed: isPressed,
             onPressChange: { pressed in
-                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.65, intensity: 0.72) }
-                if isLeft {
-                    controller.setLeftTrigger(pressed ? 1.0 : 0.0)
-                } else {
-                    controller.setRightTrigger(pressed ? 1.0 : 0.0)
-                }
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.72, intensity: 0.68) }
+                setJoyConShoulderOutput(output, pressed: pressed)
             }
         ) {
             RoundedRectangle(cornerRadius: 10, style: .continuous)

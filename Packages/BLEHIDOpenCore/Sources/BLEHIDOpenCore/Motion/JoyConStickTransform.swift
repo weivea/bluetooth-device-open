@@ -45,6 +45,45 @@ public enum JoyConStickChannel: String, CaseIterable, Codable, Hashable, Sendabl
     }
 }
 
+/// Logical HID channel assigned to each of the 4 shoulder/rail controls on a single Joy-Con
+/// (`SL`, `SR`, `L`/`R`, `ZL`/`ZR`) so all 4 are 100% mutually distinct on standard HID gamepads.
+public enum JoyConShoulderOutput: Hashable, Sendable {
+    case button(GamepadButtons)
+    case leftTrigger
+    case rightTrigger
+}
+
+/// Collision-free 4-to-4 shoulder & rail mapping for standalone Joy-Con (L) and Joy-Con (R).
+public struct JoyConShoulderMapping: Equatable, Sendable {
+    public let sl: JoyConShoulderOutput
+    public let sr: JoyConShoulderOutput
+    public let outerShoulder: JoyConShoulderOutput
+    public let outerTrigger: JoyConShoulderOutput
+
+    public static func mapping(for side: JoyConSide) -> JoyConShoulderMapping {
+        switch side {
+        case .left:
+            return JoyConShoulderMapping(
+                sl: .button(.leftShoulder),
+                sr: .button(.rightShoulder),
+                outerShoulder: .rightTrigger,
+                outerTrigger: .leftTrigger
+            )
+        case .right:
+            return JoyConShoulderMapping(
+                sl: .button(.leftShoulder),
+                sr: .button(.rightShoulder),
+                outerShoulder: .leftTrigger,
+                outerTrigger: .rightTrigger
+            )
+        }
+    }
+
+    public var allOutputs: [JoyConShoulderOutput] {
+        [sl, sr, outerShoulder, outerTrigger]
+    }
+}
+
 /// Coordinate transformation applied to on-screen Joy-Con thumbstick input `(x, y)`
 /// (`x: -1 left ... +1 right`, `y: -1 up ... +1 down`) before encoding into HID stick reports.
 public enum JoyConStickAxisMode: String, CaseIterable, Codable, Hashable, Sendable {

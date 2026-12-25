@@ -52,4 +52,14 @@ struct JoyConStickTransformTests {
         #expect(GamepadMotionKinematics.tiltSteerRawX(gravityX: 0.5, gravityY: 0, orientation: .portrait) > 0)
         #expect(GamepadMotionKinematics.gyroAimRawAxes(rotationRateX: -1.0, rotationRateY: 0, orientation: .portrait).pitch < 0)
     }
+
+    @Test("Joy-Con L and R map SL, SR, L/R, and ZL/ZR to 4 mutually distinct HID outputs with zero overlap")
+    func joyConShoulderMappingIsCollisionFree() {
+        let left = JoyConShoulderMapping.mapping(for: .left)
+        let right = JoyConShoulderMapping.mapping(for: .right)
+        #expect(Set(left.allOutputs).count == 4)
+        #expect(Set(right.allOutputs).count == 4)
+        #expect(left.outerShoulder != left.sl)
+        #expect(right.outerShoulder != right.sr)
+    }
 }
