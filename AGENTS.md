@@ -19,7 +19,7 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
 - `Packages/BLEHIDOpenCore/`: Core Swift Package (pure Swift + CoreBluetooth/Foundation, tested on macOS via `swift test`):
   - `Sources/BLEHIDOpenCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
   - `Sources/BLEHIDOpenCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
-  - `Sources/BLEHIDOpenCore/Motion/`: `AirMouseProcessor.swift`, `GamepadMotionProcessor.swift`.
+  - `Sources/BLEHIDOpenCore/Motion/`: `AirMouseProcessor.swift`, `ThumbstickClickCoordinator.swift`, `JoyConStickTransform.swift`.
   - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `HIDHoldAction.swift`, `DialDetentAccumulator.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
   - `Tests/BLEHIDOpenCoreTests/`: Swift Testing unit test suite.
 - `App/`: Pure-BLE iOS SwiftUI app generated from `project.yml` via XcodeGen (`BluetoothDevicesOpen`):

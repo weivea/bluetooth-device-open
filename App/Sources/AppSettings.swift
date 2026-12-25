@@ -154,10 +154,14 @@ enum GamepadPreset: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .xbox: return "双摇杆 · 线性扳机 LT/RT"
         case .nintendoSwitch: return "Joy-Con 蓝红 · X/Y/A/B"
-        case .joyConLeft: return "单左 Joy-Con 蓝 · 横握"
-        case .joyConRight: return "单右 Joy-Con 红 · 横握"
+        case .joyConLeft: return "横竖左单柄 · L/ZL + SL/SR"
+        case .joyConRight: return "横竖右单柄 · R/ZR + SL/SR"
         case .psp: return "经典单摇杆 · △○×□"
         }
+    }
+
+    var supportsBothOrientations: Bool {
+        self == .joyConLeft || self == .joyConRight
     }
 }
 
@@ -228,6 +232,9 @@ enum AppSettingsKey {
     static let activeSurface = "settings.activeSurface"
     static let gamepadPreset = "settings.gamepadPreset"
     static let switchNativeABLayout = "settings.switchNativeABLayout"
+    static let joyConLeftStickAxisMode = "settings.joyConLeftStickAxisMode"
+    static let joyConRightStickAxisMode = "settings.joyConRightStickAxisMode"
+    static let joyConRightStickChannel = "settings.joyConRightStickChannel"
     static let gamepadMotionMode = "settings.gamepadMotionMode"
     static let gamepadMotionSensitivity = "settings.gamepadMotionSensitivity"
     static let gamepadGyroOnlyWhenAiming = "settings.gamepadGyroOnlyWhenAiming"
@@ -258,6 +265,9 @@ enum AppSettingsDefault {
     static let activeSurface = "combo"
     static let gamepadPreset = GamepadPreset.xbox.rawValue
     static let switchNativeABLayout = true
+    static let joyConLeftStickAxisMode = JoyConStickAxisMode.screenAligned.rawValue
+    static let joyConRightStickAxisMode = JoyConStickAxisMode.screenAligned.rawValue
+    static let joyConRightStickChannel = JoyConStickChannel.auto.rawValue
     static let gamepadMotionMode = GamepadMotionMode.off.rawValue
     static let gamepadMotionSensitivity = 1.0
     static let gamepadGyroOnlyWhenAiming = false
@@ -293,6 +303,9 @@ enum AppSettingsDefault {
             AppSettingsKey.activeSurface: activeSurface,
             AppSettingsKey.gamepadPreset: gamepadPreset,
             AppSettingsKey.switchNativeABLayout: switchNativeABLayout,
+            AppSettingsKey.joyConLeftStickAxisMode: joyConLeftStickAxisMode,
+            AppSettingsKey.joyConRightStickAxisMode: joyConRightStickAxisMode,
+            AppSettingsKey.joyConRightStickChannel: joyConRightStickChannel,
             AppSettingsKey.gamepadMotionMode: gamepadMotionMode,
             AppSettingsKey.gamepadMotionSensitivity: gamepadMotionSensitivity,
             AppSettingsKey.gamepadGyroOnlyWhenAiming: gamepadGyroOnlyWhenAiming,

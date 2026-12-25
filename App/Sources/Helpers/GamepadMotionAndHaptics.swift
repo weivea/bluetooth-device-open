@@ -266,20 +266,12 @@ final class GamepadMotionController: ObservableObject {
             }
 
             let rate = motion.rotationRate
-            // Map phone gyro axes into screen-relative yaw (horizontal look) & pitch (vertical look).
-            let rawYaw: Double
-            let rawPitch: Double
-            switch orientation {
-            case .landscapeRight: // Home/USB-C on right, top on left
-                rawYaw = -rate.x
-                rawPitch = -rate.y
-            case .landscapeLeft: // Home/USB-C on left, top on right
-                rawYaw = rate.x
-                rawPitch = rate.y
-            default: // Portrait
-                rawYaw = -rate.y
-                rawPitch = -rate.x
-            }
+            let motionOrientation = mappedMotionOrientation(from: orientation)
+            let (rawYaw, rawPitch) = GamepadMotionKinematics.gyroAimRawAxes(
+                rotationRateX: rate.x,
+                rotationRateY: rate.y,
+                orientation: motionOrientation
+            )
 
             let deadzone = 0.08
             let filteredX = abs(rawYaw) < deadzone ? 0 : rawYaw
@@ -296,20 +288,13 @@ final class GamepadMotionController: ObservableObject {
 
         case .tiltSteer:
             let g = motion.gravity
-            // Map phone steering roll (left/right wheel tilt) in current orientation.
-            let rawSteer: Double
-            let rawPitch: Double
-            switch orientation {
-            case .landscapeRight:
-                rawSteer = g.y
-                rawPitch = g.z
-            case .landscapeLeft:
-                rawSteer = -g.y
-                rawPitch = g.z
-            default:
-                rawSteer = g.x
-                rawPitch = g.z
-            }
+            let motionOrientation = mappedMotionOrientation(from: orientation)
+            let rawSteer = GamepadMotionKinematics.tiltSteerRawX(
+                gravityX: g.x,
+                gravityY: g.y,
+                orientation: motionOrientation
+            )
+            let rawPitch = g.z
 
             if needsCalibration {
                 neutralTiltX = rawSteer
@@ -329,6 +314,14 @@ final class GamepadMotionController: ObservableObject {
                 x: max(-1.0, min(1.0, manualLeftX + steerX)),
                 y: manualLeftY
             )
+        }
+    }
+
+    private func mappedMotionOrientation(from orientation: UIInterfaceOrientation) -> GamepadMotionOrientation {
+        switch orientation {
+        case .landscapeRight: return .landscapeRight
+        case .landscapeLeft: return .landscapeLeft
+        default: return .portrait
         }
     }
 

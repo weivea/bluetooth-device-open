@@ -19,6 +19,9 @@ struct GamepadSurfaceView: View {
 
     @AppStorage(AppSettingsKey.gamepadPreset) private var presetRaw = AppSettingsDefault.gamepadPreset
     @AppStorage(AppSettingsKey.switchNativeABLayout) private var switchNativeAB = AppSettingsDefault.switchNativeABLayout
+    @AppStorage(AppSettingsKey.joyConLeftStickAxisMode) private var joyConLeftAxisModeRaw = AppSettingsDefault.joyConLeftStickAxisMode
+    @AppStorage(AppSettingsKey.joyConRightStickAxisMode) private var joyConRightAxisModeRaw = AppSettingsDefault.joyConRightStickAxisMode
+    @AppStorage(AppSettingsKey.joyConRightStickChannel) private var joyConRightChannelRaw = AppSettingsDefault.joyConRightStickChannel
     @AppStorage(AppSettingsKey.gamepadMotionMode) private var motionModeRaw = AppSettingsDefault.gamepadMotionMode
     @AppStorage(AppSettingsKey.gamepadMotionSensitivity) private var motionSensitivity = AppSettingsDefault.gamepadMotionSensitivity
     @AppStorage(AppSettingsKey.gamepadGyroOnlyWhenAiming) private var gyroOnlyWhenAiming = AppSettingsDefault.gamepadGyroOnlyWhenAiming
@@ -50,10 +53,11 @@ struct GamepadSurfaceView: View {
     var body: some View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
+            let allowsPortrait = preset.supportsBothOrientations
             ZStack {
                 Self.shellDark.ignoresSafeArea()
 
-                if forcedPreset != nil && !isLandscape {
+                if forcedPreset != nil && !isLandscape && !allowsPortrait {
                     landscapeOnlyWaitingOverlay
                 } else {
                     Group {
@@ -63,9 +67,9 @@ struct GamepadSurfaceView: View {
                         case .nintendoSwitch:
                             switchControllerShell(size: geo.size, isLandscape: true)
                         case .joyConLeft:
-                            joyConSingleControllerShell(size: geo.size, side: .left)
+                            joyConSingleControllerShell(size: geo.size, side: .left, isLandscape: isLandscape)
                         case .joyConRight:
-                            joyConSingleControllerShell(size: geo.size, side: .right)
+                            joyConSingleControllerShell(size: geo.size, side: .right, isLandscape: isLandscape)
                         case .psp:
                             pspControllerShell(size: geo.size, isLandscape: true)
                         }
@@ -80,7 +84,7 @@ struct GamepadSurfaceView: View {
             GamepadHapticsEngine.shared.prepare()
             syncMotionConfiguration()
             if forcedPreset != nil {
-                AppOrientationDelegate.apply(landscapeOnly: true)
+                AppOrientationDelegate.apply(orientationLock: preset.supportsBothOrientations ? nil : .landscape)
             }
         }
         .onChange(of: motionModeRaw) { syncMotionConfiguration() }
@@ -783,171 +787,833 @@ struct GamepadSurfaceView: View {
         .accessibilityLabel(label)
     }
 
-    // MARK: - 2B. Standalone Horizontal Joy-Con L (Neon Blue) & Joy-Con R (Neon Red)
+    // MARK: - 2B. Standalone Joy-Con (L) [Neon Blue] & Joy-Con (R) [Neon Red] — Vertical & Horizontal 1:1 Authentic Shells
 
-    private enum SingleJoyConSide {
-        case left
-        case right
+    private static let joyConRailBlack = Color(red: 0.10, green: 0.11, blue: 0.13)
+    private static let joyConRailBevel = Color(red: 0.19, green: 0.20, blue: 0.23)
+
+    private func joyConAxisMode(for side: JoyConSide) -> JoyConStickAxisMode {
+        let raw = (side == .left) ? joyConLeftAxisModeRaw : joyConRightAxisModeRaw
+        return JoyConStickAxisMode(rawValue: raw) ?? .screenAligned
     }
 
-    private func joyConSingleControllerShell(size: CGSize, side: SingleJoyConSide) -> some View {
+    private func setJoyConAxisMode(_ mode: JoyConStickAxisMode, for side: JoyConSide) {
+        if side == .left {
+            joyConLeftAxisModeRaw = mode.rawValue
+        } else {
+            joyConRightAxisModeRaw = mode.rawValue
+        }
+        controller.resetGamepad()
+    }
+
+    private var joyConRightChannel: JoyConStickChannel {
+        JoyConStickChannel(rawValue: joyConRightChannelRaw) ?? .auto
+    }
+
+    private func joyConSingleControllerShell(size: CGSize, side: JoyConSide, isLandscape: Bool) -> some View {
+        let isLeft = (side == .left)
+        let axisMode = joyConAxisMode(for: side)
+        let usesRightStick = isLeft ? false : joyConRightChannel.resolvedUsesRightStick(side: .right, isHorizontal: isLandscape)
+
+        if isLandscape {
+            return AnyView(
+                joyConHorizontalBody(
+                    size: size,
+                    side: side,
+                    axisMode: axisMode,
+                    usesRightStick: usesRightStick
+                )
+            )
+        } else {
+            return AnyView(
+                joyConVerticalBody(
+                    size: size,
+                    side: side,
+                    axisMode: axisMode,
+                    usesRightStick: usesRightStick
+                )
+            )
+        }
+    }
+
+    /// 1:1 Authentic Horizontal Single Joy-Con:
+    /// - Joy-Con (L) = Upright Left Joy-Con rotated 90° CCW (Rail on TOP, SL left / SR right, L/ZL on left curved edge,
+    ///   vertical `−` at top-left, Left Stick left-outer, 4 directional dots with outward arrows ▲/◀/▶/▼ right-inner, Square Capture at top-right).
+    /// - Joy-Con (R) = Upright Right Joy-Con rotated 90° CW (Rail on TOP, SL left / SR right, R/ZR on right curved edge,
+    ///   Circle Home at top-left, Right Stick left-inner, ABXY rotated 90° CW [Top=Y, Left=B, Right=X, Bottom=A] right-outer, `+` at top-right).
+    private func joyConHorizontalBody(
+        size: CGSize,
+        side: JoyConSide,
+        axisMode: JoyConStickAxisMode,
+        usesRightStick: Bool
+    ) -> some View {
         let isLeft = (side == .left)
         let primaryColor = isLeft ? Self.joyConBlue : Self.joyConRed
         let gradientBottom = isLeft
             ? Color(red: 0.02, green: 0.56, blue: 0.78)
             : Color(red: 0.80, green: 0.14, blue: 0.12)
 
-        // Authentic horizontal Joy-Con face button mapping (respecting Nintendo vs PC A/B toggle).
         let topBtn: GamepadButtons = switchNativeAB ? .north : .west
         let leftBtn: GamepadButtons = switchNativeAB ? .west : .north
         let rightBtn: GamepadButtons = switchNativeAB ? .east : .south
         let bottomBtn: GamepadButtons = switchNativeAB ? .south : .east
 
         let isExpanded = size.height > 480
-        let stickSize = min(isExpanded ? 186 : 132, max(102, size.height * (isExpanded ? 0.34 : 0.37)))
-        let faceBtn = min(isExpanded ? 68 : 50, max(40, size.height * (isExpanded ? 0.13 : 0.14)))
+        let railHeight: CGFloat = isExpanded ? 46 : 38
+        let stickSize = min(isExpanded ? 176 : 126, max(98, size.height * (isExpanded ? 0.32 : 0.35)))
+        let faceBtn = min(isExpanded ? 62 : 46, max(38, size.height * (isExpanded ? 0.115 : 0.125)))
+        let thumbBtn: GamepadButtons = usesRightStick ? .rightThumb : .leftThumb
+
+        let shellShape = UnevenRoundedRectangle(
+            topLeadingRadius: 16,
+            bottomLeadingRadius: 48,
+            bottomTrailingRadius: 48,
+            topTrailingRadius: 16,
+            style: .continuous
+        )
 
         return ZStack {
-            // Iconic rounded horizontal Joy-Con shell with sleek dark rail accent across top edge
-            RoundedRectangle(cornerRadius: 42, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [primaryColor, gradientBottom],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 42, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.24), lineWidth: 1.5)
-                )
-                .padding(6)
-
-            VStack(spacing: 6) {
-                // Top rail shoulder bar: SL — System buttons (-/Capture or +/Home) — SR (cleared of top-right FAB)
-                HStack(spacing: 10) {
-                    HStack(spacing: 6) {
-                        switchShoulder("SL", button: .leftShoulder, width: 88)
-                        if isLeft {
-                            switchTriggerShoulder("ZL", isLeft: true, width: 52)
-                        }
+            // Iconic asymmetric Joy-Con silhouette: flat top rail + deep rounded bottom grip, clipped flush
+            VStack(spacing: 0) {
+                // Authentic Top Matte-Black Slide Rail: [SL] — [Subtle embossed label] — [SR] (cleared of top-right FAB)
+                ZStack {
+                    HStack(spacing: 12) {
+                        joyConRailButton("SL", button: .leftShoulder, width: isExpanded ? 116 : 94, height: railHeight - 10)
+                        Spacer(minLength: 8)
+                        joyConRailButton("SR", button: .rightShoulder, width: isExpanded ? 116 : 94, height: railHeight - 10)
+                            .padding(.trailing, 54)
                     }
+                    .padding(.horizontal, 18)
 
-                    Spacer(minLength: 6)
-
-                    HStack(spacing: 10) {
-                        if isLeft {
-                            switchSmallButton("minus", label: "-", button: .select, square: false)
-                            shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
-                        } else {
-                            switchSmallButton("plus", label: "+", button: .start, square: false)
-                            switchSmallButton("house.fill", label: "Home", button: .home, square: false)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.black.opacity(0.32)))
-
-                    Spacer(minLength: 6)
-
-                    HStack(spacing: 6) {
-                        if !isLeft {
-                            switchTriggerShoulder("ZR", isLeft: false, width: 52)
-                        }
-                        switchShoulder("SR", button: .rightShoulder, width: 88)
-                    }
-                    .padding(.trailing, 52)
+                    Text(isLeft ? "JOY-CON (L)" : "JOY-CON (R)")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(1.6)
+                        .foregroundStyle(Color.white.opacity(0.32))
+                        .allowsHitTesting(false)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 14)
+                .frame(height: railHeight)
+                .background(
+                    Self.joyConRailBlack
+                        .overlay(
+                            Rectangle()
+                                .fill(Self.joyConRailBevel)
+                                .frame(height: 1.5),
+                            alignment: .bottom
+                        )
+                )
 
-                // Main horizontal Joy-Con controls with generous bottom clearance above Home Indicator
-                HStack(alignment: .center, spacing: 14) {
-                    // Left: Primary single-Joy-Con analog stick + press-and-drag click pill (maps to Primary Left Stick + L3 so all games work out of the box)
+                // Front face + authentic outer curved edge L/ZL (Left) or R/ZR (Right)
+                ZStack {
+                    // Authentic top-left & top-right system buttons directly below the black rail
                     VStack {
+                        HStack {
+                            if isLeft {
+                                joyConMinusButton(verticalBar: true)
+                                Spacer()
+                                joyConCaptureButton
+                            } else {
+                                joyConHomeButton
+                                Spacer()
+                                joyConPlusButton
+                            }
+                        }
+                        .padding(.horizontal, isLeft ? 48 : 44)
+                        .padding(.top, 8)
+                        Spacer()
+                    }
+
+                    // Main controls row with wide flank positioning and compact option cluster floating in the center empty space
+                    let outerFlankGap = min(isExpanded ? 74 : 46, max(24, size.width * 0.052))
+                    let innerFlankGap = min(isExpanded ? 116 : 80, max(52, size.width * 0.092))
+
+                    HStack(alignment: .center, spacing: 0) {
+                        // Left Joy-Con outer curved side edge: L & ZL (former top edge rotated 90° CCW)
+                        if isLeft {
+                            VStack(spacing: 8) {
+                                joyConSideEdgeShoulder("L", button: .leftShoulder, width: 32, height: 56)
+                                joyConSideEdgeTrigger("ZL", isLeft: true, width: 32, height: 64)
+                            }
+                            .padding(.leading, 10)
+                        }
+
+                        Color.clear
+                            .frame(width: isLeft ? outerFlankGap : innerFlankGap, height: 1)
+
                         ClickableThumbstickCluster(
                             label: isLeft ? "L" : "R",
-                            clickLabel: isLeft ? "L3" : "R3",
+                            clickLabel: usesRightStick ? "R3" : "L3",
                             accent: .white,
                             pillActiveColor: .black,
                             stickSize: stickSize,
-                            pillPlacement: .top,
-                            isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                            pillPlacement: .bottom,
+                            isExternallyClicked: controller.gamepadState.buttons.contains(thumbBtn),
                             onClickChange: { pressed in
-                                controller.setGamepadButton(.leftThumb, pressed: pressed)
+                                controller.setGamepadButton(thumbBtn, pressed: pressed)
                             },
                             onStickChange: { x, y in
-                                motion.updateManualLeftStick(x: x, y: y)
+                                emitJoyConStick(x: x, y: y, side: side, isHorizontal: true, axisMode: axisMode, usesRightStick: usesRightStick)
                             }
                         )
+
+                        Spacer(minLength: 18)
+
+                        // Compact floating option cluster tucked cleanly in the center empty area
+                        joyConCenterControlCluster(
+                            side: side,
+                            isHorizontal: true,
+                            axisMode: axisMode,
+                            usesRightStick: usesRightStick
+                        )
+
+                        Spacer(minLength: 18)
+
+                        // Right-side 4 Circular Face Buttons
+                        Group {
+                            if isLeft {
+                                // Joy-Con (L) rotated 90° CCW: outward directional triangles point UP/LEFT/RIGHT/DOWN!
+                                faceDiamond(
+                                    top: ("▲", topBtn, .white),
+                                    left: ("◀", leftBtn, .white),
+                                    right: ("▶", rightBtn, .white),
+                                    bottom: ("▼", bottomBtn, .white),
+                                    buttonSize: faceBtn,
+                                    hardwareBlackCap: true
+                                )
+                            } else {
+                                // Joy-Con (R) rotated 90° CW: real physical sideways ABXY positions (Top=Y, Left=B, Right=X, Bottom=A)!
+                                faceDiamond(
+                                    top: ("Y", topBtn, .white),
+                                    left: ("B", leftBtn, .white),
+                                    right: ("X", rightBtn, .white),
+                                    bottom: ("A", bottomBtn, .white),
+                                    buttonSize: faceBtn,
+                                    hardwareBlackCap: true
+                                )
+                            }
+                        }
+
+                        Color.clear
+                            .frame(width: isLeft ? innerFlankGap : outerFlankGap, height: 1)
+
+                        // Right Joy-Con outer curved side edge: R & ZR (former top edge rotated 90° CW)
+                        if !isLeft {
+                            VStack(spacing: 8) {
+                                joyConSideEdgeShoulder("R", button: .rightShoulder, width: 32, height: 56)
+                                joyConSideEdgeTrigger("ZR", isLeft: false, width: 32, height: 64)
+                            }
+                            .padding(.trailing, 10)
+                        }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.vertical, 12)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(
+                LinearGradient(
+                    colors: [primaryColor, gradientBottom],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .clipShape(shellShape)
+            .overlay(shellShape.strokeBorder(Color.white.opacity(0.24), lineWidth: 1.5))
+            .padding(6)
+        }
+    }
 
-                    // Center: Compact dark Joy-Con control pill
-                    VStack(spacing: 8) {
-                        Text(isLeft ? "JOY-CON (L)" : "JOY-CON (R)")
-                            .font(.caption2.monospaced().weight(.bold))
-                            .tracking(1.6)
-                            .foregroundStyle(.white.opacity(0.75))
+    /// 1:1 Authentic Vertical Single Joy-Con (Portrait one-handed or dual-phone pair):
+    /// - Joy-Con (L): Curved left grip, flat right matte-black rail [SL top / 4 LEDs / SR bottom],
+    ///   ZL/L top-left shoulders, horizontal `−` top-right, Left Stick upper-center, 4-dot D-Pad lower-center,
+    ///   Square Capture bottom-right.
+    /// - Joy-Con (R): Flat left matte-black rail [SR top / 4 LEDs / SL bottom], curved right grip,
+    ///   ZR/R top shoulders (cleared of FAB), `+` top-left, X/Y/A/B upper-center, Right Stick lower-center,
+    ///   Circle Home bottom-left.
+    private func joyConVerticalBody(
+        size: CGSize,
+        side: JoyConSide,
+        axisMode: JoyConStickAxisMode,
+        usesRightStick: Bool
+    ) -> some View {
+        let isLeft = (side == .left)
+        let primaryColor = isLeft ? Self.joyConBlue : Self.joyConRed
+        let gradientBottom = isLeft
+            ? Color(red: 0.02, green: 0.56, blue: 0.78)
+            : Color(red: 0.80, green: 0.14, blue: 0.12)
 
-                        centerConsoleHUD(compact: true)
+        let topBtn: GamepadButtons = switchNativeAB ? .north : .west
+        let leftBtn: GamepadButtons = switchNativeAB ? .west : .north
+        let rightBtn: GamepadButtons = switchNativeAB ? .east : .south
+        let bottomBtn: GamepadButtons = switchNativeAB ? .south : .east
 
+        let bodyWidth = min(size.width - 20, max(286, size.height * 0.44))
+        let railWidth: CGFloat = 34
+        let stickSize = min(148, max(112, bodyWidth * 0.40))
+        let dpadSize = min(156, max(124, bodyWidth * 0.44))
+        let faceBtn = min(54, max(44, bodyWidth * 0.155))
+        let thumbBtn: GamepadButtons = usesRightStick ? .rightThumb : .leftThumb
+
+        let shellShape = UnevenRoundedRectangle(
+            topLeadingRadius: isLeft ? 54 : 14,
+            bottomLeadingRadius: isLeft ? 54 : 14,
+            bottomTrailingRadius: isLeft ? 14 : 54,
+            topTrailingRadius: isLeft ? 14 : 54,
+            style: .continuous
+        )
+
+        let railView = VStack(spacing: 12) {
+            Spacer(minLength: 44)
+            // Authentic real hardware rail order:
+            // Joy-Con (L) right rail: SL top, SR bottom.
+            // Joy-Con (R) left rail:  SR top, SL bottom (becomes SL left / SR right when rotated 90° CW!).
+            if isLeft {
+                joyConRailButton("SL", button: .leftShoulder, width: railWidth - 6, height: 76)
+            } else {
+                joyConRailButton("SR", button: .rightShoulder, width: railWidth - 6, height: 76)
+            }
+
+            Spacer(minLength: 24)
+
+            if isLeft {
+                joyConRailButton("SR", button: .rightShoulder, width: railWidth - 6, height: 76)
+            } else {
+                joyConRailButton("SL", button: .leftShoulder, width: railWidth - 6, height: 76)
+            }
+            Spacer(minLength: 44)
+        }
+        .frame(width: railWidth)
+        .background(
+            Self.joyConRailBlack
+                .overlay(
+                    Rectangle()
+                        .fill(Self.joyConRailBevel)
+                        .frame(width: 1.5),
+                    alignment: isLeft ? .leading : .trailing
+                )
+        )
+
+        let faceColumn = VStack(spacing: 10) {
+            // Top curved outer shoulder triggers (cleared of top-right floating FAB)
+            HStack(spacing: 8) {
+                if isLeft {
+                    switchTriggerShoulder("ZL", isLeft: true, width: 68)
+                    switchShoulder("L", button: .leftShoulder, width: 64)
+                    Spacer(minLength: 8)
+                } else {
+                    Spacer(minLength: 4)
+                    switchShoulder("R", button: .rightShoulder, width: 60)
+                    switchTriggerShoulder("ZR", isLeft: false, width: 64)
+                    Spacer(minLength: 46)
+                }
+            }
+            .padding(.top, 14)
+            .padding(.horizontal, 14)
+
+            // Upper inner system button: Joy-Con L has horizontal `−` top-right; Joy-Con R has `+` top-left
+            HStack {
+                if isLeft {
+                    Spacer()
+                    joyConMinusButton(verticalBar: false)
+                } else {
+                    joyConPlusButton
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 14)
+
+            Color.clear.frame(height: 10)
+
+            // Authentic Joy-Con vertical order with compact option cluster floating cleanly in the center gap:
+            // Joy-Con (L): Stick on TOP, options in middle gap, 4-dot D-Pad on BOTTOM
+            // Joy-Con (R): X/Y/A/B on TOP, options in middle gap, Stick on BOTTOM
+            if isLeft {
+                ClickableThumbstickCluster(
+                    label: "L",
+                    clickLabel: "L3",
+                    accent: .white,
+                    pillActiveColor: .black,
+                    stickSize: stickSize,
+                    pillPlacement: .bottom,
+                    isExternallyClicked: controller.gamepadState.buttons.contains(.leftThumb),
+                    onClickChange: { pressed in
+                        controller.setGamepadButton(.leftThumb, pressed: pressed)
+                    },
+                    onStickChange: { x, y in
+                        emitJoyConStick(x: x, y: y, side: .left, isHorizontal: false, axisMode: axisMode, usesRightStick: false)
+                    }
+                )
+
+                Spacer(minLength: 12)
+
+                joyConCenterControlCluster(
+                    side: .left,
+                    isHorizontal: false,
+                    axisMode: axisMode,
+                    usesRightStick: false
+                )
+
+                Spacer(minLength: 12)
+
+                DPadControl(activeDirection: controller.gamepadState.hat, accent: .white, style: .joyConDots) { dir in
+                    controller.setGamepadHat(dir)
+                }
+                .frame(width: dpadSize, height: dpadSize)
+            } else {
+                faceDiamond(
+                    top: ("X", topBtn, .white),
+                    left: ("Y", leftBtn, .white),
+                    right: ("A", rightBtn, .white),
+                    bottom: ("B", bottomBtn, .white),
+                    buttonSize: faceBtn,
+                    hardwareBlackCap: true
+                )
+
+                Spacer(minLength: 12)
+
+                joyConCenterControlCluster(
+                    side: .right,
+                    isHorizontal: false,
+                    axisMode: axisMode,
+                    usesRightStick: usesRightStick
+                )
+
+                Spacer(minLength: 12)
+
+                ClickableThumbstickCluster(
+                    label: "R",
+                    clickLabel: usesRightStick ? "R3" : "L3",
+                    accent: .white,
+                    pillActiveColor: .black,
+                    stickSize: stickSize,
+                    pillPlacement: .bottom,
+                    isExternallyClicked: controller.gamepadState.buttons.contains(thumbBtn),
+                    onClickChange: { pressed in
+                        controller.setGamepadButton(thumbBtn, pressed: pressed)
+                    },
+                    onStickChange: { x, y in
+                        emitJoyConStick(x: x, y: y, side: .right, isHorizontal: false, axisMode: axisMode, usesRightStick: usesRightStick)
+                    }
+                )
+            }
+
+            Color.clear.frame(height: 10)
+
+            // Lower inner system button: Joy-Con L has Square Capture bottom-right; Joy-Con R has Circle Home bottom-left
+            HStack {
+                if isLeft {
+                    Spacer()
+                    joyConCaptureButton
+                } else {
+                    joyConHomeButton
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        return HStack(spacing: 0) {
+            if !isLeft { railView }
+            faceColumn
+            if isLeft { railView }
+        }
+        .background(
+            LinearGradient(
+                colors: [primaryColor, gradientBottom],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(shellShape)
+        .overlay(shellShape.strokeBorder(Color.white.opacity(0.24), lineWidth: 1.5))
+        .frame(width: bodyWidth)
+        .frame(maxHeight: .infinity)
+        .padding(.top, 8)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func emitJoyConStick(
+        x: Double,
+        y: Double,
+        side: JoyConSide,
+        isHorizontal: Bool,
+        axisMode: JoyConStickAxisMode,
+        usesRightStick: Bool
+    ) {
+        let mapped = axisMode.transform(x: x, y: y, side: side, isHorizontal: isHorizontal)
+        if usesRightStick {
+            motion.updateManualRightStick(x: mapped.x, y: mapped.y)
+        } else {
+            motion.updateManualLeftStick(x: mapped.x, y: mapped.y)
+        }
+    }
+
+    /// Compact 2-row frosted control cluster placed directly inside the center empty space
+    /// between the stick and face/directional buttons (keeping left/right thumb zones wide apart
+    /// and leaving the bottom edge clear of the Home Indicator).
+    private func joyConCenterControlCluster(
+        side: JoyConSide,
+        isHorizontal: Bool,
+        axisMode: JoyConStickAxisMode,
+        usesRightStick: Bool
+    ) -> some View {
+        let isLeft = (side == .left)
+        return VStack(spacing: 7) {
+            // Row 1: Preset switcher + Stick Axis Mode
+            HStack(spacing: 6) {
+                if forcedPreset != nil, let onSelectPreset, !availablePresets.isEmpty {
+                    Menu {
+                        ForEach(availablePresets) { panel in
+                            Button {
+                                HapticFeedback.selection()
+                                onSelectPreset(panel.id)
+                            } label: {
+                                if panel.id == activePresetID {
+                                    Label(panel.name, systemImage: "checkmark")
+                                } else {
+                                    Label(panel.name, systemImage: panel.systemImage)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(isLeft ? "Joy-Con L" : "Joy-Con R")
+                                .font(.caption2.weight(.bold))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                        .foregroundStyle(.white)
+                    }
+                }
+
+                Menu {
+                    ForEach(JoyConStickAxisMode.allCases, id: \.self) { mode in
                         Button {
-                            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.8, intensity: 0.6)
-                            controller.resetGamepad()
-                            switchNativeAB.toggle()
+                            HapticFeedback.selection()
+                            setJoyConAxisMode(mode, for: side)
                         } label: {
-                            Label(
-                                switchNativeAB ? "右 A 确认" : "下 B 确认",
-                                systemImage: "arrow.left.arrow.right"
-                            )
+                            if mode == axisMode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                            .font(.system(size: 9, weight: .bold))
+                        Text(axisMode.shortLabel)
                             .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 10)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule().fill(
+                            axisMode == .screenAligned
+                                ? Color.white.opacity(0.14)
+                                : Color.orange.opacity(0.75)
+                        )
+                    )
+                    .foregroundStyle(.white)
+                }
+            }
+
+            // Row 2: [Joy-Con R stick channel] + Motion + Rumble + [Confirm button swap]
+            HStack(spacing: 6) {
+                if !isLeft {
+                    Menu {
+                        ForEach(JoyConStickChannel.allCases, id: \.self) { channel in
+                            Button {
+                                HapticFeedback.selection()
+                                joyConRightChannelRaw = channel.rawValue
+                                controller.resetGamepad()
+                            } label: {
+                                if channel == joyConRightChannel {
+                                    Label(channel.title, systemImage: "checkmark")
+                                } else {
+                                    Text(channel.title)
+                                }
+                            }
+                        }
+                    } label: {
+                        Text(usesRightStick ? "输出:RS" : "输出:LS")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 5)
                             .background(Capsule().fill(Color.white.opacity(0.14)))
-                            .foregroundStyle(.white.opacity(0.95))
-                        }
-                        .buttonStyle(.plain)
+                            .foregroundStyle(.white)
                     }
-                    .padding(12)
-                    .frame(width: min(210, size.width * 0.28))
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color.black.opacity(0.45))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
-                            )
-                    )
-
-                    // Right: Authentic 4 circular Joy-Con face buttons
-                    VStack {
-                        if isLeft {
-                            faceDiamond(
-                                top: ("▶", topBtn, .white),
-                                left: ("▲", leftBtn, .white),
-                                right: ("▼", rightBtn, .white),
-                                bottom: ("◀", bottomBtn, .white),
-                                buttonSize: faceBtn,
-                                hardwareBlackCap: true
-                            )
-                        } else {
-                            faceDiamond(
-                                top: ("X", topBtn, .white),
-                                left: ("Y", leftBtn, .white),
-                                right: ("A", rightBtn, .white),
-                                bottom: ("B", bottomBtn, .white),
-                                buttonSize: faceBtn,
-                                hardwareBlackCap: true
-                            )
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 24)
+
+                Button {
+                    HapticFeedback.selection()
+                    let modes = GamepadMotionMode.allCases
+                    if let idx = modes.firstIndex(of: motionMode) {
+                        motionModeRaw = modes[(idx + 1) % modes.count].rawValue
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "gyroscope")
+                            .font(.caption2.weight(.bold))
+                        if motionMode != .off {
+                            Text(motionMode.shortLabel)
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule().fill(motionMode == .off ? Color.white.opacity(0.12) : Color.accentColor.opacity(0.75))
+                    )
+                    .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(motionMode.shortLabel)
+
+                Button {
+                    rumbleEnabled.toggle()
+                    if rumbleEnabled { GamepadHapticsEngine.shared.playTestRumble() }
+                } label: {
+                    Image(systemName: rumbleEnabled ? "iphone.radiowaves.left.and.right" : "bell.slash")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule().fill(rumbleEnabled ? Self.xboxGreen.opacity(0.45) : Color.white.opacity(0.12))
+                        )
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                if isHorizontal || !isLeft {
+                    Button {
+                        GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.8, intensity: 0.6)
+                        controller.resetGamepad()
+                        switchNativeAB.toggle()
+                    } label: {
+                        Text(switchNativeAB ? "右确认" : "下确认")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(0.42))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                )
+        )
+    }
+
+    // MARK: - Authentic Joy-Con Hardware Micro-Components
+
+    private func joyConRailButton(_ title: String, button: GamepadButtons, width: CGFloat, height: CGFloat) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.82, intensity: 0.68) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isPressed ? Color.white : Color(red: 0.21, green: 0.22, blue: 0.26))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(isPressed ? Color.white : Color.white.opacity(0.18), lineWidth: 1)
+                )
+                .overlay {
+                    Text(title)
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(isPressed ? .black : Color.white.opacity(0.92))
+                }
+        }
+        .frame(width: width, height: height)
+    }
+
+    private func joyConSideEdgeShoulder(_ title: String, button: GamepadButtons, width: CGFloat, height: CGFloat) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(button)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.78, intensity: 0.65) }
+                controller.setGamepadButton(button, pressed: pressed)
+            }
+        ) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isPressed ? Color.white : Color.black.opacity(0.68))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                )
+                .overlay {
+                    Text(title)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(isPressed ? .black : .white)
+                }
+        }
+        .frame(width: width, height: height)
+    }
+
+    private func joyConSideEdgeTrigger(_ title: String, isLeft: Bool, width: CGFloat, height: CGFloat) -> some View {
+        let isPressed = isLeft ? controller.gamepadState.isLeftTriggerPressed : controller.gamepadState.isRightTriggerPressed
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.65, intensity: 0.72) }
+                if isLeft {
+                    controller.setLeftTrigger(pressed ? 1.0 : 0.0)
+                } else {
+                    controller.setRightTrigger(pressed ? 1.0 : 0.0)
+                }
+            }
+        ) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isPressed ? Color.white : Color.black.opacity(0.68))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                )
+                .overlay {
+                    Text(title)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(isPressed ? .black : .white)
+                }
+        }
+        .frame(width: width, height: height)
+    }
+
+    /// Authentic matte-black `−` bar (horizontal in upright Joy-Con L; rotated vertical in 90° CCW horizontal Joy-Con L).
+    private func joyConMinusButton(verticalBar: Bool) -> some View {
+        let isPressed = controller.gamepadState.buttons.contains(.select)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadButton(.select, pressed: pressed)
+            }
+        ) {
+            ZStack {
+                Color.clear
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .fill(isPressed ? Color.white : Color(red: 0.11, green: 0.12, blue: 0.14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.9)
+                    )
+                    .shadow(color: .black.opacity(0.38), radius: 2, y: 1)
+                    .frame(width: verticalBar ? 7.5 : 22, height: verticalBar ? 22 : 7.5)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityLabel("-")
+    }
+
+    /// Authentic matte-black `+` cross button on Joy-Con (R).
+    private var joyConPlusButton: some View {
+        let isPressed = controller.gamepadState.buttons.contains(.start)
+        let fill = isPressed ? Color.white : Color(red: 0.11, green: 0.12, blue: 0.14)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadButton(.start, pressed: pressed)
+            }
+        ) {
+            ZStack {
+                Color.clear
+                ZStack {
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(fill)
+                        .frame(width: 22, height: 7.5)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(fill)
+                        .frame(width: 7.5, height: 22)
+                }
+                .shadow(color: .black.opacity(0.42), radius: 2, y: 1)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityLabel("+")
+    }
+
+    /// Authentic square matte-black Capture button with inset circle on Joy-Con (L).
+    private var joyConCaptureButton: some View {
+        let isPressed = controller.gamepadState.sharePressed
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadShare(pressed: pressed)
+            }
+        ) {
+            ZStack {
+                Color.clear
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isPressed ? Color.white : Color(red: 0.11, green: 0.12, blue: 0.14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
+                    )
+                    .overlay {
+                        Circle()
+                            .strokeBorder(isPressed ? Color.black.opacity(0.65) : Color.white.opacity(0.55), lineWidth: 1.5)
+                            .frame(width: 12, height: 12)
+                    }
+                    .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                    .frame(width: 28, height: 28)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityLabel("截图")
+    }
+
+    /// Authentic circular HOME button with metallic light-grey bezel ring on Joy-Con (R).
+    private var joyConHomeButton: some View {
+        let isPressed = controller.gamepadState.buttons.contains(.home)
+        return MultiTouchPadButton(
+            isPressed: isPressed,
+            onPressChange: { pressed in
+                if pressed { GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.55) }
+                controller.setGamepadButton(.home, pressed: pressed)
+            }
+        ) {
+            ZStack {
+                Color.clear
+                Circle()
+                    .fill(Color(white: 0.68))
+                    .frame(width: 30, height: 30)
+                    .shadow(color: .black.opacity(0.42), radius: 2, y: 1)
+                    .overlay {
+                        Circle()
+                            .fill(isPressed ? Color.white : Color(red: 0.11, green: 0.12, blue: 0.14))
+                            .frame(width: 24, height: 24)
+                            .overlay {
+                                Image(systemName: "house.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(isPressed ? .black : .white)
+                            }
+                    }
+            }
+        }
+        .frame(width: 36, height: 36)
+        .accessibilityLabel("Home")
     }
 
     // MARK: - 3. PSP-3000 Piano-Black & Silver Physical Shell

@@ -74,8 +74,8 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
         case .androidTVRemote: return "客厅大十字 · 音量"
         case .gamepadXbox: return "Series X|S · 横屏"
         case .gamepadSwitch: return "双 Joy-Con · 横屏"
-        case .gamepadJoyConLeft: return "左单柄蓝 · 横屏"
-        case .gamepadJoyConRight: return "右单柄红 · 横屏"
+        case .gamepadJoyConLeft: return "左单柄蓝 · 横竖"
+        case .gamepadJoyConRight: return "右单柄红 · 横竖"
         case .gamepadPSP: return "PSP-3000 · 横屏"
         }
     }

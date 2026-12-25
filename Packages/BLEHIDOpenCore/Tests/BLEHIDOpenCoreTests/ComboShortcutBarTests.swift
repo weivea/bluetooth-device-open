@@ -312,8 +312,8 @@ struct ComboShortcutBarTests {
 
             #expect(xbox.fullScreenGamepadConsole == .xboxController && xbox.requiresLandscapeOnly)
             #expect(nintendo.fullScreenGamepadConsole == .switchJoyConController && nintendo.requiresLandscapeOnly)
-            #expect(joyConL.fullScreenGamepadConsole == .joyConLeftController && joyConL.requiresLandscapeOnly)
-            #expect(joyConR.fullScreenGamepadConsole == .joyConRightController && joyConR.requiresLandscapeOnly)
+            #expect(joyConL.fullScreenGamepadConsole == .joyConLeftController && joyConL.supportsFlexibleOrientation && !joyConL.requiresLandscapeOnly)
+            #expect(joyConR.fullScreenGamepadConsole == .joyConRightController && joyConR.supportsFlexibleOrientation && !joyConR.requiresLandscapeOnly)
             #expect(psp.fullScreenGamepadConsole == .pspController && psp.requiresLandscapeOnly)
 
             for preset in [combo, comboLand, air, airLand, media] {

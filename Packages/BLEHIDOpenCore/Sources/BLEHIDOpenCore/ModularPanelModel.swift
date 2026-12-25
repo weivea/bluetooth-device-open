@@ -199,9 +199,18 @@ public enum ModularGamepadWidget: String, CaseIterable, Codable, Hashable, Senda
         switch self {
         case .xboxController: return "全屏横屏 · Xbox Series X|S"
         case .switchJoyConController: return "全屏横屏 · 双 Joy-Con"
-        case .joyConLeftController: return "全屏横屏 · 单左 Joy-Con 蓝"
-        case .joyConRightController: return "全屏横屏 · 单右 Joy-Con 红"
+        case .joyConLeftController: return "横竖双态 · 左单柄（电光蓝）"
+        case .joyConRightController: return "横竖双态 · 右单柄（电光红）"
         case .pspController: return "全屏横屏 · PSP 经典掌机"
+        }
+    }
+
+    public var supportsBothOrientations: Bool {
+        switch self {
+        case .joyConLeftController, .joyConRightController:
+            return true
+        case .xboxController, .switchJoyConController, .pspController:
+            return false
         }
     }
 
@@ -832,6 +841,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         fullScreenGamepadConsole != nil
     }
 
+    public var supportsFlexibleOrientation: Bool {
+        fullScreenGamepadConsole?.supportsBothOrientations ?? false
+    }
+
     public var effectiveOrientationLock: ModularPanelOrientation {
         if fullScreenGamepadConsole != nil {
             return .landscape
@@ -839,8 +852,12 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         return lockedOrientation ?? .portrait
     }
 
+    public var enforcedOrientationLock: ModularPanelOrientation? {
+        supportsFlexibleOrientation ? nil : effectiveOrientationLock
+    }
+
     public var requiresLandscapeOnly: Bool {
-        effectiveOrientationLock == .landscape
+        enforcedOrientationLock == .landscape
     }
 
     public var hasTrackpadWidget: Bool {

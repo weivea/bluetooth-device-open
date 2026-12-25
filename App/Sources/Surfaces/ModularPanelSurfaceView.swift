@@ -326,7 +326,7 @@ struct ModularPanelSurfaceView: View {
             .onChange(of: currentPreset.requiresAirMouseSensor) { _, _ in
                 syncAirMouseLifecycle()
             }
-            .onChange(of: currentPreset.effectiveOrientationLock) { _, _ in
+            .onChange(of: currentPreset.enforcedOrientationLock) { _, _ in
                 syncOrientationLock()
             }
             .onChange(of: panelStore.activeScreenClass) { _, _ in
@@ -2030,7 +2030,7 @@ struct ModularPanelSurfaceView: View {
     }
 
     private func syncOrientationLock() {
-        AppOrientationDelegate.apply(orientationLock: currentPreset.effectiveOrientationLock)
+        AppOrientationDelegate.apply(orientationLock: currentPreset.enforcedOrientationLock)
     }
 
     private func gamepadPreset(for console: ModularGamepadWidget) -> GamepadPreset {
