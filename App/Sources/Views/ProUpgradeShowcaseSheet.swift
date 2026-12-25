@@ -199,13 +199,13 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var audioBridgeSlide: some View {
         showcaseCard(
-            badge: "全双工无线耳麦 · 灵动岛",
+            badge: "Opus 160k · 免驱动听音 · 灵动岛",
             title: "手机与 AirPods 变身电脑耳麦",
             subtitle: "无需频繁在电脑和手机间来回切换蓝牙耳机，电脑声音直传手机耳机，手机麦克风反向回传开会语音。",
             accent: .teal,
             bullets: [
-                ("headphones", "全双工音频桥接：听电脑声音 + 手机麦克风拾音一步到位"),
-                ("waveform.circle.fill", "支持后台保活与灵动岛实时显示音频输入/输出状态"),
+                ("headphones", "全双工耳麦桥接 + 免装驱动 Process Tap 听音 + Opus 160kbps 省流抗抖"),
+                ("waveform.circle.fill", "支持自适应抗抖动缓冲、后台保活与灵动岛实时状态指示"),
                 ("mic.slash.fill", "一键麦克风静音，手机端即刻调控电脑听感")
             ]
         ) {
@@ -247,14 +247,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var clipboardAndMediaSlide: some View {
         showcaseCard(
-            badge: "跨设备生产力套件",
-            title: "剪贴板 · 拍照 OCR · 文件秒传",
-            subtitle: "把 iPhone 摄像头、扫描仪、录音机与相册直接变成电脑桌面的无线扩展模块。",
+            badge: "跨设备演示与生产力套件",
+            title: "激光笔批注 · 应用感知 · 双向传文件",
+            subtitle: "把 iPhone 升级为电脑的演示激光笔、实时桌面矢量批注白板、应用联动副屏与双向隔空传输中心。",
             accent: .purple,
             bullets: [
-                ("arrow.up.arrow.down.square.fill", "手机 ⇄ 电脑一键发/取剪贴板，支持避让 iCloud 接力防重复"),
-                ("text.viewfinder", "拍照直贴光标、高清扫描文档与离线 OCR 识字直输"),
-                ("folder.fill", "录音直传 m4a、相册照片/视频与任意大文件局域网秒传")
+                ("flashlight.on.fill", "全屏演示激光点、可滑调聚光灯与实时桌面 10× 缩放矢量屏幕批注"),
+                ("app.badge.checkmark.fill", "应用感知自动切换控制面板，配合电脑前台窗口瞬切预设"),
+                ("tray.and.arrow.down.fill", "Mac 菜单栏拖文件秒传手机收件箱，支持双向剪贴板、拍照 OCR 与录音")
             ]
         ) {
             ZStack {
@@ -267,10 +267,10 @@ struct ProUpgradeShowcaseSheet: View {
                         )
                     )
                 HStack(spacing: 10) {
-                    miniFeaturePill(icon: "arrow.up.doc.fill", label: "剪贴板", color: .purple)
-                    miniFeaturePill(icon: "camera.viewfinder", label: "拍照直贴", color: .indigo)
-                    miniFeaturePill(icon: "text.viewfinder", label: "OCR 识字", color: .blue)
-                    miniFeaturePill(icon: "mic.fill", label: "录音传电脑", color: .pink)
+                    miniFeaturePill(icon: "flashlight.on.fill", label: "激光批注", color: .red)
+                    miniFeaturePill(icon: "app.badge.checkmark.fill", label: "应用感知", color: .blue)
+                    miniFeaturePill(icon: "tray.and.arrow.down.fill", label: "双向传文件", color: .purple)
+                    miniFeaturePill(icon: "text.viewfinder", label: "OCR 识字", color: .indigo)
                 }
                 .padding(.horizontal, 12)
             }
@@ -308,15 +308,19 @@ struct ProUpgradeShowcaseSheet: View {
                     Divider()
                     comparisonRow("Xbox / Switch / Joy-Con / PSP 手柄", open: "✓", pro: "✓")
                     Divider()
-                    comparisonRow("全组件自定义面板与 iPad/Duo 适配", open: "✓", pro: "✓")
+                    comparisonRow("全组件自定义面板 / Taptic 旋钮 / iPad 适配", open: "✓", pro: "✓")
                     Divider()
                     comparisonRow("120Hz 原生触控板 & 飞鼠边缘校准", open: "—", pro: "★ 专属")
                     Divider()
                     comparisonRow("中文输入法 & 语音听写毫秒直输", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("无线耳机与麦克风桥接 + 灵动岛", open: "—", pro: "★ 专属")
+                    comparisonRow("演示激光笔 / 聚光灯 & 实时桌面矢量批注", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("剪贴板互传 / 拍照 OCR / 录音文件传电脑", open: "—", pro: "★ 专属")
+                    comparisonRow("应用感知自动切换面板", open: "—", pro: "★ 专属")
+                    Divider()
+                    comparisonRow("无线耳麦（Opus / 免驱动听音）+ 灵动岛", open: "—", pro: "★ 专属")
+                    Divider()
+                    comparisonRow("双向剪贴板 / 拍照 OCR / 菜单栏拖拽传文件", open: "—", pro: "★ 专属")
                 }
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Self.proGold.opacity(0.32), lineWidth: 1))

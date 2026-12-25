@@ -20,13 +20,14 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
   - `Sources/BLEHIDOpenCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
   - `Sources/BLEHIDOpenCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
   - `Sources/BLEHIDOpenCore/Motion/`: `AirMouseProcessor.swift`, `GamepadMotionProcessor.swift`.
-  - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
+  - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `HIDHoldAction.swift`, `DialDetentAccumulator.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
   - `Tests/BLEHIDOpenCoreTests/`: Swift Testing unit test suite.
 - `App/`: Pure-BLE iOS SwiftUI app generated from `project.yml` via XcodeGen (`BluetoothDevicesOpen`):
   - `Sources/AppSettings.swift`: Per-host metadata & persisted settings.
+  - `Sources/Helpers/`: `AirMouseMotionController`, `DirectKeyboardResponder`, `GamepadMotionAndHaptics`, `HapticFeedback`, `TapticDialView`.
   - `Sources/Workspace/`: `RemoteWorkspaceView`, `FloatingOverlayLayer`, `ControlCenterSheet`, `ControlSurface`.
   - `Sources/Surfaces/`: `ModularPanelSurfaceView`, `ComboSurfaceView`, `AirMouseSurfaceView`, `FullKeyboardOverlayView`, `PhysicalKeyboardView`, `MediaPresenterSurfaceView`, `GamepadSurfaceView`, `ComboShortcutCustomizationViews`.
-  - `Sources/Views/`: `DevicesView`, `SettingsView`, `ConnectionBanner`.
+  - `Sources/Views/`: `DevicesView`, `SettingsView`, `ConnectionBanner`, `ProUpgradeShowcaseSheet`, `WindowsKeepAliveGuideSheet`.
 - `WindowsCompanion/`: Windows 10 2004+ `.NET 8` tray helper (`BTDevicesCompanion.Core`, WinForms `BTDevicesCompanion`, xUnit `BTDevicesCompanion.Tests`) for `cfgmgr32` phantom-HID detection, isolated `--revive-id` WinRT GATT uncached revival, and Reverse-BLE wakeup beacon (`7E57C0DE-...0099`).
 - `docs/platform-compatibility.md`: Packet-level verified Windows, Android (ColorOS 14), iPadOS, macOS, and CoreBluetooth issues & workarounds.
 - `.github/instructions/ble-hid-invariants.instructions.md`: Mandatory BLE HOGP invariants.
@@ -55,4 +56,5 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
 
 - Keep this repository **100% pure BLE HID + Windows BLE helper**: do not introduce LAN/USB/AWDL companion networking, audio bridges, camera/microphone permissions, Live Activities, or `UIBackgroundModes`.
 - Keep pure protocol/state-machine logic inside `Packages/BLEHIDOpenCore` so it remains unit-testable with `swift test` on macOS.
+- **Documentation Sync (Mandatory after every feature or behavioral change)**: After completing any feature, protocol update, or verified platform-compatibility fix, update the directly affected documentation before finishing (`README.md`, `AGENTS.md`, `docs/platform-compatibility.md`, `.github/instructions/ble-hid-invariants.instructions.md`, `WindowsCompanion/README.md`).
 - Keep Swift identifiers/comments in English, user-facing UI strings in Simplified Chinese (`zh-Hans`), and commit messages in Conventional Commit format.

@@ -18,4 +18,9 @@ This is **BT 外设 Open** (`io.github.weivea.bluetooth-devices-open`, `Bluetoot
 2. **Xcode project sync**: `BluetoothDevicesOpen.xcodeproj` is generated from `project.yml` via `./scripts/generate.sh`.
 3. **Scope guard**: Keep `App/Info.plist` foreground-only with Bluetooth permission only (no `UIBackgroundModes`, Camera, Microphone, Local Network, or Live Activities).
 4. **Never regress one OS while fixing another**: Verify against `.github/instructions/ble-hid-invariants.instructions.md`.
-5. **Language**: Swift identifiers/comments in English, user-facing UI strings in Simplified Chinese (`zh-Hans`), commits in Conventional Commit format.
+5. **Keep documentation in sync after every feature or behavioral change (Mandatory)**: Before concluding any feature implementation, protocol adjustment, or platform compatibility fix, update the directly affected documentation to match factual code behavior:
+   - User-facing features / repo tree / quick start / Pro comparison → `README.md`
+   - Agent repo layout / build & test commands / conventions → `AGENTS.md`
+   - Cross-platform BLE/OS quirks, workarounds, and verified hardware findings → `docs/platform-compatibility.md` & `.github/instructions/ble-hid-invariants.instructions.md`
+   - Windows helper usage, CLI flags, and revival behavior → `WindowsCompanion/README.md`
+6. **Language**: Swift identifiers/comments in English, user-facing UI strings in Simplified Chinese (`zh-Hans`), commits in Conventional Commit format.

@@ -1308,6 +1308,9 @@ struct ModularPanelSurfaceView: View {
         case .airMouseRadar:
             unifiedAirMouseControlModule(preset: preset, pixelHeight: pixelHeight)
 
+        case .tapticDial:
+            TapticDialView(deviceType: deviceType)
+
         case .mouseLeft:
             AirMousePhysicalButton(
                 title: "左键",
@@ -2453,9 +2456,14 @@ private struct ModularComponentPickerSheet: View {
                     .lineLimit(1)
 
                 if item.defaultColSpan > 1 || item.defaultRowSpan > 1 {
-                    Text("默认 \(item.defaultColSpan)×\(item.defaultRowSpan)")
+                    let hasMinConstraint = item.minColSpan > 1 || item.minRowSpan > 1
+                    Text(hasMinConstraint
+                         ? "最小 \(item.minColSpan)×\(item.minRowSpan) · 默认 \(item.defaultColSpan)×\(item.defaultRowSpan)"
+                         : "默认 \(item.defaultColSpan)×\(item.defaultRowSpan)")
                         .font(.system(size: 9, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             .padding(.horizontal, 6)

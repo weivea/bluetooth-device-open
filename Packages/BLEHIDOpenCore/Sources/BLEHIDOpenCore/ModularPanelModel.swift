@@ -6,6 +6,7 @@ import Foundation
 public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, Sendable {
     case trackpad
     case airMouseRadar
+    case tapticDial
     case mouseLeft
     case mouseMiddleWheel
     case mouseRight
@@ -13,13 +14,14 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
     public var minColSpan: Int {
         switch self {
         case .trackpad, .airMouseRadar: return 3
+        case .tapticDial: return 2
         default: return 1
         }
     }
 
     public var minRowSpan: Int {
         switch self {
-        case .trackpad: return 2
+        case .trackpad, .tapticDial: return 2
         case .airMouseRadar: return 3
         default: return 1
         }
@@ -28,7 +30,7 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
     public var defaultColSpan: Int {
         switch self {
         case .trackpad, .airMouseRadar: return 5
-        case .mouseLeft, .mouseRight: return 2
+        case .tapticDial, .mouseLeft, .mouseRight: return 2
         default: return 1
         }
     }
@@ -37,6 +39,7 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
         switch self {
         case .trackpad: return 5
         case .airMouseRadar: return 4
+        case .tapticDial: return 2
         case .mouseLeft, .mouseMiddleWheel, .mouseRight: return 1
         }
     }
@@ -45,6 +48,7 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
         switch self {
         case .trackpad: return "多指触控板"
         case .airMouseRadar: return "空中飞鼠"
+        case .tapticDial: return "Taptic 旋钮"
         case .mouseLeft: return "鼠标左键"
         case .mouseMiddleWheel: return "中键滚轮"
         case .mouseRight: return "鼠标右键"
@@ -55,6 +59,7 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
         switch self {
         case .trackpad: return "滚动/缩放/手势"
         case .airMouseRadar: return "陀螺仪+四向滑板+控制栏"
+        case .tapticDial: return "机械棘轮 · 滚动/音量/缩放/帧进"
         case .mouseLeft: return "纯物理按下/抬起"
         case .mouseMiddleWheel: return "惯性滚轮+中键"
         case .mouseRight: return "纯物理按下/抬起"
@@ -65,6 +70,7 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
         switch self {
         case .trackpad: return "hand.point.up.left.and.text"
         case .airMouseRadar: return "scope"
+        case .tapticDial: return "dial.high.fill"
         case .mouseLeft: return "cursorarrow.click"
         case .mouseMiddleWheel: return "scroll"
         case .mouseRight: return "cursorarrow.click.2"

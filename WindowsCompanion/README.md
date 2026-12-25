@@ -73,6 +73,6 @@ dotnet WindowsCompanion\src\BTDevicesCompanion\bin\Release\net8.0-windows10.0.19
 - **双通道唤醒与抢占**：
   - **反向 BLE 信标（优先）**：仅在启用自动重连、蓝牙适配器支持 BLE Peripheral Role 且存在待唤醒设备时，通过 `GattServiceProvider` 广播 `7E57C0DE-1812-4A4B-9C5D-B7D3E1000099` / `7E57C0DE-1812-4A4B-9C5D-B7D3E100009A`（`ReadProtectionLevel.Plain`，回复 `0x01`），绕过 iOS RPA 轮换与适配器 Resolving List 限制；设备全部在线后自动静默。
   - **前向 `0x1812` 监听（兜底）**：反向信标活跃时默认退让 `1.5s`，反向触发到达时立即抢占取消卡住的前向子进程；前向超时立即退避 `60s` 且不阻塞反向与手动触发；唤醒成功后进入 `8s` 静默稳定期。
-- **隔离子进程执行**：唤醒前暂停扫描并等待 `300ms`（反向 `100ms`）射频稳定，随后拉起隐藏 `--revive-id` 子进程执行 `BluetoothLEDevice.FromIdAsync` + `GetGattServicesAsync(BluetoothCacheMode.Uncached)`，单阶段 `15s` 超时取消、父进程 `18s` 强杀进程树兜底，绝不让 WinRT 阻塞拖死主托盘进程。
+- **隔离子进程执行**：唤醒前暂停扫描并等待 `300ms`（反向 `100ms`）射频稳定，随后拉起隐藏 `--revive-id` 子进程执行 `BluetoothLEDevice.FromIdAsync` + `GetGattServicesAsync(BluetoothCacheMode.Uncached)`，单阶段 `15s` 超时取消、父进程 `18s` 强杀进程树兜底，绝不让 WinRT 阻塞拖死主托盘进程。`BleAdvertisementMonitor` 启停生命周期严格串行化，若 WinRT 在 `Stopping` 态僵死超 `1500ms` 会自动重建 Watcher 实例，且反向信标与手动唤醒即使暂停被动监听失败也继续进入 `--revive-id`。
 - **可信指纹匹配与异常监测**：仅自动唤醒携带自定义 Marker 服务、Apple 系统服务（ANCS/AMS/Continuity/Nearby）或用户显式勾选固定的已配对设备；若节点为 `Code 10` 等在位故障（`Unhealthy`）则停止盲目重连并暴露单节点 `pnputil /restart-device` 入口；若连续 `2` 次超时或连续 `3` 次失败则标记 `NeedsRepairAttention` 并提示双端删除旧配对重配。
 

@@ -38,7 +38,10 @@
   2. **前向扫描退让与交接修复**：反向信标活跃时前向监听默认退让 `1.5s`（`ForwardDelayWhenBeaconActive`），优先让 Reverse-BLE 直接命中，消除无意义的前向子进程抢跑与强杀；同步修复抢占交接期间监听 1ms 反复启停的问题。
   3. **`BleAdvertisementMonitor.StartAsync` 启动竞态修复**：通过 `startGeneration` / `stoppedGeneration` 代次区分「旧的 `Stopped` 过渡态」与「本次启动触发的 `OnStopped` 失败」，消除 `BLE watcher failed to start: Stopped` 误报。
   4. **iOS 多主机事件风暴修复**：`HIDDeviceController` 与 `BLEConnectionMonitor.canonicalWatchedPeerIDs` 按集合顺序归一化监听主机列表，避免 Mac / iPad / Apple Watch 订阅刷新 `lastConnectedAt` 重排 `knownHosts` 时反复调用 `registerForConnectionEvents`、触发数十条重复 `peerConnected` 与中途 Service Changed 打断 Windows GATT 枚举。
-  5. **`Code 10 (CM_PROB_FAILED_START)` 识别与单节点重启**：当 `0x1812` 父节点存在且带错误码（即使 6 个子设备均缺席）时，`DeviceFingerprintMatcher.GetStatus` 准确判为 `Unhealthy`；托盘右键菜单提供显式用户触发的「重启异常 HID 驱动节点（需管理员）」入口，仅针对该精确实例 ID 执行 `pnputil.exe /restart-device`。
+  5. **`Code 10 (CM_PROB_FAILED_START)` 预防、识别与单节点重启**：
+     - **预防（`46642ae`）**：在 iOS 侧对 `BLEPeerWakeRecoveryPolicy`、`BLEStartupServiceChangedPolicy` 及 `scheduleServiceChangedCheck` 增加 Windows 保护门控，禁止在 Windows 主机初始化或活跃会话期间主动补发未请求的 GATT Service Changed，防止触发 `hidbthle.sys` / `mshidumdf` 的 `Code 10 (0xC00000E5)`；
+     - **Watcher 僵死恢复（`46642ae`）**：序列化 `BleAdvertisementMonitor` 启动/暂停生命周期，避免在 `Stopping` 态重复 `Stop()`，并在 WinRT `BluetoothLEAdvertisementWatcher` 卡死超 `1500ms` 时自动重建实例；`CompanionOrchestrator` 对 `ReverseBeacon` 与 `Manual` 唤醒即使暂停被动监听失败也继续进入 `--revive-id`；
+     - **识别与兜底重启**：当 `0x1812` 父节点存在且带错误码（即使 6 个子设备均缺席）时，`DeviceFingerprintMatcher.GetStatus` 准确判为 `Unhealthy`；托盘右键菜单提供显式用户触发的「重启异常 HID 驱动节点（需管理员）」入口，仅针对该精确实例 ID 执行 `pnputil.exe /restart-device`。
   6. **实机回归结果**：2026-12-21 在 Windows 11 测试机（`26300.10191` + ASUS USB-BT500）上连续 4 轮（覆盖安装冷启、重启、8 秒冷重连、2 秒快速强杀）均在 **6.4–8.4 秒**内全自动恢复 `Online` 与全部 6 个 HID 子设备，`InvalidOperationException` / `BLE watcher failed to start` / 无效前向子进程 / `Code 10` / `peerConnected` 风暴均为 **0**，且已连 Mac 保持正常。
 - **遗留硬件限制（BARROT 6.0 `USB\VID_33FA&PID_0012`）**：
   1. **RPA 轮换后前向唤醒超时**：iOS 轮换 15 分钟 RPA 后，子进程内 `GetGattServicesAsync(Uncached)` 保持 `Disconnected` 直至超时。
@@ -52,7 +55,7 @@
 - **单次前向发现失败**：隔离执行目标设备的 `--revive-id`，`GetGattServicesAsync(Uncached)` 约 `7.75s` 后返回 `Unreachable`、服务数为 0、连接状态为 `Disconnected`，HID 节点未恢复。此结果不能区分射频、地址解析或认证等原因，不能据此认定适配器损坏或密钥错误。
 - **仅反向信标实验恢复 HID**：临时辅助进程复用 `ReverseBleBeaconServer`，不启动托盘、前向监听或 GATT 重连。Windows 在 `10:57:30.086` 报告信标 `Started`；iPhone 在 `.148` 匹配广播、`10:57:31.360` 连接就绪，Windows 在 `10:57:31.778` 响应触发读取 `0x01`。iPhone 日志随后确认同一已知 Windows 主机在 `10:57:43–44` 恢复 HID 报告订阅并写回键盘 LED。`10:58:52–10:59:00` 的 Windows 快照确认 HID 父节点及全部六个集合均为 present / OK / problem 0。
 - **功能确认与实验限制**：用户随后确认 Windows 上鼠标移动、键盘输入均正常。iPhone 在 `10:57:22` 和 `10:57:40` 两次回到前台，期间会重启伴侣扫描并可能触发 Service Changed；因此不能把 HID 恢复单独归因于信标，也未验证无需第二次前台激活的自动恢复或多轮强退稳定性。首次信标实验发生在手机锁屏且未确认扫描重叠时，其零读取结果无判定性。
-- **信标状态跟踪待修复**：两次实验均先出现 `Aborted / Success`，随后出现 `Started / Success`。当前 `OnAdvertisementStatusChanged` 只在 `Aborted` 清除 `isAdvertising`，后续 `Started` 不恢复该标志，可能导致 `StopAdvertisingAsync` 提前返回；`Dispose` 虽尝试停止广播，但会静默捕获异常。辅助进程已退出、未见残留伴侣进程，不等于日志已独立验证停止广播成功。
+- **信标状态跟踪（历史记录，已由 `BeaconAdvertisingState` 修复）**：两次实验均先出现 `Aborted / Success`，随后出现 `Started / Success`。后续已引入 `BeaconAdvertisingState` 状态机彻底修复（见 2.1.1）。
 
 结论：USB-BT500 上已实测一次保留配对的反向唤醒及 HID 节点恢复，但尚未形成稳定的自动重连修复。复测时必须确保 Windows 信标与 iPhone 的 25 秒扫描窗口实际重叠；不要仅凭 WinRT `Started`、设备“显示已连接”或普通事件日志无记录判定链路状态。
 
@@ -157,6 +160,8 @@
    - Apple `CBCentralManager.h` 明确规定传入 `nil` 会**清空**所有已注册的连接事件监听；必须传入 `[.peripheralUUIDs: knownHostIDs]` 并在 `knownHosts` 更新时刷新。
 5. **`cycleServiceChanged` 必须异步重建新实例**：
    - 切勿在同一调用栈内对同一个 `CBMutableService` 实例同步执行 `remove` + `add`；必须先 `remove`，延迟约 150ms 后再 `add` 一个全新创建的 `CBMutableService` 实例。
+6. **系统蓝牙开关 / `.poweredOff` / `.resetting` 必须清零并重装 GATT 服务**：
+   - CoreBluetooth 在蓝牙关闭或重置时不会回调 `didUnsubscribeFrom`，且会丢弃已发布的 `0x180F` / `0x180A` / `0x1812` 服务并使缓存的 `CBPeripheral` 句柄失效。`BLEHIDPeripheralManager.handleBluetoothStateUpdate` 必须在离开 `.poweredOn` 时清空 `connectedHosts`、订阅记录与服务句柄，并在恢复 `.poweredOn` 后按 `Battery → DIS → HID` 顺序重新注册；`BLEConnectionMonitor.handleCentralStateUpdate` 同步清空 `discoveredPeripherals`。
 
 ---
 
