@@ -59,7 +59,7 @@ struct PhysicalKeyboardView: View {
         let uRow2 = unitWidth(totalWidth: w - 16, units: 9, keyCount: 9, spacing: keySpacing)
         let uRow3 = unitWidth(totalWidth: w, units: 9.9, keyCount: 9, spacing: keySpacing)
         let uRow5 = unitWidth(totalWidth: w, units: 9.0, keyCount: 8, spacing: keySpacing)
-        let uRow6 = unitWidth(totalWidth: w, units: 9.5, keyCount: 5, spacing: keySpacing)
+        let uRow6 = unitWidth(totalWidth: w, units: 9.5, keyCount: 6, spacing: keySpacing)
 
         return VStack(spacing: rowSpacing) {
             // Row 0: Numbers 1..0 (10 keys, >=34pt each)
@@ -149,13 +149,14 @@ struct PhysicalKeyboardView: View {
             }
             .frame(height: rowHeight * 0.95)
 
-            // Row 6: Spacious Modifiers + Wide Space + Return (5 ergonomic bottom keys)
+            // Row 6: Fn + Modifiers + Wide Space + Return (6 ergonomic bottom keys)
             HStack(spacing: keySpacing) {
-                modifierKey("Ctrl", .leftControl, width: uRow6 * 1.25)
-                modifierKey("Alt", .leftAlt, width: uRow6 * 1.15)
-                modifierKey(isMacPlatform ? "⌘" : "Win", .leftGUI, width: uRow6 * 1.15)
-                repeatableActionKey(title: "Space", badge: "␣", code: .space, width: uRow6 * 3.95)
-                actionKey("↵", code: .return, accent: true, width: uRow6 * 2.0)
+                fnKey(width: uRow6 * 0.95)
+                modifierKey("Ctrl", .leftControl, width: uRow6 * 1.05)
+                modifierKey("Alt", .leftAlt, width: uRow6 * 1.05)
+                modifierKey(isMacPlatform ? "⌘" : "Win", .leftGUI, width: uRow6 * 1.05)
+                repeatableActionKey(title: "Space", badge: "␣", code: .space, width: uRow6 * 3.60)
+                actionKey("↵", code: .return, accent: true, width: uRow6 * 1.80)
             }
             .frame(height: rowHeight)
         }
@@ -173,7 +174,7 @@ struct PhysicalKeyboardView: View {
         let u1 = unitWidth(totalWidth: w, units: 14.8, keyCount: 14, spacing: keySpacing)
         let u2 = unitWidth(totalWidth: w, units: 14.8, keyCount: 13, spacing: keySpacing)
         let u3 = unitWidth(totalWidth: w, units: 14.55, keyCount: 13, spacing: keySpacing)
-        let u4 = unitWidth(totalWidth: w, units: 14.0, keyCount: 8, spacing: keySpacing)
+        let u4 = unitWidth(totalWidth: w, units: 14.0, keyCount: 9, spacing: keySpacing)
 
         return VStack(spacing: rowSpacing) {
             // Row 0: Esc + 1..0 - = Backspace
@@ -250,12 +251,13 @@ struct PhysicalKeyboardView: View {
             }
             .frame(height: rowHeight)
 
-            // Row 4: Ctrl Alt Cmd Space ` Left Down Right
+            // Row 4: Fn Ctrl Alt Cmd Space ` Left Down Right
             HStack(spacing: keySpacing) {
-                modifierKey("Ctrl", .leftControl, width: u4 * 1.35)
-                modifierKey("Alt", .leftAlt, width: u4 * 1.25)
-                modifierKey(isMacPlatform ? "⌘ Cmd" : "Win", .leftGUI, width: u4 * 1.45)
-                repeatableActionKey(title: "Space", badge: "␣", code: .space, width: u4 * 5.5)
+                fnKey(width: u4 * 1.0)
+                modifierKey("Ctrl", .leftControl, width: u4 * 1.2)
+                modifierKey("Alt", .leftAlt, width: u4 * 1.15)
+                modifierKey(isMacPlatform ? "⌘ Cmd" : "Win", .leftGUI, width: u4 * 1.3)
+                repeatableActionKey(title: "Space", badge: "␣", code: .space, width: u4 * 4.9)
                 charKey("`", shifted: "~", .grave, width: u4 * 1.0)
                 repeatableActionKey(icon: "arrow.left", badge: "←", code: .leftArrow, width: u4 * 1.15)
                 repeatableActionKey(icon: "arrow.down", badge: "↓", code: .downArrow, width: u4 * 1.15)
@@ -265,7 +267,7 @@ struct PhysicalKeyboardView: View {
         }
     }
 
-    // MARK: - Keycap Builders
+    // MARK: - Keycap Builders (True Hardware Press-Down / Release-Up)
 
     private func letterKey(_ lower: String, _ code: HIDKeyCode, width: CGFloat) -> some View {
         let label = showsUppercaseLetters ? lower.uppercased() : lower
@@ -274,10 +276,9 @@ struct PhysicalKeyboardView: View {
             secondaryLabel: nil,
             icon: nil,
             style: .standard,
-            keyWidth: width
+            keyWidth: width,
+            action: .key(code)
         ) {
-            HapticFeedback.light()
-            controller.pressKey(code)
             echo.recordTyped(label)
         }
     }
@@ -295,10 +296,9 @@ struct PhysicalKeyboardView: View {
             secondaryLabel: secondary,
             icon: nil,
             style: .standard,
-            keyWidth: width
+            keyWidth: width,
+            action: .key(code)
         ) {
-            HapticFeedback.light()
-            controller.pressKey(code)
             echo.recordTyped(primary)
         }
     }
@@ -318,28 +318,32 @@ struct PhysicalKeyboardView: View {
             secondaryLabel: nil,
             icon: nil,
             style: style,
-            keyWidth: width
+            keyWidth: width,
+            action: .key(code)
         ) {
-            HapticFeedback.light()
-            controller.pressKey(code)
             echo.recordBadge(label)
         }
     }
 
     private func capsLockKey(width: CGFloat) -> some View {
-        PhysicalHoldableKeyCap(
+        PhysicalCapsLockKeyCap(
             title: "Caps",
             isLEDActive: isCapsOn,
+            keyWidth: width
+        ) {
+            echo.recordBadge("Caps")
+        }
+    }
+
+    private func fnKey(width: CGFloat) -> some View {
+        PhysicalHoldAccentKeyCap(
+            title: "Fn",
+            isHeld: controller.physicallyHeldConsumerUsage == .acKeyboardLayoutSelect,
             keyWidth: width,
-            onPressDown: {
-                HapticFeedback.light()
-                controller.beginHoldKey(.capsLock)
-                echo.recordBadge("Caps")
-            },
-            onPressUp: {
-                controller.endHoldKey(.capsLock)
-            }
-        )
+            action: .consumer(.acKeyboardLayoutSelect)
+        ) {
+            echo.recordBadge("Fn")
+        }
     }
 
     private func modifierKey(
@@ -347,17 +351,11 @@ struct PhysicalKeyboardView: View {
         _ modifier: KeyboardModifiers,
         width: CGFloat
     ) -> some View {
-        PhysicalModifierKeyCap(
+        PhysicalHoldAccentKeyCap(
             title: title,
             isHeld: controller.heldModifiers.contains(modifier),
             keyWidth: width,
-            onPressDown: {
-                HapticFeedback.light()
-                controller.setHeldModifier(modifier, pressed: true)
-            },
-            onPressUp: {
-                controller.setHeldModifier(modifier, pressed: false)
-            }
+            action: .modifier(modifier)
         )
     }
 
@@ -368,13 +366,14 @@ struct PhysicalKeyboardView: View {
         code: HIDKeyCode,
         width: CGFloat
     ) -> some View {
-        PhysicalRepeatableKeyCap(
+        PhysicalKeyCap(
             title: title,
+            secondaryLabel: nil,
             icon: icon,
-            keyWidth: width
+            style: .utility,
+            keyWidth: width,
+            action: .key(code)
         ) {
-            HapticFeedback.light()
-            controller.pressKey(code)
             if code == .backspace {
                 echo.recordBackspace()
             } else if code == .space {
@@ -386,62 +385,7 @@ struct PhysicalKeyboardView: View {
     }
 }
 
-// MARK: - Multi-Touch Hardware Key Trigger
-
-/// UIKit touch receiver with `isMultipleTouchEnabled = true` and `isExclusiveTouch = false`
-/// so users can hold physical modifiers (Shift / Ctrl / Alt / Cmd) while simultaneously
-/// pressing any other keycap, with guaranteed release on `touchesCancelled`.
-private struct MultiTouchKeyTrigger: UIViewRepresentable {
-    let onTouchDown: () -> Void
-    let onTouchUp: () -> Void
-
-    func makeUIView(context: Context) -> TouchPadView {
-        let view = TouchPadView()
-        view.backgroundColor = .clear
-        view.isMultipleTouchEnabled = true
-        view.isExclusiveTouch = false
-        view.onTouchDown = onTouchDown
-        view.onTouchUp = onTouchUp
-        return view
-    }
-
-    func updateUIView(_ uiView: TouchPadView, context: Context) {
-        uiView.onTouchDown = onTouchDown
-        uiView.onTouchUp = onTouchUp
-    }
-
-    final class TouchPadView: UIView {
-        var onTouchDown: (() -> Void)?
-        var onTouchUp: (() -> Void)?
-        private var activeTouches: Set<UITouch> = []
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            let wasEmpty = activeTouches.isEmpty
-            activeTouches.formUnion(touches)
-            if wasEmpty {
-                onTouchDown?()
-            }
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            finish(touches)
-        }
-
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            finish(touches)
-        }
-
-        private func finish(_ touches: Set<UITouch>) {
-            guard !activeTouches.isEmpty else { return }
-            activeTouches.subtract(touches)
-            if activeTouches.isEmpty {
-                onTouchUp?()
-            }
-        }
-    }
-}
-
-// MARK: - Tactile Keycap Views
+// MARK: - Tactile Keycap Views (Multi-Touch Press-Down / Release-Up)
 
 private struct PhysicalKeyCap: View {
     enum Style {
@@ -455,69 +399,56 @@ private struct PhysicalKeyCap: View {
     let icon: String?
     let style: Style
     let keyWidth: CGFloat
-    let action: () -> Void
-
-    @State private var isPressed = false
+    let action: HIDHoldAction
+    var onPressDown: (() -> Void)? = nil
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(backgroundColor)
-                .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: 0.6)
-                )
+        HIDHoldActionTouchView(action: action, onPressDown: onPressDown) { isPressed in
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(backgroundColor(isPressed: isPressed))
+                    .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: 0.6)
+                    )
 
-            if let secondaryLabel {
-                VStack(spacing: 0) {
-                    Text(secondaryLabel)
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundStyle(.secondary.opacity(0.65))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 4)
-                        .padding(.top, 2)
-                    Spacer(minLength: 0)
+                if let secondaryLabel {
+                    VStack(spacing: 0) {
+                        Text(secondaryLabel)
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(.secondary.opacity(0.65))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.trailing, 4)
+                            .padding(.top, 2)
+                        Spacer(minLength: 0)
+                    }
                 }
-            }
 
-            Group {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 14, weight: .semibold))
-                } else if let title {
-                    Text(title)
-                        .font(.system(size: title.count > 2 ? 11 : 16, weight: style == .standard ? .medium : .semibold))
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
+                Group {
+                    if let icon {
+                        Image(systemName: icon)
+                            .font(.system(size: 14, weight: .semibold))
+                    } else if let title {
+                        Text(title)
+                            .font(.system(size: title.count > 2 ? 11 : 16, weight: style == .standard ? .medium : .semibold))
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                    }
                 }
+                .foregroundStyle(foregroundColor)
+                .padding(.horizontal, 2)
             }
-            .foregroundStyle(foregroundColor)
-            .padding(.horizontal, 2)
+            .frame(width: keyWidth)
+            .frame(maxHeight: .infinity)
+            .scaleEffect(isPressed ? 0.94 : 1.0)
+            .animation(.easeOut(duration: 0.06), value: isPressed)
         }
-        .allowsHitTesting(false)
         .frame(width: keyWidth)
         .frame(maxHeight: .infinity)
-        .scaleEffect(isPressed ? 0.94 : 1.0)
-        .animation(.easeOut(duration: 0.06), value: isPressed)
-        .overlay(
-            MultiTouchKeyTrigger(
-                onTouchDown: {
-                    guard !isPressed else { return }
-                    isPressed = true
-                    action()
-                },
-                onTouchUp: {
-                    isPressed = false
-                }
-            )
-        )
-        .onDisappear {
-            isPressed = false
-        }
     }
 
-    private var backgroundColor: Color {
+    private func backgroundColor(isPressed: Bool) -> Color {
         if isPressed {
             return style == .accent ? Color.accentColor.opacity(0.85) : Color.accentColor.opacity(0.28)
         }
@@ -550,221 +481,91 @@ private struct PhysicalKeyCap: View {
     }
 }
 
-private struct PhysicalModifierKeyCap: View {
+private struct PhysicalHoldAccentKeyCap: View {
     let title: String
     let isHeld: Bool
     let keyWidth: CGFloat
-    let onPressDown: () -> Void
-    let onPressUp: () -> Void
-
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isPressed = false
-
-    private var isActive: Bool {
-        isPressed || isHeld
-    }
+    let action: HIDHoldAction
+    var onPressDown: (() -> Void)? = nil
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isActive ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
-                .shadow(color: .black.opacity(isActive ? 0.04 : 0.16), radius: isActive ? 0.5 : 1.5, x: 0, y: isActive ? 0.5 : 1.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(
-                            isActive ? Color.white.opacity(0.2) : Color(uiColor: .separator).opacity(0.42),
-                            lineWidth: 0.6
-                        )
-                )
+        HIDHoldActionTouchView(action: action, onPressDown: onPressDown) { isPressed in
+            let isActive = isPressed || isHeld
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isActive ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
+                    .shadow(color: .black.opacity(isActive ? 0.04 : 0.16), radius: isActive ? 0.5 : 1.5, x: 0, y: isActive ? 0.5 : 1.5)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                isActive ? Color.white.opacity(0.2) : Color(uiColor: .separator).opacity(0.42),
+                                lineWidth: 0.6
+                            )
+                    )
 
-            Text(title)
-                .font(.system(size: title.count > 2 ? 11 : 16, weight: .semibold))
-                .minimumScaleFactor(0.7)
-                .lineLimit(1)
-                .foregroundStyle(isActive ? .white : .primary)
-                .padding(.horizontal, 2)
+                Text(title)
+                    .font(.system(size: title.count > 2 ? 11 : 16, weight: .semibold))
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .foregroundStyle(isActive ? .white : .primary)
+                    .padding(.horizontal, 2)
+            }
+            .frame(width: keyWidth)
+            .frame(maxHeight: .infinity)
+            .scaleEffect(isActive ? 0.94 : 1.0)
+            .animation(.easeOut(duration: 0.06), value: isActive)
         }
-        .allowsHitTesting(false)
         .frame(width: keyWidth)
         .frame(maxHeight: .infinity)
-        .scaleEffect(isActive ? 0.94 : 1.0)
-        .animation(.easeOut(duration: 0.06), value: isActive)
-        .overlay(
-            MultiTouchKeyTrigger(
-                onTouchDown: {
-                    guard !isPressed else { return }
-                    isPressed = true
-                    onPressDown()
-                },
-                onTouchUp: {
-                    releaseIfNeeded()
-                }
-            )
-        )
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                releaseIfNeeded()
-            }
-        }
-        .onDisappear {
-            releaseIfNeeded()
-        }
-    }
-
-    private func releaseIfNeeded() {
-        guard isPressed else { return }
-        isPressed = false
-        onPressUp()
     }
 }
 
-private struct PhysicalRepeatableKeyCap: View {
-    let title: String?
-    let icon: String?
-    let keyWidth: CGFloat
-    let onFire: () -> Void
-
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isPressed = false
-    @State private var repeatTask: Task<Void, Never>?
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isPressed ? Color.accentColor.opacity(0.28) : Color(uiColor: .tertiarySystemBackground))
-                .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(uiColor: .separator).opacity(0.42), lineWidth: 0.6)
-                )
-
-            Group {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 14, weight: .semibold))
-                } else if let title {
-                    Text(title)
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                }
-            }
-            .foregroundStyle(.primary)
-        }
-        .allowsHitTesting(false)
-        .frame(width: keyWidth)
-        .frame(maxHeight: .infinity)
-        .scaleEffect(isPressed ? 0.94 : 1.0)
-        .animation(.easeOut(duration: 0.06), value: isPressed)
-        .overlay(
-            MultiTouchKeyTrigger(
-                onTouchDown: {
-                    guard !isPressed else { return }
-                    isPressed = true
-                    onFire()
-                    repeatTask?.cancel()
-                    repeatTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 340_000_000)
-                        while !Task.isCancelled && isPressed {
-                            onFire()
-                            try? await Task.sleep(nanoseconds: 75_000_000)
-                        }
-                    }
-                },
-                onTouchUp: {
-                    stopRepeating()
-                }
-            )
-        )
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                stopRepeating()
-            }
-        }
-        .onDisappear {
-            stopRepeating()
-        }
-    }
-
-    private func stopRepeating() {
-        isPressed = false
-        repeatTask?.cancel()
-        repeatTask = nil
-    }
-}
-
-private struct PhysicalHoldableKeyCap: View {
+private struct PhysicalCapsLockKeyCap: View {
     let title: String
     let isLEDActive: Bool
     let keyWidth: CGFloat
-    let onPressDown: () -> Void
-    let onPressUp: () -> Void
-
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isPressed = false
+    var onPressDown: (() -> Void)? = nil
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(backgroundColor)
-                .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(isLEDActive ? Color.green.opacity(0.75) : Color(uiColor: .separator).opacity(0.42), lineWidth: isLEDActive ? 1.2 : 0.6)
-                )
+        HIDHoldActionTouchView(action: .key(.capsLock), onPressDown: onPressDown) { isPressed in
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(backgroundColor(isPressed: isPressed))
+                    .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(isLEDActive ? Color.green.opacity(0.75) : Color(uiColor: .separator).opacity(0.42), lineWidth: isLEDActive ? 1.2 : 0.6)
+                    )
 
-            // Green Caps Lock LED indicator in top-left corner, matching a real MacBook Caps key
-            VStack {
-                HStack {
-                    Circle()
-                        .fill(isLEDActive ? Color.green : Color.secondary.opacity(0.28))
-                        .frame(width: 5.5, height: 5.5)
-                        .shadow(color: isLEDActive ? Color.green.opacity(0.8) : .clear, radius: 3)
+                // Green Caps Lock LED indicator in top-left corner, matching a real MacBook Caps key
+                VStack {
+                    HStack {
+                        Circle()
+                            .fill(isLEDActive ? Color.green : Color.secondary.opacity(0.28))
+                            .frame(width: 5.5, height: 5.5)
+                            .shadow(color: isLEDActive ? Color.green.opacity(0.8) : .clear, radius: 3)
+                        Spacer()
+                    }
+                    .padding(.top, 4)
+                    .padding(.leading, 5)
                     Spacer()
                 }
-                .padding(.top, 4)
-                .padding(.leading, 5)
-                Spacer()
-            }
 
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(isLEDActive ? .white : .primary)
-                .lineLimit(1)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isLEDActive ? .white : .primary)
+                    .lineLimit(1)
+            }
+            .frame(width: keyWidth)
+            .frame(maxHeight: .infinity)
+            .scaleEffect(isPressed ? 0.94 : 1.0)
+            .animation(.easeOut(duration: 0.06), value: isPressed)
         }
-        .allowsHitTesting(false)
         .frame(width: keyWidth)
         .frame(maxHeight: .infinity)
-        .scaleEffect(isPressed ? 0.94 : 1.0)
-        .animation(.easeOut(duration: 0.06), value: isPressed)
-        .overlay(
-            MultiTouchKeyTrigger(
-                onTouchDown: {
-                    guard !isPressed else { return }
-                    isPressed = true
-                    onPressDown()
-                },
-                onTouchUp: {
-                    releaseIfNeeded()
-                }
-            )
-        )
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                releaseIfNeeded()
-            }
-        }
-        .onDisappear {
-            releaseIfNeeded()
-        }
     }
 
-    private func releaseIfNeeded() {
-        guard isPressed else { return }
-        isPressed = false
-        onPressUp()
-    }
-
-    private var backgroundColor: Color {
+    private func backgroundColor(isPressed: Bool) -> Color {
         if isPressed { return Color.accentColor.opacity(0.35) }
         if isLEDActive { return Color.accentColor }
         return Color(uiColor: .tertiarySystemBackground)

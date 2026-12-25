@@ -73,12 +73,37 @@ struct ComboShortcutBarTests {
         #expect(!ComboBarItem.openKeyboard.isPlainPhysicalKey)
         #expect(!ComboBarItem.customModule(.openDevices).isPlainPhysicalKey)
 
-        // Custom Feature Modules category ("自定义功能模块") includes Full Keyboard and BLE app modules.
-        #expect(ComboBarCategory.customModules.title == "自定义功能模块")
+        // Custom Feature Modules category ("功能模块") includes Full Keyboard and BLE app modules.
+        #expect(ComboBarCategory.customModules.title == "功能模块")
         let moduleItems = ComboBarCatalog.items(in: .customModules)
         #expect(moduleItems.first == .openKeyboard)
         #expect(moduleItems.contains(.customModule(.openDevices)))
         #expect(moduleItems.allSatisfy { $0.isCustomModuleItem })
+
+        // Every shortcut, media control, feature module, and key appears exactly once across categories (zero duplicates).
+        let allComboItems = ComboBarCategory.allCases.flatMap { ComboBarCatalog.items(in: $0) }
+        #expect(Set(allComboItems).count == allComboItems.count)
+        for shortcut in ComboShortcutAction.allCases {
+            #expect(allComboItems.contains(.shortcut(shortcut)))
+        }
+        for media in ComboMediaAction.allCases {
+            #expect(allComboItems.contains(.media(media)))
+        }
+
+        let allModularItems = ModularComponentCategory.allCases.flatMap { ModularComponentCatalog.items(in: $0) }
+        #expect(Set(allModularItems).count == allModularItems.count)
+        for module in ModularFeatureModule.allCases {
+            #expect(allModularItems.contains(.module(module)))
+        }
+        for shortcut in ComboShortcutAction.allCases {
+            #expect(allModularItems.contains(.shortcut(shortcut)))
+        }
+        for presenter in ModularPresenterAction.allCases {
+            #expect(allModularItems.contains(.presenter(presenter)))
+        }
+        #expect(ComboBarCatalog.letterKeys.first == .plainKey(HIDKeyCode.a.rawValue))
+        #expect(ComboBarCatalog.letterKeys.last == .plainKey(HIDKeyCode.z.rawValue))
+        #expect(ComboBarCatalog.symbolKeys.count == 11)
 
         // Assign plain Space key to slot 0 and swap slot 0 with slot 9 on macOS.
         let spaceItem = ComboBarItem.plainKey(HIDKeyCode.space.rawValue)

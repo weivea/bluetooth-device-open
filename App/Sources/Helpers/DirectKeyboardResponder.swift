@@ -83,7 +83,7 @@ struct DirectKeyboardBridge: UIViewRepresentable {
     var unicodeInputEnabled: Bool = false
     var onInsertText: (String) -> Void
     var onDeleteBackward: () -> Void
-    var onSpecialKey: (HIDKeyCode) -> Void
+    var onSpecialKeyChange: (HIDKeyCode, Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(isActive: $isActive)
@@ -100,15 +100,15 @@ struct DirectKeyboardBridge: UIViewRepresentable {
         view.onDeleteBackward = { [weak coordinator] in
             coordinator?.onDeleteBackward()
         }
-        view.onSpecialKey = { [weak coordinator] key in
-            coordinator?.onSpecialKey(key)
+        view.onSpecialKeyChange = { [weak coordinator] key, pressed in
+            coordinator?.onSpecialKeyChange(key, pressed)
         }
         view.onResponderChanged = { [weak coordinator] active in
             coordinator?.handleResponderChanged(active)
         }
         coordinator.onInsertText = onInsertText
         coordinator.onDeleteBackward = onDeleteBackward
-        coordinator.onSpecialKey = onSpecialKey
+        coordinator.onSpecialKeyChange = onSpecialKeyChange
         return view
     }
 
@@ -117,7 +117,7 @@ struct DirectKeyboardBridge: UIViewRepresentable {
         coordinator.isActiveBinding = $isActive
         coordinator.onInsertText = onInsertText
         coordinator.onDeleteBackward = onDeleteBackward
-        coordinator.onSpecialKey = onSpecialKey
+        coordinator.onSpecialKeyChange = onSpecialKeyChange
         uiView.desiredActive = isActive
         uiView.setUnicodeInputEnabled(unicodeInputEnabled)
 
@@ -137,6 +137,7 @@ struct DirectKeyboardBridge: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: DirectKeyInputView, coordinator: Coordinator) {
+        uiView.releaseHeldAccessoryDigits()
         uiView.desiredActive = false
         if uiView.isFirstResponder {
             uiView.resignFirstResponder()
@@ -148,7 +149,7 @@ struct DirectKeyboardBridge: UIViewRepresentable {
         var isActiveBinding: Binding<Bool>
         var onInsertText: (String) -> Void = { _ in }
         var onDeleteBackward: () -> Void = {}
-        var onSpecialKey: (HIDKeyCode) -> Void = { _ in }
+        var onSpecialKeyChange: (HIDKeyCode, Bool) -> Void = { _, _ in }
 
         init(isActive: Binding<Bool>) {
             self.isActiveBinding = isActive
@@ -171,8 +172,9 @@ final class DirectKeyInputView: UIView, UIKeyInput {
     var unicodeInputEnabled = false
     var onInsertText: ((String) -> Void)?
     var onDeleteBackward: (() -> Void)?
-    var onSpecialKey: ((HIDKeyCode) -> Void)?
+    var onSpecialKeyChange: ((HIDKeyCode, Bool) -> Void)?
     var onResponderChanged: ((Bool) -> Void)?
+    private var activeAccessoryDigits: Set<HIDKeyCode> = []
 
     /// Dynamically toggles between `.default` (Chinese/Emoji/Dictation via LAN Companion)
     /// and `.asciiCapable` (pure BLE HID / macOS SecureInput password box) (`architecture.md §5 M1`).
@@ -214,7 +216,8 @@ final class DirectKeyInputView: UIView, UIKeyInput {
             button.layer.shadowOpacity = 0.14
             button.layer.shadowRadius = 0.8
             button.layer.shadowOffset = CGSize(width: 0, height: 1)
-            button.addTarget(self, action: #selector(tapDigit(_:)), for: .touchUpInside)
+            button.addTarget(self, action: #selector(digitTouchDown(_:)), for: .touchDown)
+            button.addTarget(self, action: #selector(digitTouchUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
             numberStack.addArrangedSubview(button)
         }
 
@@ -322,23 +325,42 @@ final class DirectKeyInputView: UIView, UIKeyInput {
         onDeleteBackward?()
     }
 
-    // MARK: - Accessory Actions
+    // MARK: - Accessory Actions (True KeyDown / KeyUp)
 
-    @objc private func tapDigit(_ sender: UIButton) {
-        HapticFeedback.light()
-        let code: HIDKeyCode = switch sender.tag {
-        case 1: .digit1
-        case 2: .digit2
-        case 3: .digit3
-        case 4: .digit4
-        case 5: .digit5
-        case 6: .digit6
-        case 7: .digit7
-        case 8: .digit8
-        case 9: .digit9
-        default: .digit0
+    func releaseHeldAccessoryDigits() {
+        let held = activeAccessoryDigits
+        activeAccessoryDigits.removeAll()
+        for code in held {
+            onSpecialKeyChange?(code, false)
         }
-        onSpecialKey?(code)
+    }
+
+    private func digitKeyCode(for tag: Int) -> HIDKeyCode {
+        switch tag {
+        case 1: return .digit1
+        case 2: return .digit2
+        case 3: return .digit3
+        case 4: return .digit4
+        case 5: return .digit5
+        case 6: return .digit6
+        case 7: return .digit7
+        case 8: return .digit8
+        case 9: return .digit9
+        default: return .digit0
+        }
+    }
+
+    @objc private func digitTouchDown(_ sender: UIButton) {
+        let code = digitKeyCode(for: sender.tag)
+        guard activeAccessoryDigits.insert(code).inserted else { return }
+        HapticFeedback.light()
+        onSpecialKeyChange?(code, true)
+    }
+
+    @objc private func digitTouchUp(_ sender: UIButton) {
+        let code = digitKeyCode(for: sender.tag)
+        guard activeAccessoryDigits.remove(code) != nil else { return }
+        onSpecialKeyChange?(code, false)
     }
 }
 
@@ -358,6 +380,8 @@ struct DirectTypingControlBar: View {
     var compact: Bool = false
     var showClipboardButton: Bool = true
 
+    @State private var accessoryHoldTokens: [HIDKeyCode: UUID] = [:]
+
     var body: some View {
         HStack(spacing: 8) {
             // Invisible UIKeyInput responder anchored with zero layout footprint (pure BLE HID)
@@ -371,9 +395,8 @@ struct DirectTypingControlBar: View {
                     controller.pressKey(.backspace)
                     echo.recordBackspace()
                 },
-                onSpecialKey: { code in
-                    controller.pressKey(code)
-                    echo.recordBadge(specialKeyLabel(code))
+                onSpecialKeyChange: { code, pressed in
+                    handleAccessoryKeyChange(code, pressed: pressed)
                 }
             )
             .frame(width: 0, height: 0)
@@ -469,6 +492,26 @@ struct DirectTypingControlBar: View {
         }
         .animation(.easeInOut(duration: 0.16), value: echo.displayText)
         .animation(.easeInOut(duration: 0.16), value: isKeyboardActive)
+        .onDisappear {
+            for token in accessoryHoldTokens.values {
+                controller.endHoldAction(token)
+            }
+            accessoryHoldTokens.removeAll()
+        }
+    }
+
+    private func handleAccessoryKeyChange(_ code: HIDKeyCode, pressed: Bool) {
+        if pressed {
+            if let previous = accessoryHoldTokens.removeValue(forKey: code) {
+                controller.endHoldAction(previous)
+            }
+            if let token = controller.beginHoldAction(.key(code)) {
+                accessoryHoldTokens[code] = token
+            }
+            echo.recordBadge(specialKeyLabel(code))
+        } else if let token = accessoryHoldTokens.removeValue(forKey: code) {
+            controller.endHoldAction(token)
+        }
     }
 
     private func handleInsertedText(_ text: String) {

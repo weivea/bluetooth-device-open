@@ -1,34 +1,97 @@
 import Foundation
 
-/// OS-adaptive composite shortcut actions available in the Combo Surface's customizable 2-row bar.
+/// High-level semantic group for OS-adaptive keyboard shortcuts.
+public enum ComboShortcutGroup: String, CaseIterable, Identifiable, Sendable {
+    case editing
+    case browser
+    case system
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .editing: return "编辑缩放"
+        case .browser: return "浏览标签"
+        case .system: return "系统窗口"
+        }
+    }
+}
+
+/// OS-adaptive composite shortcut actions available across modular panels, custom grids, and the quick drawer.
 public enum ComboShortcutAction: String, CaseIterable, Codable, Hashable, Sendable {
+    // Editing & zoom
     case selectAll
     case copy
     case paste
+    case pastePlainText
     case cut
     case undo
     case redo
     case save
     case find
+    case zoomIn
+    case zoomOut
+    case zoomReset
+
+    // Browser & tabs
     case newTab
     case closeTab
+    case reopenClosedTab
+    case previousTab
+    case nextTab
     case refresh
-    case appSwitch
-    case screenshot
-    case spotlight
-    case showDesktop
-    case lockScreen
-    case switchInputMethod
+    case addressBar
     case navigateBack
     case navigateForward
+    case newWindow
+
+    // System, spaces & windows
+    case appSwitch
+    case missionControl
+    case previousSpace
+    case nextSpace
+    case showDesktop
     case home
+    case spotlight
+    case switchInputMethod
+    case emojiPicker
+    case screenshot
+    case screenshotToClipboard
+    case toggleFullscreen
+    case minimizeWindow
+    case quitApp
+    case taskManager
+    case openSettings
+    case lockScreen
+
+    public var group: ComboShortcutGroup {
+        switch self {
+        case .selectAll, .copy, .paste, .pastePlainText, .cut, .undo, .redo,
+             .save, .find, .zoomIn, .zoomOut, .zoomReset:
+            return .editing
+        case .newTab, .closeTab, .reopenClosedTab, .previousTab, .nextTab,
+             .refresh, .addressBar, .navigateBack, .navigateForward, .newWindow:
+            return .browser
+        case .appSwitch, .missionControl, .previousSpace, .nextSpace, .showDesktop,
+             .home, .spotlight, .switchInputMethod, .emojiPicker, .screenshot,
+             .screenshotToClipboard, .toggleFullscreen, .minimizeWindow,
+             .quitApp, .taskManager, .openSettings, .lockScreen:
+            return .system
+        }
+    }
+
+    public static func actions(in group: ComboShortcutGroup) -> [ComboShortcutAction] {
+        allCases.filter { $0.group == group }
+    }
 }
 
-/// Consumer / media control actions available in the Combo Surface's customizable 2-row bar.
+/// Consumer / media control actions available across modular panels, custom grids, and the quick drawer.
 public enum ComboMediaAction: String, CaseIterable, Codable, Hashable, Sendable {
     case playPause
     case previousTrack
     case nextTrack
+    case rewind
+    case fastForward
     case mute
     case volumeDown
     case volumeUp
@@ -40,6 +103,8 @@ public enum ComboMediaAction: String, CaseIterable, Codable, Hashable, Sendable 
         case .playPause: return .playPause
         case .previousTrack: return .scanPreviousTrack
         case .nextTrack: return .scanNextTrack
+        case .rewind: return .rewind
+        case .fastForward: return .fastForward
         case .mute: return .mute
         case .volumeDown: return .volumeDown
         case .volumeUp: return .volumeUp
@@ -54,26 +119,41 @@ public enum ComboCustomModule: String, CaseIterable, Codable, Hashable, Sendable
     case openDevices
 }
 
-/// Category tabs inside the blueprint candidate picker.
+/// Category tabs inside the blueprint candidate picker (swipeable left/right).
 public enum ComboBarCategory: String, CaseIterable, Identifiable, Sendable {
     case customModules
-    case shortcuts
-    case plainControlKeys
-    case plainLettersAndDigits
-    case plainFunctionKeys
-    case mediaAndUI
+    case editingShortcuts
+    case browserShortcuts
+    case systemShortcuts
+    case mediaControls
+    case controlAndFunctionKeys
+    case lettersAndSymbols
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .customModules: return "自定义功能模块"
-        case .shortcuts: return "常用快捷"
-        case .plainControlKeys: return "常用普通键"
-        case .plainLettersAndDigits: return "字母与数字"
-        case .plainFunctionKeys: return "F 功能键"
-        case .mediaAndUI: return "媒体控制"
+        case .customModules: return "功能模块"
+        case .editingShortcuts: return "编辑缩放"
+        case .browserShortcuts: return "浏览标签"
+        case .systemShortcuts: return "系统窗口"
+        case .mediaControls: return "媒体控制"
+        case .controlAndFunctionKeys: return "控制与F键"
+        case .lettersAndSymbols: return "字母符号"
         }
+    }
+}
+
+/// Named subsection inside a candidate picker tab so dense key groups stay scannable.
+public struct ComboBarSection: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let items: [ComboBarItem]
+
+    public init(id: String, title: String, items: [ComboBarItem]) {
+        self.id = id
+        self.title = title
+        self.items = items
     }
 }
 
@@ -181,24 +261,44 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             case .selectAll: return "全选"
             case .copy: return "复制"
             case .paste: return "粘贴"
+            case .pastePlainText: return "无格式贴"
             case .cut: return "剪切"
             case .undo: return "撤销"
             case .redo: return "重做"
             case .save: return "保存"
             case .find: return "查找"
+            case .zoomIn: return "放大"
+            case .zoomOut: return "缩小"
+            case .zoomReset: return "重置缩放"
             case .newTab: return "新标签"
             case .closeTab: return "关标签"
+            case .reopenClosedTab: return "恢复标签"
+            case .previousTab: return "上个标签"
+            case .nextTab: return "下个标签"
             case .refresh: return "刷新"
-            case .appSwitch:
-                return (deviceType == .iPadOS || deviceType == .androidTablet) ? "多任务" : "切应用"
-            case .screenshot: return "截屏"
-            case .spotlight: return apple ? "聚焦" : "搜索"
-            case .showDesktop: return "桌面"
-            case .lockScreen: return "锁屏"
-            case .switchInputMethod: return "输入法"
+            case .addressBar: return "地址栏"
             case .navigateBack: return "返回"
             case .navigateForward: return "前进"
+            case .newWindow: return "新窗口"
+            case .appSwitch:
+                return (deviceType == .iPadOS || deviceType == .androidTablet) ? "多任务" : "切应用"
+            case .missionControl:
+                return deviceType == .macOS ? "调度中心" : (deviceType == .windows ? "任务视图" : "总览")
+            case .previousSpace: return "上一桌面"
+            case .nextSpace: return "下一桌面"
+            case .showDesktop: return "桌面"
             case .home: return "主页"
+            case .spotlight: return apple ? "聚焦" : "搜索"
+            case .switchInputMethod: return "输入法"
+            case .emojiPicker: return "表情面板"
+            case .screenshot: return "截屏"
+            case .screenshotToClipboard: return "截图剪贴"
+            case .toggleFullscreen: return "全屏切换"
+            case .minimizeWindow: return "最小化"
+            case .quitApp: return "退出应用"
+            case .taskManager: return apple ? "强制退出" : "任务管理"
+            case .openSettings: return "系统设置"
+            case .lockScreen: return "锁屏"
             }
 
         case .media(let action):
@@ -206,6 +306,8 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             case .playPause: return "播放"
             case .previousTrack: return "上一曲"
             case .nextTrack: return "下一曲"
+            case .rewind: return "快退"
+            case .fastForward: return "快进"
             case .mute: return "静音"
             case .volumeDown: return "音量-"
             case .volumeUp: return "音量+"
@@ -247,28 +349,72 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             case .selectAll: return "\(mod)A"
             case .copy: return "\(mod)C"
             case .paste: return "\(mod)V"
+            case .pastePlainText: return apple ? "⌘⌥⇧V" : "Ctrl+⇧V"
             case .cut: return "\(mod)X"
             case .undo: return "\(mod)Z"
             case .redo: return apple ? "⌘⇧Z" : "Ctrl+Y"
             case .save: return "\(mod)S"
             case .find: return "\(mod)F"
+            case .zoomIn: return apple ? "⌘+" : "Ctrl++"
+            case .zoomOut: return apple ? "⌘-" : "Ctrl+-"
+            case .zoomReset: return "\(mod)0"
             case .newTab: return "\(mod)T"
             case .closeTab: return "\(mod)W"
+            case .reopenClosedTab: return apple ? "⌘⇧T" : "Ctrl+⇧T"
+            case .previousTab: return apple ? "⌃⇧Tab" : "Ctrl+⇧Tab"
+            case .nextTab: return apple ? "⌃Tab" : "Ctrl+Tab"
             case .refresh: return "\(mod)R"
-            case .appSwitch:
-                if deviceType == .androidTablet { return "❖Tab" }
-                return apple ? "⌘Tab" : "Alt+Tab"
-            case .screenshot: return apple ? "⌘⇧4" : "Win+⇧S"
-            case .spotlight: return apple ? "⌘Space" : "Win+S"
-            case .showDesktop: return apple ? (deviceType == .iPadOS ? "⌘H" : "F11") : "Win+D"
-            case .lockScreen: return apple ? "⌃⌘Q" : "Win+L"
-            case .switchInputMethod: return apple ? "⌃Space" : "Win+Space"
+            case .addressBar: return "\(mod)L"
             case .navigateBack:
                 if deviceType == .androidTablet || deviceType == .androidTV { return "Back" }
                 return apple ? "⌘[" : "Alt+←"
             case .navigateForward: return apple ? "⌘]" : "Alt+→"
+            case .newWindow: return "\(mod)N"
+            case .appSwitch:
+                if deviceType == .androidTablet { return "❖Tab" }
+                return apple ? "⌘Tab" : "Alt+Tab"
+            case .missionControl:
+                switch deviceType {
+                case .macOS: return "⌃↑"
+                case .windows: return "Win+Tab"
+                case .iPadOS: return "⌘Tab"
+                case .androidTablet: return "❖Tab"
+                case .androidTV: return "Alt+Tab"
+                }
+            case .previousSpace:
+                switch deviceType {
+                case .macOS: return "⌃←"
+                case .windows: return "Ctrl+Win+←"
+                case .iPadOS: return "⌘["
+                case .androidTablet, .androidTV: return "Alt+←"
+                }
+            case .nextSpace:
+                switch deviceType {
+                case .macOS: return "⌃→"
+                case .windows: return "Ctrl+Win+→"
+                case .iPadOS: return "⌘]"
+                case .androidTablet, .androidTV: return "Alt+→"
+                }
+            case .showDesktop:
+                switch deviceType {
+                case .macOS: return "F11"
+                case .iPadOS: return "⌘H"
+                case .windows: return "Win+D"
+                case .androidTablet, .androidTV: return "Home"
+                }
             case .home:
                 return (deviceType == .androidTablet || deviceType == .androidTV) ? "Home" : "⌘H"
+            case .spotlight: return apple ? "⌘Space" : "Win+S"
+            case .switchInputMethod: return apple ? "⌃Space" : "Win+Space"
+            case .emojiPicker: return apple ? "⌃⌘Space" : "Win+."
+            case .screenshot: return apple ? "⌘⇧4" : "Win+⇧S"
+            case .screenshotToClipboard: return apple ? "⌃⌘⇧4" : "Win+⇧S"
+            case .toggleFullscreen: return apple ? "⌃⌘F" : "F11"
+            case .minimizeWindow: return apple ? "⌘M" : "Win+↓"
+            case .quitApp: return apple ? "⌘Q" : "Alt+F4"
+            case .taskManager: return apple ? "⌘⌥Esc" : "Ctrl+⇧Esc"
+            case .openSettings: return apple ? "⌘," : "Win+I"
+            case .lockScreen: return apple ? "⌃⌘Q" : "Win+L"
             }
 
         case .media:
@@ -294,24 +440,43 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             case .selectAll: return "selection.pin.in.out"
             case .copy: return "doc.on.doc"
             case .paste: return "doc.on.clipboard"
+            case .pastePlainText: return "doc.plaintext"
             case .cut: return "scissors"
             case .undo: return "arrow.uturn.backward"
             case .redo: return "arrow.uturn.forward"
             case .save: return "square.and.arrow.down"
             case .find: return "magnifyingglass"
+            case .zoomIn: return "plus.magnifyingglass"
+            case .zoomOut: return "minus.magnifyingglass"
+            case .zoomReset: return "1.magnifyingglass"
             case .newTab: return "plus.square"
             case .closeTab: return "xmark.square"
+            case .reopenClosedTab: return "arrow.uturn.up.square"
+            case .previousTab: return "chevron.left.square"
+            case .nextTab: return "chevron.right.square"
             case .refresh: return "arrow.clockwise"
-            case .appSwitch:
-                return (deviceType == .iPadOS || deviceType == .androidTablet) ? "square.stack" : "square.on.square"
-            case .screenshot: return "camera.viewfinder"
-            case .spotlight: return "sparkle.magnifyingglass"
-            case .showDesktop: return "macwindow"
-            case .lockScreen: return "lock.fill"
-            case .switchInputMethod: return "globe"
+            case .addressBar: return "link"
             case .navigateBack: return "chevron.backward"
             case .navigateForward: return "chevron.forward"
+            case .newWindow: return "macwindow.badge.plus"
+            case .appSwitch:
+                return (deviceType == .iPadOS || deviceType == .androidTablet) ? "square.stack" : "square.on.square"
+            case .missionControl: return "rectangle.3.group"
+            case .previousSpace: return "arrow.left.to.line"
+            case .nextSpace: return "arrow.right.to.line"
+            case .showDesktop: return "macwindow"
             case .home: return "house"
+            case .spotlight: return "sparkle.magnifyingglass"
+            case .switchInputMethod: return "globe"
+            case .emojiPicker: return "face.smiling"
+            case .screenshot: return "camera.viewfinder"
+            case .screenshotToClipboard: return "photo.on.rectangle.angled"
+            case .toggleFullscreen: return "arrow.up.left.and.arrow.down.right"
+            case .minimizeWindow: return "minus.rectangle"
+            case .quitApp: return "power"
+            case .taskManager: return "exclamationmark.triangle"
+            case .openSettings: return "gearshape"
+            case .lockScreen: return "lock.fill"
             }
 
         case .media(let action):
@@ -319,6 +484,8 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             case .playPause: return "playpause"
             case .previousTrack: return "backward.fill"
             case .nextTrack: return "forward.fill"
+            case .rewind: return "gobackward"
+            case .fastForward: return "goforward"
             case .mute: return "speaker.slash"
             case .volumeDown: return "speaker.wave.1"
             case .volumeUp: return "speaker.wave.3"
@@ -453,60 +620,120 @@ public enum ComboBarCatalog {
     public static let slotCount = 10
     public static let slotsPerRow = 5
 
-    public static func items(in category: ComboBarCategory) -> [ComboBarItem] {
+    public static let modifierKeys: [ComboBarItem] = [
+        .plainFn,
+        .plainModifier(KeyboardModifiers.leftGUI.rawValue),
+        .plainModifier(KeyboardModifiers.leftControl.rawValue),
+        .plainModifier(KeyboardModifiers.leftAlt.rawValue),
+        .plainModifier(KeyboardModifiers.leftShift.rawValue)
+    ]
+
+    public static let editingAndNavigationKeys: [ComboBarItem] = [
+        .plainKey(HIDKeyCode.escape.rawValue),
+        .plainKey(HIDKeyCode.tab.rawValue),
+        .plainKey(HIDKeyCode.capsLock.rawValue),
+        .plainKey(HIDKeyCode.space.rawValue),
+        .plainKey(HIDKeyCode.return.rawValue),
+        .plainKey(HIDKeyCode.backspace.rawValue),
+        .plainKey(HIDKeyCode.forwardDelete.rawValue),
+        .plainKey(HIDKeyCode.upArrow.rawValue),
+        .plainKey(HIDKeyCode.downArrow.rawValue),
+        .plainKey(HIDKeyCode.leftArrow.rawValue),
+        .plainKey(HIDKeyCode.rightArrow.rawValue),
+        .plainKey(HIDKeyCode.home.rawValue),
+        .plainKey(HIDKeyCode.end.rawValue),
+        .plainKey(HIDKeyCode.pageUp.rawValue),
+        .plainKey(HIDKeyCode.pageDown.rawValue),
+        .plainKey(HIDKeyCode.insert.rawValue),
+        .plainKey(HIDKeyCode.printScreen.rawValue),
+        .plainKey(HIDKeyCode.pause.rawValue)
+    ]
+
+    public static let functionKeys: [ComboBarItem] = ([
+        .f1, .f2, .f3, .f4, .f5, .f6,
+        .f7, .f8, .f9, .f10, .f11, .f12
+    ] as [HIDKeyCode]).map { .plainKey($0.rawValue) }
+
+    public static let letterKeys: [ComboBarItem] = ([
+        .a, .b, .c, .d, .e, .f, .g, .h, .i, .j, .k, .l, .m,
+        .n, .o, .p, .q, .r, .s, .t, .u, .v, .w, .x, .y, .z
+    ] as [HIDKeyCode]).map { .plainKey($0.rawValue) }
+
+    public static let digitKeys: [ComboBarItem] = ([
+        .digit1, .digit2, .digit3, .digit4, .digit5,
+        .digit6, .digit7, .digit8, .digit9, .digit0
+    ] as [HIDKeyCode]).map { .plainKey($0.rawValue) }
+
+    public static let symbolKeys: [ComboBarItem] = ([
+        .grave, .minus, .equal, .leftBracket, .rightBracket,
+        .backslash, .semicolon, .quote, .comma, .period, .slash
+    ] as [HIDKeyCode]).map { .plainKey($0.rawValue) }
+
+    public static func sections(in category: ComboBarCategory) -> [ComboBarSection] {
         switch category {
         case .customModules:
-            return [.openKeyboard] + ComboCustomModule.allCases.map { .customModule($0) }
-
-        case .shortcuts:
-            return ComboShortcutAction.allCases.map { .shortcut($0) }
-
-        case .plainControlKeys:
             return [
-                .plainFn,
-                .plainModifier(KeyboardModifiers.leftGUI.rawValue),
-                .plainModifier(KeyboardModifiers.leftControl.rawValue),
-                .plainModifier(KeyboardModifiers.leftAlt.rawValue),
-                .plainModifier(KeyboardModifiers.leftShift.rawValue),
-                .plainKey(HIDKeyCode.capsLock.rawValue),
-                .plainKey(HIDKeyCode.escape.rawValue),
-                .plainKey(HIDKeyCode.tab.rawValue),
-                .plainKey(HIDKeyCode.space.rawValue),
-                .plainKey(HIDKeyCode.return.rawValue),
-                .plainKey(HIDKeyCode.backspace.rawValue),
-                .plainKey(HIDKeyCode.forwardDelete.rawValue),
-                .plainKey(HIDKeyCode.upArrow.rawValue),
-                .plainKey(HIDKeyCode.downArrow.rawValue),
-                .plainKey(HIDKeyCode.leftArrow.rawValue),
-                .plainKey(HIDKeyCode.rightArrow.rawValue),
-                .plainKey(HIDKeyCode.home.rawValue),
-                .plainKey(HIDKeyCode.end.rawValue),
-                .plainKey(HIDKeyCode.pageUp.rawValue),
-                .plainKey(HIDKeyCode.pageDown.rawValue)
+                ComboBarSection(
+                    id: "modules",
+                    title: "功能模块",
+                    items: [.openKeyboard] + ComboCustomModule.allCases.map { .customModule($0) }
+                )
             ]
 
-        case .plainLettersAndDigits:
-            let letters: [HIDKeyCode] = [
-                .w, .a, .s, .d, .q, .e, .r, .f, .z, .x, .c, .v,
-                .b, .g, .h, .i, .j, .k, .l, .m, .n, .o, .p, .t, .u, .y
+        case .editingShortcuts:
+            return [
+                ComboBarSection(
+                    id: "editing",
+                    title: "编辑与缩放",
+                    items: ComboShortcutAction.actions(in: .editing).map { .shortcut($0) }
+                )
             ]
-            let digitsAndSymbols: [HIDKeyCode] = [
-                .digit1, .digit2, .digit3, .digit4, .digit5,
-                .digit6, .digit7, .digit8, .digit9, .digit0,
-                .minus, .equal, .leftBracket, .rightBracket, .slash
-            ]
-            return (letters + digitsAndSymbols).map { .plainKey($0.rawValue) }
 
-        case .plainFunctionKeys:
-            let fKeys: [HIDKeyCode] = [
-                .f1, .f2, .f3, .f4, .f5, .f6,
-                .f7, .f8, .f9, .f10, .f11, .f12
+        case .browserShortcuts:
+            return [
+                ComboBarSection(
+                    id: "browser",
+                    title: "浏览与标签",
+                    items: ComboShortcutAction.actions(in: .browser).map { .shortcut($0) }
+                )
             ]
-            return fKeys.map { .plainKey($0.rawValue) }
 
-        case .mediaAndUI:
-            return ComboMediaAction.allCases.map { .media($0) }
+        case .systemShortcuts:
+            return [
+                ComboBarSection(
+                    id: "system",
+                    title: "系统与窗口",
+                    items: ComboShortcutAction.actions(in: .system).map { .shortcut($0) }
+                )
+            ]
+
+        case .mediaControls:
+            return [
+                ComboBarSection(
+                    id: "media",
+                    title: "影音与亮度控制",
+                    items: ComboMediaAction.allCases.map { .media($0) }
+                )
+            ]
+
+        case .controlAndFunctionKeys:
+            return [
+                ComboBarSection(id: "modifiers", title: "修饰键（支持长按组合）", items: modifierKeys),
+                ComboBarSection(id: "controlNav", title: "常用控制与导航键", items: editingAndNavigationKeys),
+                ComboBarSection(id: "fkeys", title: "F 功能键（F1 – F12）", items: functionKeys)
+            ]
+
+        case .lettersAndSymbols:
+            return [
+                ComboBarSection(id: "letters", title: "字母 A – Z", items: letterKeys),
+                ComboBarSection(id: "digits", title: "数字 1 – 0", items: digitKeys),
+                ComboBarSection(id: "symbols", title: "常用符号", items: symbolKeys)
+            ]
         }
+    }
+
+    public static func items(in category: ComboBarCategory) -> [ComboBarItem] {
+        sections(in: category).flatMap(\.items)
     }
 
     public static func defaultSlots(for deviceType: HostDeviceType) -> [ComboBarItem] {

@@ -210,32 +210,45 @@ public enum ModularGamepadWidget: String, CaseIterable, Codable, Hashable, Senda
     }
 }
 
-/// Top-level categories inside the Modular Component Picker sheet.
+/// Top-level categories inside the Modular Component Picker sheet (swipeable left/right).
 public enum ModularComponentCategory: String, CaseIterable, Identifiable, Sendable {
     case interactive
     case customModules
-    case presenter
+    case editingShortcuts
+    case browserShortcuts
+    case systemShortcuts
+    case mediaAndPresenter
+    case controlAndFunctionKeys
+    case lettersAndSymbols
     case gamepad
-    case shortcuts
-    case plainControlKeys
-    case plainLettersAndDigits
-    case plainFunctionKeys
-    case mediaControls
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .interactive: return "核心交互组件"
-        case .customModules: return "自定义功能模块"
-        case .presenter: return "演示翻页"
+        case .interactive: return "核心交互"
+        case .customModules: return "功能模块"
+        case .editingShortcuts: return "编辑缩放"
+        case .browserShortcuts: return "浏览标签"
+        case .systemShortcuts: return "系统窗口"
+        case .mediaAndPresenter: return "媒体演示"
+        case .controlAndFunctionKeys: return "控制与F键"
+        case .lettersAndSymbols: return "字母符号"
         case .gamepad: return "游戏手柄"
-        case .shortcuts: return "常用快捷"
-        case .plainControlKeys: return "常用普通键"
-        case .plainLettersAndDigits: return "字母与数字"
-        case .plainFunctionKeys: return "F 功能键"
-        case .mediaControls: return "媒体控制"
         }
+    }
+}
+
+/// Named subsection inside a modular component picker tab.
+public struct ModularComponentSection: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let items: [ModularPanelItem]
+
+    public init(id: String, title: String, items: [ModularPanelItem]) {
+        self.id = id
+        self.title = title
+        self.items = items
     }
 }
 
@@ -400,27 +413,98 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
 }
 
 public enum ModularComponentCatalog {
-    public static func items(in category: ModularComponentCategory) -> [ModularPanelItem] {
+    public static func sections(in category: ModularComponentCategory) -> [ModularComponentSection] {
         switch category {
         case .interactive:
-            return ModularInteractiveWidget.allCases.map { .interactive($0) }
+            return [
+                ModularComponentSection(
+                    id: "interactive",
+                    title: "核心交互组件",
+                    items: ModularInteractiveWidget.allCases.map { .interactive($0) }
+                )
+            ]
+
         case .customModules:
-            return ModularFeatureModule.allCases.map { .module($0) }
-        case .presenter:
-            return ModularPresenterAction.allCases.map { .presenter($0) }
+            return [
+                ModularComponentSection(
+                    id: "modules-core",
+                    title: "功能模块",
+                    items: ModularFeatureModule.allCases.map { .module($0) }
+                )
+            ]
+
+        case .editingShortcuts:
+            return [
+                ModularComponentSection(
+                    id: "editing",
+                    title: "编辑与缩放",
+                    items: ComboShortcutAction.actions(in: .editing).map { .shortcut($0) }
+                )
+            ]
+
+        case .browserShortcuts:
+            return [
+                ModularComponentSection(
+                    id: "browser",
+                    title: "浏览与标签",
+                    items: ComboShortcutAction.actions(in: .browser).map { .shortcut($0) }
+                )
+            ]
+
+        case .systemShortcuts:
+            return [
+                ModularComponentSection(
+                    id: "system",
+                    title: "系统与窗口",
+                    items: ComboShortcutAction.actions(in: .system).map { .shortcut($0) }
+                )
+            ]
+
+        case .mediaAndPresenter:
+            return [
+                ModularComponentSection(
+                    id: "media",
+                    title: "影音与亮度控制",
+                    items: ComboMediaAction.allCases.map { .media($0) }
+                ),
+                ModularComponentSection(
+                    id: "presenter",
+                    title: "PPT / Keynote 演示翻页",
+                    items: ModularPresenterAction.allCases.map { .presenter($0) }
+                )
+            ]
+
+        case .controlAndFunctionKeys:
+            return ComboBarCatalog.sections(in: .controlAndFunctionKeys).map { sec in
+                ModularComponentSection(
+                    id: sec.id,
+                    title: sec.title,
+                    items: sec.items.compactMap { Self.fromLegacy($0) }
+                )
+            }
+
+        case .lettersAndSymbols:
+            return ComboBarCatalog.sections(in: .lettersAndSymbols).map { sec in
+                ModularComponentSection(
+                    id: sec.id,
+                    title: sec.title,
+                    items: sec.items.compactMap { Self.fromLegacy($0) }
+                )
+            }
+
         case .gamepad:
-            return ModularGamepadWidget.allCases.map { .gamepad($0) }
-        case .shortcuts:
-            return ComboShortcutAction.allCases.map { .shortcut($0) }
-        case .plainControlKeys:
-            return ComboBarCatalog.items(in: .plainControlKeys).compactMap { Self.fromLegacy($0) }
-        case .plainLettersAndDigits:
-            return ComboBarCatalog.items(in: .plainLettersAndDigits).compactMap { Self.fromLegacy($0) }
-        case .plainFunctionKeys:
-            return ComboBarCatalog.items(in: .plainFunctionKeys).compactMap { Self.fromLegacy($0) }
-        case .mediaControls:
-            return ComboMediaAction.allCases.map { .media($0) }
+            return [
+                ModularComponentSection(
+                    id: "gamepad",
+                    title: "全屏游戏手柄（横屏）",
+                    items: ModularGamepadWidget.allCases.map { .gamepad($0) }
+                )
+            ]
         }
+    }
+
+    public static func items(in category: ModularComponentCategory) -> [ModularPanelItem] {
+        sections(in: category).flatMap(\.items)
     }
 
     private static func fromLegacy(_ item: ComboBarItem) -> ModularPanelItem? {

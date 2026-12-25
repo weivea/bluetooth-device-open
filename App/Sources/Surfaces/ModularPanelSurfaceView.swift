@@ -438,9 +438,6 @@ struct ModularPanelSurfaceView: View {
                         } else {
                             onTriggerFeatureModule(module)
                         }
-                    },
-                    onExecutePresenter: { action in
-                        executePresenterAction(action)
                     }
                 )
                 .environmentObject(controller)
@@ -1242,65 +1239,58 @@ struct ModularPanelSurfaceView: View {
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(uiColor: .secondarySystemBackground)))
 
         case .plainKey, .plainModifier, .plainFn:
-            let heldRemotely: Bool = {
-                if placement.item == .plainFn {
-                    return controller.physicallyHeldConsumerUsage == .acKeyboardLayoutSelect
-                }
-                if let key = placement.item.keyCode {
-                    return controller.physicallyHeldKeyCodes.contains(key)
-                }
-                if let mod = placement.item.modifier {
-                    return controller.heldModifiers.contains(mod)
-                }
-                return false
-            }()
-
-            PhysicalHoldKeyChip(
-                title: placement.item.title(for: deviceType),
-                icon: placement.item.systemImage(for: deviceType),
-                isLargeTile: isLarge,
-                prefersVerticalStack: stackVertically,
-                isHeldRemotely: heldRemotely
-            ) { pressed in
-                if placement.item == .plainFn {
-                    controller.setConsumerKey(.acKeyboardLayoutSelect, pressed: pressed)
-                } else if let key = placement.item.keyCode {
-                    controller.setPhysicalKey(key, pressed: pressed)
-                } else if let mod = placement.item.modifier {
-                    controller.setHeldModifier(mod, pressed: pressed)
-                }
+            if let holdAction = placement.item.holdAction(for: deviceType) {
+                PhysicalHoldActionChip(
+                    title: placement.item.title(for: deviceType),
+                    icon: placement.item.systemImage(for: deviceType),
+                    action: holdAction,
+                    isLargeTile: isLarge,
+                    prefersVerticalStack: stackVertically
+                )
             }
 
         case .shortcut, .media:
-            let isHighlighted: Bool = {
-                if case .shortcut(.appSwitch) = placement.item, deviceType == .iPadOS {
-                    return controller.isTaskSwitcherActive
-                }
-                return false
-            }()
-
-            CustomizableShortcutChip(
-                title: placement.item.title(for: deviceType),
-                icon: placement.item.systemImage(for: deviceType),
-                isLargeTile: isLarge,
-                prefersVerticalStack: stackVertically,
-                isActive: isHighlighted,
-                onTap: {
-                    if let legacy = placement.item.asLegacyComboBarItem,
-                       let fb = ComboSurfaceActionHelper.executeComboBarItem(
-                        legacy,
-                        deviceType: deviceType,
-                        controller: controller,
-                        onOpenKeyboard: { openFullKeyboard() }
-                       ) {
-                        showFeedback(fb)
+            if let holdAction = placement.item.holdAction(for: deviceType) {
+                let feedbackText: String = {
+                    if case .shortcut(let shortcutAction) = placement.item {
+                        return shortcutAction.feedbackLabel(for: deviceType)
                     }
-                },
-                onLongPressCustomize: {
-                    selectedWidgetID = placement.id
-                    enterCustomization()
-                }
-            )
+                    return placement.item.title(for: deviceType)
+                }()
+                PhysicalHoldActionChip(
+                    title: placement.item.title(for: deviceType),
+                    icon: placement.item.systemImage(for: deviceType),
+                    action: holdAction,
+                    isLargeTile: isLarge,
+                    prefersVerticalStack: stackVertically,
+                    usesSecondarySurface: true,
+                    onPressDown: { showFeedback(feedbackText) }
+                )
+            } else {
+                // Stateful iPadOS App Switcher keeps Command held across trackpad swipes until confirmed.
+                CustomizableShortcutChip(
+                    title: placement.item.title(for: deviceType),
+                    icon: placement.item.systemImage(for: deviceType),
+                    isLargeTile: isLarge,
+                    prefersVerticalStack: stackVertically,
+                    isActive: controller.isTaskSwitcherActive,
+                    onTap: {
+                        if let legacy = placement.item.asLegacyComboBarItem,
+                           let fb = ComboSurfaceActionHelper.executeComboBarItem(
+                            legacy,
+                            deviceType: deviceType,
+                            controller: controller,
+                            onOpenKeyboard: { openFullKeyboard() }
+                           ) {
+                            showFeedback(fb)
+                        }
+                    },
+                    onLongPressCustomize: {
+                        selectedWidgetID = placement.id
+                        enterCustomization()
+                    }
+                )
+            }
         }
     }
 
@@ -1536,10 +1526,14 @@ struct ModularPanelSurfaceView: View {
         let radius: CGFloat = isLarge ? 18 : 11
         let isPrimaryNext = (action == .nextSlide)
         let isLargeSlideCard = (action == .previousSlide || action == .nextSlide) && (placement.rowSpan >= 2 || placement.colSpan >= 2)
+        let holdAction = action.holdAction(for: deviceType)
+        let feedback = action.feedbackLabel(for: deviceType)
 
-        Button {
-            executePresenterAction(action)
-        } label: {
+        HIDHoldActionTouchView(
+            action: holdAction,
+            hapticStyle: (action == .nextSlide || action == .startPresentation) ? .medium : .light,
+            onPressDown: { showFeedback(feedback) }
+        ) { isPressed in
             Group {
                 if isLargeSlideCard {
                     VStack(spacing: 8) {
@@ -1553,7 +1547,7 @@ struct ModularPanelSurfaceView: View {
                     HStack(spacing: 4) {
                         Image(systemName: action.systemImage)
                             .font(.system(size: isLarge ? 15 : 12, weight: .semibold))
-                            .foregroundStyle(isPrimaryNext ? .white : presenterTint(action))
+                            .foregroundStyle((isPrimaryNext || isPressed) ? .white : presenterTint(action))
                         Text(action.title)
                             .font(isLarge ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
                             .lineLimit(1)
@@ -1567,27 +1561,22 @@ struct ModularPanelSurfaceView: View {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(
                         isPrimaryNext
-                            ? AnyShapeStyle(LinearGradient(colors: [.orange, .orange.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            : AnyShapeStyle(Color(uiColor: .secondarySystemBackground))
+                            ? AnyShapeStyle(LinearGradient(colors: isPressed ? [.orange.opacity(0.82), .orange.opacity(0.68)] : [.orange, .orange.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            : AnyShapeStyle(isPressed ? presenterTint(action) : Color(uiColor: .secondarySystemBackground))
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
-                        isPrimaryNext ? Color.white.opacity(0.22) : presenterTint(action).opacity(0.32),
-                        lineWidth: isPrimaryNext ? 1 : 0.9
+                        (isPrimaryNext || isPressed) ? Color.white.opacity(0.22) : presenterTint(action).opacity(0.32),
+                        lineWidth: (isPrimaryNext || isPressed) ? 1 : 0.9
                     )
             )
-            .foregroundStyle(isPrimaryNext ? .white : .primary)
+            .foregroundStyle((isPrimaryNext || isPressed) ? .white : .primary)
+            .scaleEffect(isPressed ? 0.96 : 1.0)
+            .animation(.easeOut(duration: 0.08), value: isPressed)
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.65).onEnded { _ in
-                HapticFeedback.medium()
-                selectedWidgetID = placement.id
-                enterCustomization()
-            }
-        )
+        .accessibilityLabel(action.title)
     }
 
     private func presenterTint(_ action: ModularPresenterAction) -> Color {
@@ -1596,36 +1585,6 @@ struct ModularPanelSurfaceView: View {
         case .startPresentation: return .indigo
         case .blackScreen: return .secondary
         case .exitPresentation: return .red
-        }
-    }
-
-    private func executePresenterAction(_ action: ModularPresenterAction) {
-        switch action {
-        case .previousSlide:
-            HapticFeedback.light()
-            controller.pressKey(.leftArrow)
-            showFeedback("← 上一页")
-        case .nextSlide:
-            HapticFeedback.medium()
-            controller.pressKey(.rightArrow)
-            showFeedback("→ 下一页")
-        case .startPresentation:
-            HapticFeedback.medium()
-            if deviceType.usesAppleModifiers {
-                controller.pressShortcut(.p, modifiers: [.leftGUI, .leftAlt])
-                showFeedback("⌘⌥P · 开始放映")
-            } else {
-                controller.pressKey(.f5)
-                showFeedback("F5 · 开始放映")
-            }
-        case .blackScreen:
-            HapticFeedback.light()
-            controller.pressKey(.b)
-            showFeedback("B · 黑屏/恢复")
-        case .exitPresentation:
-            HapticFeedback.light()
-            controller.pressKey(.escape)
-            showFeedback("Esc · 退出放映")
         }
     }
 
@@ -2362,48 +2321,78 @@ private struct ModularComponentPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        ForEach(ModularComponentCategory.allCases) { category in
-                            let isSelected = (category == selectedCategory)
-                            Button {
-                                HapticFeedback.selection()
-                                withAnimation(.easeInOut(duration: 0.15)) {
-                                    selectedCategory = category
+            VStack(spacing: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(ModularComponentCategory.allCases) { category in
+                                let isSelected = (category == selectedCategory)
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.20)) {
+                                        selectedCategory = category
+                                    }
+                                } label: {
+                                    Text(category.title)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            Capsule()
+                                                .fill(isSelected ? categoryTint(category) : Color(uiColor: .secondarySystemGroupedBackground))
+                                        )
+                                        .foregroundStyle(isSelected ? .white : .primary)
                                 }
-                            } label: {
-                                Text(category.title)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 7)
-                                    .background(
-                                        Capsule()
-                                            .fill(isSelected ? categoryTint(category) : Color(uiColor: .secondarySystemGroupedBackground))
-                                    )
-                                    .foregroundStyle(isSelected ? .white : .primary)
+                                .buttonStyle(.plain)
+                                .id(category)
                             }
-                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .onChange(of: selectedCategory) { _, next in
+                        HapticFeedback.selection()
+                        withAnimation(.easeInOut(duration: 0.20)) {
+                            proxy.scrollTo(next, anchor: .center)
                         }
                     }
-                    .padding(.horizontal, 16)
                 }
 
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVGrid(columns: columns, spacing: 9) {
-                        ForEach(ModularComponentCatalog.items(in: selectedCategory)) { item in
-                            componentTile(item)
+                TabView(selection: $selectedCategory) {
+                    ForEach(ModularComponentCategory.allCases) { category in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            let sections = ModularComponentCatalog.sections(in: category)
+                            VStack(alignment: .leading, spacing: 14) {
+                                ForEach(sections) { section in
+                                    if sections.count > 1 {
+                                        Text(section.title)
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.secondary)
+                                            .padding(.top, 2)
+                                    }
+                                    LazyVGrid(columns: columns, spacing: 9) {
+                                        ForEach(section.items) { item in
+                                            componentTile(item)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 16)
                         }
+                        .tag(category)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
             }
             .padding(.top, 8)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(headerTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Label("左右滑动切换分类", systemImage: "hand.draw")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("取消") { dismiss() }
                 }
@@ -2417,10 +2406,12 @@ private struct ModularComponentPickerSheet: View {
         switch category {
         case .interactive: return .cyan
         case .customModules: return .purple
-        case .presenter: return .orange
+        case .editingShortcuts: return .blue
+        case .browserShortcuts: return .indigo
+        case .systemShortcuts: return .orange
+        case .mediaAndPresenter: return .pink
+        case .controlAndFunctionKeys, .lettersAndSymbols: return .teal
         case .gamepad: return .green
-        case .plainControlKeys, .plainLettersAndDigits, .plainFunctionKeys: return .teal
-        case .shortcuts, .mediaControls: return .accentColor
         }
     }
 
@@ -2555,14 +2546,13 @@ private struct AirMouseTuningSheet: View {
 
 private enum AllActionsDrawerSection: String, CaseIterable, Identifiable {
     case all
-    case systemQuick
     case featureModules
-    case shortcuts
-    case presenter
-    case media
-    case plainControl
-    case functionKeys
-    case lettersAndDigits
+    case editingShortcuts
+    case browserShortcuts
+    case systemShortcuts
+    case mediaAndPresenter
+    case controlAndFunctionKeys
+    case lettersAndSymbols
     case gamepad
 
     var id: String { rawValue }
@@ -2570,14 +2560,13 @@ private enum AllActionsDrawerSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .all: return "全部"
-        case .systemQuick: return "系统增强"
         case .featureModules: return "功能模块"
-        case .shortcuts: return "常用快捷"
-        case .presenter: return "演示翻页"
-        case .media: return "媒体控制"
-        case .plainControl: return "常用按键"
-        case .functionKeys: return "F 功能键"
-        case .lettersAndDigits: return "字母数字"
+        case .editingShortcuts: return "编辑缩放"
+        case .browserShortcuts: return "浏览标签"
+        case .systemShortcuts: return "系统窗口"
+        case .mediaAndPresenter: return "媒体演示"
+        case .controlAndFunctionKeys: return "控制与F键"
+        case .lettersAndSymbols: return "字母符号"
         case .gamepad: return "手柄按键"
         }
     }
@@ -2585,23 +2574,15 @@ private enum AllActionsDrawerSection: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .all: return .accentColor
-        case .systemQuick: return .orange
         case .featureModules: return .purple
-        case .shortcuts: return .blue
-        case .presenter: return .orange
-        case .media: return .pink
-        case .plainControl, .functionKeys, .lettersAndDigits: return .teal
+        case .editingShortcuts: return .blue
+        case .browserShortcuts: return .indigo
+        case .systemShortcuts: return .orange
+        case .mediaAndPresenter: return .pink
+        case .controlAndFunctionKeys, .lettersAndSymbols: return .teal
         case .gamepad: return .green
         }
     }
-}
-
-private struct SystemQuickCommand: Identifiable {
-    let id: String
-    let title: String
-    let subtitle: String
-    let icon: String
-    let tint: Color
 }
 
 private enum DrawerGamepadTapKey: String, CaseIterable {
@@ -2656,7 +2637,6 @@ private struct ModularAllActionsDrawer: View {
     @Binding var gamepadMotionModeRaw: String
     let onOpenKeyboard: () -> Void
     let onTriggerFeatureModule: (ModularFeatureModule, Bool) -> Void
-    let onExecutePresenter: (ModularPresenterAction) -> Void
 
     @EnvironmentObject private var controller: HIDDeviceController
     @Environment(\.dismiss) private var dismiss
@@ -2670,6 +2650,7 @@ private struct ModularAllActionsDrawer: View {
 
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
     private let wideGridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private let compactKeyColumns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 6)
 
     private var normalizedQuery: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -2680,44 +2661,6 @@ private struct ModularAllActionsDrawer: View {
         return texts.contains { $0.lowercased().contains(normalizedQuery) }
     }
 
-    private func shows(_ section: AllActionsDrawerSection) -> Bool {
-        selectedSection == .all || selectedSection == section
-    }
-
-    private var systemQuickCommands: [SystemQuickCommand] {
-        let cmds: [SystemQuickCommand] = [
-            SystemQuickCommand(
-                id: "spotlight",
-                title: deviceType.usesAppleModifiers ? "聚焦搜索" : "系统搜索",
-                subtitle: deviceType.usesAppleModifiers ? "⌘Space" : "Ctrl+Space",
-                icon: "magnifyingglass",
-                tint: .orange
-            ),
-            SystemQuickCommand(
-                id: "closeTab",
-                title: "关闭标签",
-                subtitle: "\(deviceType.primaryModifierLabel)W",
-                icon: "xmark.square",
-                tint: .orange
-            ),
-            SystemQuickCommand(
-                id: "refresh",
-                title: "刷新页面",
-                subtitle: "\(deviceType.primaryModifierLabel)R",
-                icon: "arrow.clockwise",
-                tint: .orange
-            ),
-            SystemQuickCommand(
-                id: "lockScreen",
-                title: "一键锁屏",
-                subtitle: (deviceType == .macOS || deviceType == .iPadOS) ? "⌃⌘Q" : "Win+L",
-                icon: "lock.fill",
-                tint: .red
-            )
-        ]
-        return cmds.filter { matchesSearch($0.title, $0.subtitle) }
-    }
-
     private var featureModules: [ModularFeatureModule] {
         let excluded: Set<ModularFeatureModule> = [.quickShortcutsMenu]
         return ModularFeatureModule.allCases.filter {
@@ -2725,8 +2668,8 @@ private struct ModularAllActionsDrawer: View {
         }
     }
 
-    private var shortcutItems: [ModularPanelItem] {
-        ComboShortcutAction.allCases
+    private func filteredShortcuts(in group: ComboShortcutGroup) -> [ModularPanelItem] {
+        ComboShortcutAction.actions(in: group)
             .map { ModularPanelItem.shortcut($0) }
             .filter { matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType)) }
     }
@@ -2741,23 +2684,30 @@ private struct ModularAllActionsDrawer: View {
             .filter { matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType)) }
     }
 
-    private var plainControlItems: [ModularPanelItem] {
-        ModularComponentCatalog.items(in: .plainControlKeys)
-            .filter { matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType)) }
-    }
-
-    private var functionKeyItems: [ModularPanelItem] {
-        ModularComponentCatalog.items(in: .plainFunctionKeys)
-            .filter { matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType)) }
-    }
-
-    private var letterDigitItems: [ModularPanelItem] {
-        ModularComponentCatalog.items(in: .plainLettersAndDigits)
-            .filter { matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType)) }
+    private func filteredCatalogSections(in category: ModularComponentCategory) -> [ModularComponentSection] {
+        ModularComponentCatalog.sections(in: category).compactMap { section in
+            let matching = section.items.filter {
+                matchesSearch($0.title(for: deviceType), $0.subtitle(for: deviceType), section.title)
+            }
+            guard !matching.isEmpty else { return nil }
+            return ModularComponentSection(id: section.id, title: section.title, items: matching)
+        }
     }
 
     private var discreteGamepadItems: [DrawerGamepadTapKey] {
         DrawerGamepadTapKey.allCases.filter { matchesSearch($0.title) }
+    }
+
+    private var hasAnySearchMatch: Bool {
+        !featureModules.isEmpty
+            || !filteredShortcuts(in: .editing).isEmpty
+            || !filteredShortcuts(in: .browser).isEmpty
+            || !filteredShortcuts(in: .system).isEmpty
+            || !mediaItems.isEmpty
+            || !presenterItems.isEmpty
+            || !filteredCatalogSections(in: .controlAndFunctionKeys).isEmpty
+            || !filteredCatalogSections(in: .lettersAndSymbols).isEmpty
+            || !discreteGamepadItems.isEmpty
     }
 
     var body: some View {
@@ -2790,192 +2740,62 @@ private struct ModularAllActionsDrawer: View {
                     )
                     .padding(.horizontal, 14)
 
-                    // Category filter pills
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 7) {
-                            ForEach(AllActionsDrawerSection.allCases) { sec in
-                                let isSelected = (sec == selectedSection)
-                                Button {
-                                    HapticFeedback.selection()
-                                    withAnimation(.easeInOut(duration: 0.15)) {
-                                        selectedSection = sec
+                    // Category filter pills (auto-centers active pill as user swipes tabs left/right)
+                    if normalizedQuery.isEmpty {
+                        ScrollViewReader { proxy in
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 7) {
+                                    ForEach(AllActionsDrawerSection.allCases) { sec in
+                                        let isSelected = (sec == selectedSection)
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.20)) {
+                                                selectedSection = sec
+                                            }
+                                        } label: {
+                                            Text(sec.title)
+                                                .font(.caption.weight(.semibold))
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 6)
+                                                .background(
+                                                    Capsule()
+                                                        .fill(isSelected ? sec.tint : Color(uiColor: .secondarySystemGroupedBackground))
+                                                )
+                                                .foregroundStyle(isSelected ? .white : .primary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .id(sec)
                                     }
-                                } label: {
-                                    Text(sec.title)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            Capsule()
-                                                .fill(isSelected ? sec.tint : Color(uiColor: .secondarySystemGroupedBackground))
-                                        )
-                                        .foregroundStyle(isSelected ? .white : .primary)
                                 }
-                                .buttonStyle(.plain)
+                                .padding(.horizontal, 14)
+                            }
+                            .onChange(of: selectedSection) { _, next in
+                                HapticFeedback.selection()
+                                withAnimation(.easeInOut(duration: 0.20)) {
+                                    proxy.scrollTo(next, anchor: .center)
+                                }
                             }
                         }
-                        .padding(.horizontal, 14)
                     }
 
-                    // All triggerable buttons organized in clear sections
-                    ScrollView(.vertical, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            if shows(.systemQuick), !systemQuickCommands.isEmpty {
-                                drawerSectionHeader("系统增强快捷", icon: "bolt.fill", tint: .orange)
-                                LazyVGrid(columns: wideGridColumns, spacing: 8) {
-                                    ForEach(systemQuickCommands) { cmd in
-                                        actionTile(
-                                            title: cmd.title,
-                                            subtitle: cmd.subtitle,
-                                            icon: cmd.icon,
-                                            tint: cmd.tint
-                                        ) {
-                                            executeSystemQuickCommand(cmd.id)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.featureModules), !featureModules.isEmpty {
-                                drawerSectionHeader("自定义功能模块", icon: "square.grid.2x2.fill", tint: .purple)
-                                LazyVGrid(columns: wideGridColumns, spacing: 8) {
-                                    ForEach(featureModules, id: \.rawValue) { module in
-                                        featureModuleDrawerTile(module)
-                                    }
-                                }
-                            }
-
-                            if shows(.featureModules) && normalizedQuery.isEmpty {
-                                drawerSectionHeader("BT 外设 Pro 伴侣超能力", icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
-                                LazyVGrid(columns: wideGridColumns, spacing: 8) {
-                                    proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
-                                    proDrawerHookTile(title: "双向剪贴板", subtitle: "手机 ⇄ 电脑", icon: "arrow.up.doc.fill", slide: .clipboardAndMedia)
-                                    proDrawerHookTile(title: "拍照 OCR", subtitle: "直贴与提字", icon: "text.viewfinder", slide: .clipboardAndMedia)
-                                    proDrawerHookTile(title: "中文直输", subtitle: "拼音 / 语音听写", icon: "character.bubble.fill", slide: .directChineseTyping)
-                                    proDrawerHookTile(title: "120Hz 触控", subtitle: "原生惯性缩放", icon: "hand.draw.fill", slide: .smoothTrackpad)
-                                    proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
-                                }
-                            }
-
-                            if shows(.shortcuts), !shortcutItems.isEmpty {
-                                drawerSectionHeader("常用快捷（\(deviceType.shortName)）", icon: "command", tint: .blue)
-                                LazyVGrid(columns: gridColumns, spacing: 8) {
-                                    ForEach(shortcutItems) { item in
-                                        actionTile(
-                                            title: item.title(for: deviceType),
-                                            subtitle: item.subtitle(for: deviceType),
-                                            icon: item.systemImage(for: deviceType),
-                                            tint: .blue
-                                        ) {
-                                            triggerModularItem(item)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.presenter), !presenterItems.isEmpty {
-                                drawerSectionHeader("演示翻页（PPT / Keynote）", icon: "play.tv", tint: .orange)
-                                LazyVGrid(columns: wideGridColumns, spacing: 8) {
-                                    ForEach(presenterItems, id: \.rawValue) { action in
-                                        actionTile(
-                                            title: action.title,
-                                            subtitle: action.subtitle,
-                                            icon: action.systemImage,
-                                            tint: .orange
-                                        ) {
-                                            onExecutePresenter(action)
-                                            notifyTriggered(action.title)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.media), !mediaItems.isEmpty {
-                                drawerSectionHeader("媒体与亮度控制", icon: "speaker.wave.2.fill", tint: .pink)
-                                LazyVGrid(columns: gridColumns, spacing: 8) {
-                                    ForEach(mediaItems) { item in
-                                        actionTile(
-                                            title: item.title(for: deviceType),
-                                            subtitle: item.subtitle(for: deviceType),
-                                            icon: item.systemImage(for: deviceType),
-                                            tint: .pink
-                                        ) {
-                                            triggerModularItem(item)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.plainControl), !plainControlItems.isEmpty {
-                                drawerSectionHeader("常用普通键", icon: "keyboard", tint: .teal)
-                                LazyVGrid(columns: gridColumns, spacing: 8) {
-                                    ForEach(plainControlItems) { item in
-                                        actionTile(
-                                            title: item.title(for: deviceType),
-                                            subtitle: nil,
-                                            icon: item.systemImage(for: deviceType),
-                                            tint: .teal
-                                        ) {
-                                            triggerModularItem(item)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.functionKeys), !functionKeyItems.isEmpty {
-                                drawerSectionHeader("F 功能键（F1 – F12）", icon: "fx", tint: .teal)
-                                LazyVGrid(columns: gridColumns, spacing: 8) {
-                                    ForEach(functionKeyItems) { item in
-                                        actionTile(
-                                            title: item.title(for: deviceType),
-                                            subtitle: nil,
-                                            icon: "",
-                                            tint: .teal
-                                        ) {
-                                            triggerModularItem(item)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.lettersAndDigits), !letterDigitItems.isEmpty {
-                                drawerSectionHeader("字母与数字键", icon: "textformat.abc", tint: .teal)
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 6), spacing: 7) {
-                                    ForEach(letterDigitItems) { item in
-                                        actionTile(
-                                            title: item.title(for: deviceType),
-                                            subtitle: nil,
-                                            icon: "",
-                                            tint: .teal,
-                                            compact: true
-                                        ) {
-                                            triggerModularItem(item)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if shows(.gamepad), !discreteGamepadItems.isEmpty {
-                                drawerSectionHeader("游戏手柄单点按键", icon: "gamecontroller.fill", tint: .green)
-                                LazyVGrid(columns: gridColumns, spacing: 8) {
-                                    ForEach(discreteGamepadItems, id: \.rawValue) { padWidget in
-                                        let isGyroActive = (padWidget == .gyroAimToggle)
-                                            && ((GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off) != .off)
-                                        actionTile(
-                                            title: isGyroActive ? "体感开" : padWidget.title,
-                                            subtitle: nil,
-                                            icon: padWidget.systemImage,
-                                            tint: isGyroActive ? .cyan : .green,
-                                            highlighted: isGyroActive
-                                        ) {
-                                            triggerGamepadTap(padWidget)
-                                        }
-                                    }
-                                }
+                    if !normalizedQuery.isEmpty {
+                        ScrollView(.vertical, showsIndicators: true) {
+                            if hasAnySearchMatch {
+                                drawerPageContent(for: .all)
+                            } else {
+                                ContentUnavailableView.search(text: searchText)
+                                    .padding(.top, 36)
                             }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 28)
+                    } else {
+                        TabView(selection: $selectedSection) {
+                            ForEach(AllActionsDrawerSection.allCases) { section in
+                                ScrollView(.vertical, showsIndicators: true) {
+                                    drawerPageContent(for: section)
+                                }
+                                .tag(section)
+                            }
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
                     }
                 }
                 .padding(.top, 6)
@@ -3021,7 +2841,7 @@ private struct ModularAllActionsDrawer: View {
                         HStack(spacing: 4) {
                             Image(systemName: autoDismissOnAction ? "arrow.down.circle.fill" : "hand.tap.fill")
                                 .font(.caption)
-                            Text(autoDismissOnAction ? "点完收起" : "连点模式")
+                            Text(autoDismissOnAction ? "松手收起" : "连点模式")
                                 .font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(autoDismissOnAction ? Color.orange : Color.accentColor)
@@ -3042,6 +2862,152 @@ private struct ModularAllActionsDrawer: View {
             drawerToastTask?.cancel()
             drawerToastTask = nil
         }
+    }
+
+    private func includes(_ target: AllActionsDrawerSection, in page: AllActionsDrawerSection) -> Bool {
+        page == .all || page == target
+    }
+
+    @ViewBuilder
+    private func drawerPageContent(for page: AllActionsDrawerSection) -> some View {
+        let editingItems = filteredShortcuts(in: .editing)
+        let browserItems = filteredShortcuts(in: .browser)
+        let systemItems = filteredShortcuts(in: .system)
+        let controlSections = filteredCatalogSections(in: .controlAndFunctionKeys)
+        let letterSymbolSections = filteredCatalogSections(in: .lettersAndSymbols)
+
+        VStack(alignment: .leading, spacing: 18) {
+            if includes(.featureModules, in: page), !featureModules.isEmpty {
+                drawerSectionHeader("功能模块", icon: "square.grid.2x2.fill", tint: .purple)
+                LazyVGrid(columns: wideGridColumns, spacing: 8) {
+                    ForEach(featureModules, id: \.rawValue) { module in
+                        featureModuleDrawerTile(module)
+                    }
+                }
+            }
+
+            if includes(.featureModules, in: page) && normalizedQuery.isEmpty {
+                drawerSectionHeader("BT 外设 Pro 伴侣超能力", icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
+                LazyVGrid(columns: wideGridColumns, spacing: 8) {
+                    proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
+                    proDrawerHookTile(title: "双向剪贴板", subtitle: "手机 ⇄ 电脑", icon: "arrow.up.doc.fill", slide: .clipboardAndMedia)
+                    proDrawerHookTile(title: "拍照 OCR", subtitle: "直贴与提字", icon: "text.viewfinder", slide: .clipboardAndMedia)
+                    proDrawerHookTile(title: "中文直输", subtitle: "拼音 / 语音听写", icon: "character.bubble.fill", slide: .directChineseTyping)
+                    proDrawerHookTile(title: "120Hz 触控", subtitle: "原生惯性缩放", icon: "hand.draw.fill", slide: .smoothTrackpad)
+                    proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
+                }
+            }
+
+            if includes(.editingShortcuts, in: page), !editingItems.isEmpty {
+                drawerSectionHeader("编辑与缩放（\(deviceType.shortName)）", icon: "pencil.and.outline", tint: .blue)
+                LazyVGrid(columns: gridColumns, spacing: 8) {
+                    ForEach(editingItems) { item in
+                        modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .blue)
+                    }
+                }
+            }
+
+            if includes(.browserShortcuts, in: page), !browserItems.isEmpty {
+                drawerSectionHeader("浏览与标签（\(deviceType.shortName)）", icon: "safari", tint: .indigo)
+                LazyVGrid(columns: gridColumns, spacing: 8) {
+                    ForEach(browserItems) { item in
+                        modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .indigo)
+                    }
+                }
+            }
+
+            if includes(.systemShortcuts, in: page), !systemItems.isEmpty {
+                drawerSectionHeader("系统与窗口（\(deviceType.shortName)）", icon: "macwindow.on.rectangle", tint: .orange)
+                LazyVGrid(columns: gridColumns, spacing: 8) {
+                    ForEach(systemItems) { item in
+                        modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .orange)
+                    }
+                }
+            }
+
+            if includes(.mediaAndPresenter, in: page) {
+                if !mediaItems.isEmpty {
+                    drawerSectionHeader("影音与亮度控制", icon: "speaker.wave.2.fill", tint: .pink)
+                    LazyVGrid(columns: gridColumns, spacing: 8) {
+                        ForEach(mediaItems) { item in
+                            modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .pink)
+                        }
+                    }
+                }
+                if !presenterItems.isEmpty {
+                    drawerSectionHeader("PPT / Keynote 演示翻页", icon: "play.tv", tint: .orange)
+                    LazyVGrid(columns: wideGridColumns, spacing: 8) {
+                        ForEach(presenterItems, id: \.rawValue) { action in
+                            holdActionTile(
+                                title: action.title,
+                                subtitle: action.subtitle,
+                                icon: action.systemImage,
+                                tint: .orange,
+                                action: action.holdAction(for: deviceType),
+                                hapticStyle: (action == .nextSlide || action == .startPresentation) ? .medium : .light,
+                                feedbackLabel: action.feedbackLabel(for: deviceType)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if includes(.controlAndFunctionKeys, in: page), !controlSections.isEmpty {
+                ForEach(controlSections) { sec in
+                    drawerSectionHeader(sec.title, icon: sec.id == "fkeys" ? "fx" : "keyboard", tint: .teal)
+                    LazyVGrid(columns: gridColumns, spacing: 8) {
+                        ForEach(sec.items) { item in
+                            modularDrawerTile(
+                                item,
+                                subtitle: nil,
+                                iconOverride: sec.id == "fkeys" ? "" : nil,
+                                tint: .teal
+                            )
+                        }
+                    }
+                }
+            }
+
+            if includes(.lettersAndSymbols, in: page), !letterSymbolSections.isEmpty {
+                ForEach(letterSymbolSections) { sec in
+                    drawerSectionHeader(sec.title, icon: "textformat.abc", tint: .teal)
+                    LazyVGrid(columns: compactKeyColumns, spacing: 7) {
+                        ForEach(sec.items) { item in
+                            modularDrawerTile(item, subtitle: nil, iconOverride: "", tint: .teal, compact: true)
+                        }
+                    }
+                }
+            }
+
+            if includes(.gamepad, in: page), !discreteGamepadItems.isEmpty {
+                drawerSectionHeader("游戏手柄按键", icon: "gamecontroller.fill", tint: .green)
+                LazyVGrid(columns: gridColumns, spacing: 8) {
+                    ForEach(discreteGamepadItems, id: \.rawValue) { padWidget in
+                        if padWidget == .gyroAimToggle {
+                            let isGyroActive = (GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off) != .off
+                            actionTile(
+                                title: isGyroActive ? "体感开" : padWidget.title,
+                                subtitle: nil,
+                                icon: padWidget.systemImage,
+                                tint: isGyroActive ? .cyan : .green,
+                                highlighted: isGyroActive
+                            ) {
+                                toggleDrawerGyroAim()
+                            }
+                        } else {
+                            DrawerGamepadHoldTile(
+                                widget: padWidget,
+                                deviceType: deviceType,
+                                onPressDown: { notifyHolding(padWidget.title) },
+                                onPressUp: { notifyTriggered(padWidget.title) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 28)
     }
 
     private func drawerSectionHeader(_ title: String, icon: String, tint: Color) -> some View {
@@ -3083,6 +3049,47 @@ private struct ModularAllActionsDrawer: View {
         }
     }
 
+    private func drawerTileFace(
+        title: String,
+        subtitle: String?,
+        icon: String,
+        tint: Color,
+        compact: Bool,
+        highlighted: Bool
+    ) -> some View {
+        VStack(spacing: compact ? 2 : 4) {
+            if !icon.isEmpty {
+                Image(systemName: icon)
+                    .font(.system(size: compact ? 13 : 16, weight: .semibold))
+                    .foregroundStyle(highlighted ? .white : tint)
+            }
+            Text(title)
+                .font(compact ? .caption.weight(.bold) : (icon.isEmpty ? .subheadline.weight(.bold) : .caption.weight(.semibold)))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .foregroundStyle(highlighted ? .white : .primary)
+
+            if let subtitle, !subtitle.isEmpty, !compact {
+                Text(subtitle)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(highlighted ? .white.opacity(0.86) : .secondary)
+            }
+        }
+        .padding(.horizontal, compact ? 4 : 6)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: compact ? 42 : 58)
+        .background(
+            RoundedRectangle(cornerRadius: compact ? 10 : 13, style: .continuous)
+                .fill(highlighted ? tint : Color(uiColor: .secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: compact ? 10 : 13, style: .continuous)
+                .strokeBorder(highlighted ? tint : tint.opacity(0.26), lineWidth: 0.9)
+        )
+    }
+
     private func actionTile(
         title: String,
         subtitle: String?,
@@ -3095,158 +3102,107 @@ private struct ModularAllActionsDrawer: View {
         Button {
             action()
         } label: {
-            VStack(spacing: compact ? 2 : 4) {
-                if !icon.isEmpty {
-                    Image(systemName: icon)
-                        .font(.system(size: compact ? 13 : 16, weight: .semibold))
-                        .foregroundStyle(highlighted ? .white : tint)
-                }
-                Text(title)
-                    .font(compact ? .caption.weight(.bold) : (icon.isEmpty ? .subheadline.weight(.bold) : .caption.weight(.semibold)))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .foregroundStyle(highlighted ? .white : .primary)
-
-                if let subtitle, !subtitle.isEmpty, !compact {
-                    Text(subtitle)
-                        .font(.system(size: 9.5, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .foregroundStyle(highlighted ? .white.opacity(0.86) : .secondary)
-                }
-            }
-            .padding(.horizontal, compact ? 4 : 6)
-            .padding(.vertical, compact ? 10 : 10)
-            .frame(maxWidth: .infinity, minHeight: compact ? 42 : 58)
-            .background(
-                RoundedRectangle(cornerRadius: compact ? 10 : 13, style: .continuous)
-                    .fill(highlighted ? tint : Color(uiColor: .secondarySystemGroupedBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: compact ? 10 : 13, style: .continuous)
-                    .strokeBorder(highlighted ? tint : tint.opacity(0.26), lineWidth: 0.9)
+            drawerTileFace(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tint: tint,
+                compact: compact,
+                highlighted: highlighted
             )
         }
         .buttonStyle(.plain)
     }
 
-    private func executeSystemQuickCommand(_ id: String) {
-        switch id {
-        case "spotlight":
-            HapticFeedback.light()
-            controller.pressShortcut(.space, modifiers: deviceType.primaryModifier)
-            notifyTriggered(deviceType.usesAppleModifiers ? "⌘Space · 聚焦搜索" : "Ctrl+Space · 系统搜索")
-        case "closeTab":
-            HapticFeedback.light()
-            controller.pressShortcut(.w, modifiers: deviceType.primaryModifier)
-            notifyTriggered("\(deviceType.primaryModifierLabel)W · 关闭标签")
-        case "refresh":
-            HapticFeedback.light()
-            controller.pressShortcut(.r, modifiers: deviceType.primaryModifier)
-            notifyTriggered("\(deviceType.primaryModifierLabel)R · 刷新页面")
-        case "lockScreen":
-            HapticFeedback.medium()
-            if deviceType == .macOS || deviceType == .iPadOS {
-                controller.pressShortcut(.q, modifiers: [.leftControl, .leftGUI])
-                notifyTriggered("⌃⌘Q · 已锁屏")
-            } else {
-                controller.pressShortcut(.l, modifiers: .leftGUI)
-                notifyTriggered("Win+L · 已锁屏")
-            }
-        default:
-            break
+    private func holdActionTile(
+        title: String,
+        subtitle: String?,
+        icon: String,
+        tint: Color,
+        action: HIDHoldAction,
+        compact: Bool = false,
+        isEnabled: Bool = true,
+        hapticStyle: HoldHapticStyle = .light,
+        feedbackLabel: String? = nil
+    ) -> some View {
+        let label = feedbackLabel ?? title
+        return HIDHoldActionTouchView(
+            action: action,
+            isEnabled: isEnabled,
+            hapticStyle: hapticStyle,
+            onPressDown: { notifyHolding(label) },
+            onPressUp: { notifyTriggered(label) }
+        ) { isPressed in
+            drawerTileFace(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tint: tint,
+                compact: compact,
+                highlighted: isPressed
+            )
+            .scaleEffect(isPressed ? 0.95 : 1.0)
+            .animation(.easeOut(duration: 0.08), value: isPressed)
         }
+        .accessibilityLabel(title)
     }
 
-    private func triggerModularItem(_ item: ModularPanelItem) {
-        switch item {
-        case .plainKey:
-            if let key = item.keyCode {
-                HapticFeedback.light()
-                controller.pressKey(key)
-                notifyTriggered("已发送 \(item.title(for: deviceType))")
-            }
-        case .plainModifier:
-            if let mod = item.modifier {
-                HapticFeedback.light()
-                controller.setHeldModifier(mod, pressed: true)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    controller.setHeldModifier(mod, pressed: false)
+    @ViewBuilder
+    private func modularDrawerTile(
+        _ item: ModularPanelItem,
+        subtitle: String?,
+        iconOverride: String? = nil,
+        tint: Color,
+        compact: Bool = false
+    ) -> some View {
+        let title = item.title(for: deviceType)
+        let icon = iconOverride ?? item.systemImage(for: deviceType)
+        if let holdAction = item.holdAction(for: deviceType) {
+            let label: String = {
+                if case .shortcut(let shortcutAction) = item {
+                    return shortcutAction.feedbackLabel(for: deviceType)
                 }
-                notifyTriggered("已发送 \(item.title(for: deviceType))")
-            }
-        case .plainFn:
-            HapticFeedback.light()
-            controller.tapConsumer(.acKeyboardLayoutSelect)
-            notifyTriggered("已发送 Fn")
-        case .shortcut, .media:
-            if let legacy = item.asLegacyComboBarItem,
-               let fb = ComboSurfaceActionHelper.executeComboBarItem(
-                legacy,
-                deviceType: deviceType,
-                controller: controller,
-                onOpenKeyboard: { onOpenKeyboard() }
-               ) {
-                notifyTriggered(fb)
-            }
-        default:
-            break
-        }
-    }
-
-    private func triggerGamepadTap(_ widget: DrawerGamepadTapKey) {
-        if widget != .gyroAimToggle && !controller.capabilities.contains(.gamepad) {
-            let target = HIDProfileResolutionPolicy.recommendedGamepadProfile(for: deviceType)
-            controller.switchProfile(target)
-        }
-        switch widget {
-        case .gyroAimToggle:
-            HapticFeedback.selection()
-            let current = GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off
-            let next: GamepadMotionMode = (current != .off) ? .off : .gyroAim
-            gamepadMotionModeRaw = next.rawValue
-            notifyTriggered(next == .off ? "体感瞄准已关闭" : "已开启体感瞄准")
-        case .leftTrigger:
-            HapticFeedback.light()
-            controller.setLeftTrigger(1.0)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { controller.setLeftTrigger(0.0) }
-            notifyTriggered("已触发 LT")
-        case .rightTrigger:
-            HapticFeedback.light()
-            controller.setRightTrigger(1.0)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { controller.setRightTrigger(0.0) }
-            notifyTriggered("已触发 RT")
-        case .buttonShare:
-            HapticFeedback.light()
-            controller.setGamepadShare(pressed: true)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { controller.setGamepadShare(pressed: false) }
-            notifyTriggered("已触发手柄截图")
-        default:
-            let mapped: GamepadButtons? = {
-                switch widget {
-                case .buttonA: return .south
-                case .buttonB: return .east
-                case .buttonX: return .west
-                case .buttonY: return .north
-                case .leftShoulder: return .leftShoulder
-                case .rightShoulder: return .rightShoulder
-                case .buttonL3: return .leftThumb
-                case .buttonR3: return .rightThumb
-                case .buttonSelect: return .select
-                case .buttonStart: return .start
-                case .buttonHome: return .home
-                default: return nil
-                }
+                return title
             }()
-            if let mapped {
+            holdActionTile(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tint: tint,
+                action: holdAction,
+                compact: compact,
+                feedbackLabel: label
+            )
+        } else {
+            // Stateful iPadOS App Switcher keeps Command held across trackpad swipes.
+            actionTile(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tint: tint,
+                compact: compact,
+                highlighted: controller.isTaskSwitcherActive
+            ) {
                 HapticFeedback.light()
-                controller.setGamepadButton(mapped, pressed: true)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                    controller.setGamepadButton(mapped, pressed: false)
+                if let legacy = item.asLegacyComboBarItem,
+                   let fb = ComboSurfaceActionHelper.executeComboBarItem(
+                    legacy,
+                    deviceType: deviceType,
+                    controller: controller,
+                    onOpenKeyboard: { onOpenKeyboard() }
+                   ) {
+                    notifyTriggered(fb)
                 }
-                notifyTriggered("已触发 \(widget.title)")
             }
         }
+    }
+
+    private func toggleDrawerGyroAim() {
+        HapticFeedback.selection()
+        let current = GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off
+        let next: GamepadMotionMode = (current != .off) ? .off : .gyroAim
+        gamepadMotionModeRaw = next.rawValue
+        notifyTriggered(next == .off ? "体感瞄准已关闭" : "已开启体感瞄准")
     }
 
     private func proDrawerHookTile(
@@ -3298,6 +3254,12 @@ private struct ModularAllActionsDrawer: View {
         .buttonStyle(.plain)
     }
 
+    private func notifyHolding(_ text: String) {
+        drawerToastTask?.cancel()
+        drawerToastTask = nil
+        drawerToast = "↓ \(text)"
+    }
+
     private func notifyTriggered(_ text: String) {
         drawerToastTask?.cancel()
         drawerToast = "✓ \(text)"
@@ -3311,6 +3273,101 @@ private struct ModularAllActionsDrawer: View {
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             guard !Task.isCancelled else { return }
             drawerToast = nil
+        }
+    }
+}
+
+private struct DrawerGamepadHoldTile: View {
+    @EnvironmentObject private var controller: HIDDeviceController
+    @Environment(\.scenePhase) private var scenePhase
+
+    let widget: DrawerGamepadTapKey
+    let deviceType: HostDeviceType
+    let onPressDown: () -> Void
+    let onPressUp: () -> Void
+
+    @State private var isTouching = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: widget.systemImage)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isTouching ? .white : Color.green)
+            Text(widget.title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .foregroundStyle(isTouching ? .white : .primary)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(isTouching ? Color.green : Color(uiColor: .secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(isTouching ? Color.green : Color.green.opacity(0.26), lineWidth: 0.9)
+        )
+        .scaleEffect(isTouching ? 0.95 : 1.0)
+        .animation(.easeOut(duration: 0.08), value: isTouching)
+        .allowsHitTesting(false)
+        .overlay(
+            RawPhysicalKeyTouchOverlay { pressed in
+                setPressed(pressed)
+            }
+        )
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(widget.title)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                setPressed(false)
+            }
+        }
+        .onDisappear {
+            setPressed(false)
+        }
+    }
+
+    private func setPressed(_ pressed: Bool) {
+        guard pressed != isTouching else { return }
+        isTouching = pressed
+        if pressed {
+            if !controller.capabilities.contains(.gamepad) {
+                let target = HIDProfileResolutionPolicy.recommendedGamepadProfile(for: deviceType)
+                controller.switchProfile(target)
+            }
+            HapticFeedback.light()
+            applyGamepadInput(pressed: true)
+            onPressDown()
+        } else {
+            applyGamepadInput(pressed: false)
+            onPressUp()
+        }
+    }
+
+    private func applyGamepadInput(pressed: Bool) {
+        switch widget {
+        case .leftTrigger:
+            controller.setLeftTrigger(pressed ? 1.0 : 0.0)
+        case .rightTrigger:
+            controller.setRightTrigger(pressed ? 1.0 : 0.0)
+        case .buttonShare:
+            controller.setGamepadShare(pressed: pressed)
+        case .buttonA: controller.setGamepadButton(.south, pressed: pressed)
+        case .buttonB: controller.setGamepadButton(.east, pressed: pressed)
+        case .buttonX: controller.setGamepadButton(.west, pressed: pressed)
+        case .buttonY: controller.setGamepadButton(.north, pressed: pressed)
+        case .leftShoulder: controller.setGamepadButton(.leftShoulder, pressed: pressed)
+        case .rightShoulder: controller.setGamepadButton(.rightShoulder, pressed: pressed)
+        case .buttonL3: controller.setGamepadButton(.leftThumb, pressed: pressed)
+        case .buttonR3: controller.setGamepadButton(.rightThumb, pressed: pressed)
+        case .buttonSelect: controller.setGamepadButton(.select, pressed: pressed)
+        case .buttonStart: controller.setGamepadButton(.start, pressed: pressed)
+        case .buttonHome: controller.setGamepadButton(.home, pressed: pressed)
+        case .gyroAimToggle:
+            break
         }
     }
 }

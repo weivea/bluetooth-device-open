@@ -46,44 +46,24 @@ struct MediaPresenterSurfaceView: View {
 
             // Primary playback cluster
             HStack(spacing: 10) {
-                mediaTile("上一曲", icon: "backward.fill", height: 74) {
-                    controller.tapConsumer(.scanPreviousTrack)
-                }
-                mediaTile("播放 / 暂停", icon: "playpause.fill", prominent: true, height: 74) {
-                    controller.tapConsumer(.playPause)
-                }
-                mediaTile("下一曲", icon: "forward.fill", height: 74) {
-                    controller.tapConsumer(.scanNextTrack)
-                }
+                mediaTile("上一曲", icon: "backward.fill", height: 74, action: .consumer(.scanPreviousTrack))
+                mediaTile("播放 / 暂停", icon: "playpause.fill", prominent: true, height: 74, action: .consumer(.playPause))
+                mediaTile("下一曲", icon: "forward.fill", height: 74, action: .consumer(.scanNextTrack))
             }
 
             // Volume cluster
             HStack(spacing: 10) {
-                mediaTile("音量 -", icon: "speaker.wave.1.fill", height: 64) {
-                    controller.tapConsumer(.volumeDown)
-                }
-                mediaTile("静音", icon: "speaker.slash.fill", height: 64) {
-                    controller.tapConsumer(.mute)
-                }
-                mediaTile("音量 +", icon: "speaker.wave.3.fill", height: 64) {
-                    controller.tapConsumer(.volumeUp)
-                }
+                mediaTile("音量 -", icon: "speaker.wave.1.fill", height: 64, action: .consumer(.volumeDown))
+                mediaTile("静音", icon: "speaker.slash.fill", height: 64, action: .consumer(.mute))
+                mediaTile("音量 +", icon: "speaker.wave.3.fill", height: 64, action: .consumer(.volumeUp))
             }
 
             // Brightness & navigation cluster
             HStack(spacing: 10) {
-                mediaTile("亮度 -", icon: "sun.min.fill", height: 54) {
-                    controller.tapConsumer(.brightnessDown)
-                }
-                mediaTile("亮度 +", icon: "sun.max.fill", height: 54) {
-                    controller.tapConsumer(.brightnessUp)
-                }
-                mediaTile("返回", icon: "chevron.backward.circle.fill", height: 54) {
-                    controller.tapConsumer(.acBack)
-                }
-                mediaTile("主页", icon: "house.fill", height: 54) {
-                    controller.tapConsumer(.acHome)
-                }
+                mediaTile("亮度 -", icon: "sun.min.fill", height: 54, action: .consumer(.brightnessDown))
+                mediaTile("亮度 +", icon: "sun.max.fill", height: 54, action: .consumer(.brightnessUp))
+                mediaTile("返回", icon: "chevron.backward.circle.fill", height: 54, action: .consumer(.acBack))
+                mediaTile("主页", icon: "house.fill", height: 54, action: .consumer(.acHome))
             }
         }
         .padding(14)
@@ -102,12 +82,9 @@ struct MediaPresenterSurfaceView: View {
                 .frame(minHeight: 38, alignment: .leading)
                 .padding(.trailing, 54)
 
-            // Huge blind-operable Previous / Next slide buttons
+            // Huge blind-operable Previous / Next slide buttons (true KeyDown / KeyUp)
             HStack(spacing: 12) {
-                Button {
-                    HapticFeedback.light()
-                    controller.pressKey(.leftArrow)
-                } label: {
+                HIDHoldActionTouchView(action: .key(.leftArrow), hapticStyle: .light) { isPressed in
                     VStack(spacing: 8) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 28, weight: .bold))
@@ -118,15 +95,15 @@ struct MediaPresenterSurfaceView: View {
                     .frame(height: 120)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color(uiColor: .tertiarySystemBackground))
+                            .fill(isPressed ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
                     )
+                    .foregroundStyle(isPressed ? .white : .primary)
+                    .scaleEffect(isPressed ? 0.96 : 1.0)
+                    .animation(.easeOut(duration: 0.08), value: isPressed)
                 }
-                .buttonStyle(.plain)
+                .accessibilityLabel("上一页")
 
-                Button {
-                    HapticFeedback.medium()
-                    controller.pressKey(.rightArrow)
-                } label: {
+                HIDHoldActionTouchView(action: .key(.rightArrow), hapticStyle: .medium) { isPressed in
                     VStack(spacing: 8) {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 30, weight: .bold))
@@ -137,27 +114,24 @@ struct MediaPresenterSurfaceView: View {
                     .frame(height: 120)
                     .background(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color.orange)
+                            .fill(isPressed ? Color.orange.opacity(0.82) : Color.orange)
                     )
                     .foregroundStyle(.white)
+                    .scaleEffect(isPressed ? 0.96 : 1.0)
+                    .animation(.easeOut(duration: 0.08), value: isPressed)
                 }
-                .buttonStyle(.plain)
+                .accessibilityLabel("下一页")
             }
 
             HStack(spacing: 10) {
-                mediaTile("开始放映", icon: "play.rectangle.fill", height: 54) {
-                    if platform == .macOS {
-                        controller.pressShortcut(.p, modifiers: [.leftGUI, .leftAlt])
-                    } else {
-                        controller.pressKey(.f5)
-                    }
-                }
-                mediaTile("黑屏 (B)", icon: "moon.fill", height: 54) {
-                    controller.pressKey(.b)
-                }
-                mediaTile("退出 (Esc)", icon: "xmark.rectangle.fill", height: 54) {
-                    controller.pressKey(.escape)
-                }
+                mediaTile(
+                    "开始放映",
+                    icon: "play.rectangle.fill",
+                    height: 54,
+                    action: ModularPresenterAction.startPresentation.holdAction(for: platform)
+                )
+                mediaTile("黑屏 (B)", icon: "moon.fill", height: 54, action: .key(.b))
+                mediaTile("退出 (Esc)", icon: "xmark.rectangle.fill", height: 54, action: .key(.escape))
             }
         }
         .padding(14)
@@ -172,12 +146,9 @@ struct MediaPresenterSurfaceView: View {
         icon: String,
         prominent: Bool = false,
         height: CGFloat,
-        action: @escaping () -> Void
+        action: HIDHoldAction
     ) -> some View {
-        Button {
-            HapticFeedback.light()
-            action()
-        } label: {
+        HIDHoldActionTouchView(action: action, hapticStyle: .light) { isPressed in
             VStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: prominent ? 24 : 18, weight: .semibold))
@@ -189,10 +160,16 @@ struct MediaPresenterSurfaceView: View {
             .frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(prominent ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
+                    .fill(
+                        prominent
+                            ? (isPressed ? Color.accentColor.opacity(0.82) : Color.accentColor)
+                            : (isPressed ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
+                    )
             )
-            .foregroundStyle(prominent ? .white : .primary)
+            .foregroundStyle((prominent || isPressed) ? .white : .primary)
+            .scaleEffect(isPressed ? 0.96 : 1.0)
+            .animation(.easeOut(duration: 0.08), value: isPressed)
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }

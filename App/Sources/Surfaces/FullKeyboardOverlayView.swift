@@ -337,90 +337,55 @@ struct FullKeyboardOverlayView: View {
     }
 
     private var landscapeUnifiedStrip: some View {
-        let extendedKeys: [(String, HIDKeyCode)] = [
-            ("Del", .forwardDelete), ("Home", .home), ("End", .end), ("PgUp", .pageUp), ("PgDn", .pageDown),
-            ("F1", .f1), ("F2", .f2), ("F3", .f3), ("F4", .f4), ("F5", .f5), ("F6", .f6),
-            ("F7", .f7), ("F8", .f8), ("F9", .f9), ("F10", .f10), ("F11", .f11), ("F12", .f12),
-            ("Ins", .insert), ("PrtSc", .printScreen)
+        let extendedKeys: [(String, HIDHoldAction)] = [
+            ("Fn", .consumer(.acKeyboardLayoutSelect)),
+            ("Del", .key(.forwardDelete)), ("Home", .key(.home)), ("End", .key(.end)), ("PgUp", .key(.pageUp)), ("PgDn", .key(.pageDown)),
+            ("F1", .key(.f1)), ("F2", .key(.f2)), ("F3", .key(.f3)), ("F4", .key(.f4)), ("F5", .key(.f5)), ("F6", .key(.f6)),
+            ("F7", .key(.f7)), ("F8", .key(.f8)), ("F9", .key(.f9)), ("F10", .key(.f10)), ("F11", .key(.f11)), ("F12", .key(.f12)),
+            ("Ins", .key(.insert)), ("PrtSc", .key(.printScreen))
         ]
+        let appSwitchAction: HIDHoldAction = platform == .androidTablet
+            ? .shortcut(keyCode: .tab, modifiers: .leftGUI)
+            : .shortcut(keyCode: .tab, modifiers: platform.appSwitchModifier)
+        let appSwitchTitle = platform == .androidTablet ? "多任务" : "切应用"
+
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 platformToggleChip
 
-                shortcutChip("复制", icon: "doc.on.doc") {
-                    controller.pressShortcut(.c, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("复制")
-                }
-                shortcutChip("粘贴", icon: "doc.on.clipboard") {
-                    controller.pressShortcut(.v, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("粘贴")
-                }
-                shortcutChip("撤销", icon: "arrow.uturn.backward") {
-                    controller.pressShortcut(.z, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("撤销")
-                }
-                shortcutChip("全选", icon: "selection.pin.in.out") {
-                    controller.pressShortcut(.a, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("全选")
-                }
-                shortcutChip(platform == .androidTablet ? "多任务" : "切应用", icon: "rectangle.stack") {
-                    if platform == .androidTablet {
-                        controller.pressShortcut(.tab, modifiers: .leftGUI)
-                        keystrokeEcho.recordBadge("多任务")
-                    } else {
-                        controller.pressShortcut(.tab, modifiers: platform.appSwitchModifier)
-                        keystrokeEcho.recordBadge("切应用")
-                    }
-                }
+                shortcutChip("复制", icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
+                shortcutChip("粘贴", icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
+                shortcutChip("撤销", icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
+                shortcutChip("全选", icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
+                shortcutChip(appSwitchTitle, icon: "rectangle.stack", action: appSwitchAction)
 
                 Divider()
                     .frame(height: 18)
 
-                ForEach(extendedKeys, id: \.0) { label, code in
-                    extendedKeyPill(label, code: code)
+                ForEach(extendedKeys, id: \.0) { label, action in
+                    extendedKeyPill(label, action: action)
                 }
             }
         }
     }
 
     private var shortcutsStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let appSwitchAction: HIDHoldAction = platform == .androidTablet
+            ? .shortcut(keyCode: .tab, modifiers: .leftGUI)
+            : .shortcut(keyCode: .tab, modifiers: platform.appSwitchModifier)
+        let appSwitchTitle = platform == .androidTablet ? "多任务" : "切应用"
+
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 platformToggleChip
 
-                shortcutChip("复制", icon: "doc.on.doc") {
-                    controller.pressShortcut(.c, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("复制")
-                }
-                shortcutChip("粘贴", icon: "doc.on.clipboard") {
-                    controller.pressShortcut(.v, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("粘贴")
-                }
-                shortcutChip("剪切", icon: "scissors") {
-                    controller.pressShortcut(.x, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("剪切")
-                }
-                shortcutChip("撤销", icon: "arrow.uturn.backward") {
-                    controller.pressShortcut(.z, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("撤销")
-                }
-                shortcutChip("全选", icon: "selection.pin.in.out") {
-                    controller.pressShortcut(.a, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("全选")
-                }
-                shortcutChip("查找", icon: "magnifyingglass") {
-                    controller.pressShortcut(.f, modifiers: platform.primaryModifier)
-                    keystrokeEcho.recordBadge("查找")
-                }
-                shortcutChip(platform == .androidTablet ? "多任务" : "切应用", icon: "rectangle.stack") {
-                    if platform == .androidTablet {
-                        controller.pressShortcut(.tab, modifiers: .leftGUI)
-                        keystrokeEcho.recordBadge("多任务")
-                    } else {
-                        controller.pressShortcut(.tab, modifiers: platform.appSwitchModifier)
-                        keystrokeEcho.recordBadge("切应用")
-                    }
-                }
+                shortcutChip("复制", icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
+                shortcutChip("粘贴", icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
+                shortcutChip("剪切", icon: "scissors", action: .shortcut(keyCode: .x, modifiers: platform.primaryModifier))
+                shortcutChip("撤销", icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
+                shortcutChip("全选", icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
+                shortcutChip("查找", icon: "magnifyingglass", action: .shortcut(keyCode: .f, modifiers: platform.primaryModifier))
+                shortcutChip(appSwitchTitle, icon: "rectangle.stack", action: appSwitchAction)
                 if !controller.effectiveModifiers.isEmpty {
                     Button("重置修饰") {
                         HapticFeedback.selection()
@@ -437,17 +402,18 @@ struct FullKeyboardOverlayView: View {
     }
 
     private var functionAndExtendedKeysStrip: some View {
-        let keys: [(String, HIDKeyCode)] = [
-            ("Del", .forwardDelete), ("Home", .home), ("End", .end), ("PgUp", .pageUp), ("PgDn", .pageDown),
-            ("F1", .f1), ("F2", .f2), ("F3", .f3), ("F4", .f4),
-            ("F5", .f5), ("F6", .f6), ("F7", .f7), ("F8", .f8),
-            ("F9", .f9), ("F10", .f10), ("F11", .f11), ("F12", .f12),
-            ("Ins", .insert), ("PrtSc", .printScreen), ("Pause", .pause)
+        let keys: [(String, HIDHoldAction)] = [
+            ("Fn", .consumer(.acKeyboardLayoutSelect)),
+            ("Del", .key(.forwardDelete)), ("Home", .key(.home)), ("End", .key(.end)), ("PgUp", .key(.pageUp)), ("PgDn", .key(.pageDown)),
+            ("F1", .key(.f1)), ("F2", .key(.f2)), ("F3", .key(.f3)), ("F4", .key(.f4)),
+            ("F5", .key(.f5)), ("F6", .key(.f6)), ("F7", .key(.f7)), ("F8", .key(.f8)),
+            ("F9", .key(.f9)), ("F10", .key(.f10)), ("F11", .key(.f11)), ("F12", .key(.f12)),
+            ("Ins", .key(.insert)), ("PrtSc", .key(.printScreen)), ("Pause", .key(.pause))
         ]
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(keys, id: \.0) { label, code in
-                    extendedKeyPill(label, code: code)
+                ForEach(keys, id: \.0) { label, action in
+                    extendedKeyPill(label, action: action)
                 }
             }
         }
@@ -465,11 +431,10 @@ struct FullKeyboardOverlayView: View {
 
         return HStack(spacing: 5) {
             ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
-                Button {
-                    HapticFeedback.light()
-                    controller.pressKey(key.code)
-                    keystrokeEcho.recordBadge(key.label)
-                } label: {
+                HIDHoldActionTouchView(
+                    action: .key(key.code),
+                    onPressDown: { keystrokeEcho.recordBadge(key.label) }
+                ) { isPressed in
                     Group {
                         if let symbol = key.symbol {
                             Image(systemName: symbol)
@@ -483,41 +448,51 @@ struct FullKeyboardOverlayView: View {
                     .frame(minWidth: expandToFill ? nil : key.minWidth, minHeight: 32, maxHeight: 32)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(uiColor: .secondarySystemBackground))
+                            .fill(isPressed ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color(uiColor: .separator).opacity(0.28), lineWidth: 0.7)
+                            .strokeBorder(
+                                isPressed ? Color.accentColor : Color(uiColor: .separator).opacity(0.28),
+                                lineWidth: 0.7
+                            )
                     )
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isPressed ? .white : .primary)
+                    .scaleEffect(isPressed ? 0.95 : 1.0)
+                    .animation(.easeOut(duration: 0.08), value: isPressed)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: expandToFill ? .infinity : nil)
+                .frame(minWidth: expandToFill ? nil : key.minWidth, minHeight: 32, maxHeight: 32)
                 .accessibilityLabel(key.label)
             }
         }
     }
 
-    private func extendedKeyPill(_ label: String, code: HIDKeyCode) -> some View {
-        Button {
-            HapticFeedback.light()
-            controller.pressKey(code)
-            keystrokeEcho.recordBadge(label)
-        } label: {
+    private func extendedKeyPill(_ label: String, action: HIDHoldAction) -> some View {
+        HIDHoldActionTouchView(
+            action: action,
+            onPressDown: { keystrokeEcho.recordBadge(label) }
+        ) { isPressed in
             Text(label)
                 .font(.caption2.monospaced().weight(.semibold))
                 .padding(.horizontal, 10)
                 .frame(height: 30)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(uiColor: .secondarySystemBackground))
+                        .fill(isPressed ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.6)
+                        .strokeBorder(
+                            isPressed ? Color.accentColor : Color(uiColor: .separator).opacity(0.35),
+                            lineWidth: 0.6
+                        )
                 )
-                .foregroundStyle(.primary)
+                .foregroundStyle(isPressed ? .white : .primary)
+                .scaleEffect(isPressed ? 0.95 : 1.0)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func ledMini(_ label: String, active: Bool) -> some View {
@@ -574,21 +549,24 @@ struct FullKeyboardOverlayView: View {
         .accessibilityLabel("切换目标设备类型：当前 \(current.displayName)")
     }
 
-    private func shortcutChip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button {
-            HapticFeedback.light()
-            action()
-        } label: {
+    private func shortcutChip(_ title: String, icon: String, action: HIDHoldAction) -> some View {
+        HIDHoldActionTouchView(
+            action: action,
+            onPressDown: { keystrokeEcho.recordBadge(title) }
+        ) { isPressed in
             Label(title, systemImage: icon)
                 .font(.caption2.weight(.medium))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(uiColor: .secondarySystemBackground))
+                        .fill(isPressed ? Color.accentColor : Color(uiColor: .secondarySystemBackground))
                 )
+                .foregroundStyle(isPressed ? .white : .primary)
+                .scaleEffect(isPressed ? 0.95 : 1.0)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private func sendClipboardDirect() {

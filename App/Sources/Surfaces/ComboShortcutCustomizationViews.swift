@@ -4,15 +4,93 @@ import UIKit
 
 // MARK: - Zero-Latency Multi-Touch Physical Key Chip (Pure KeyDown / KeyUp, Zero Extra Signals)
 
-/// Renders a plain physical keyboard key or modifier key (`.plainKey` / `.plainModifier`) in the
-/// customizable bottom rows. Uses a direct multi-touch `UIView` so touch-down immediately sends
-/// `KeyDown`, touch-up immediately sends `KeyUp`, multiple keys & modifiers can be held simultaneously,
-/// and no long-press or synthetic repeat ever interferes.
+/// Haptic style emitted when a physical hold key transitions to pressed down.
+enum HoldHapticStyle {
+    case none
+    case light
+    case medium
+}
+
+/// Reusable multi-touch press-down / release-up wrapper for any keyboard- or HID-mappable button.
+/// Sends `beginHoldAction` immediately on touch-down and `endHoldAction` on touch-up, cancellation,
+/// disable, view disappear, or app backgrounding so keys never stick.
+struct HIDHoldActionTouchView<Content: View>: View {
+    @EnvironmentObject private var controller: HIDDeviceController
+    @Environment(\.scenePhase) private var scenePhase
+
+    let action: HIDHoldAction
+    var isEnabled: Bool = true
+    var hapticStyle: HoldHapticStyle = .light
+    var onPressDown: (() -> Void)? = nil
+    var onPressUp: (() -> Void)? = nil
+    @ViewBuilder let content: (_ isPressed: Bool) -> Content
+
+    @State private var isTouching = false
+    @State private var holdToken: UUID?
+
+    var body: some View {
+        content(isTouching)
+            .allowsHitTesting(false)
+            .overlay(
+                RawPhysicalKeyTouchOverlay(isEnabled: isEnabled) { pressed in
+                    if pressed {
+                        beginPress()
+                    } else {
+                        endPress()
+                    }
+                }
+            )
+            .accessibilityAddTraits(.isButton)
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    endPress()
+                }
+            }
+            .onChange(of: isEnabled) { _, enabled in
+                if !enabled {
+                    endPress()
+                }
+            }
+            .onChange(of: action) { _, _ in
+                endPress()
+            }
+            .onDisappear {
+                endPress()
+            }
+    }
+
+    private func beginPress() {
+        guard isEnabled, !isTouching else { return }
+        isTouching = true
+        switch hapticStyle {
+        case .none: break
+        case .light: HapticFeedback.light()
+        case .medium: HapticFeedback.medium()
+        }
+        holdToken = controller.beginHoldAction(action)
+        onPressDown?()
+    }
+
+    private func endPress() {
+        guard isTouching || holdToken != nil else { return }
+        isTouching = false
+        let token = holdToken
+        holdToken = nil
+        controller.endHoldAction(token)
+        onPressUp?()
+    }
+}
+
+/// Renders a keyboard- or HID-mappable button (plain keys, modifiers, Fn, shortcuts, media) in the
+/// customizable grids. Uses a direct multi-touch `UIView` so touch-down immediately sends KeyDown,
+/// touch-up immediately sends KeyUp, multiple keys can be held simultaneously, and no long-press
+/// or synthetic repeat ever interferes.
 struct PhysicalHoldKeyChip: View {
     let title: String
     let icon: String
     var isLargeTile: Bool = false
     var prefersVerticalStack: Bool = false
+    var usesSecondarySurface: Bool = false
     let isHeldRemotely: Bool
     let onPressChange: (Bool) -> Void
 
@@ -39,17 +117,21 @@ struct PhysicalHoldKeyChip: View {
     var body: some View {
         let radius: CGFloat = isLargeTile ? 14 : 11
         let displayTitle = cleanedTitle
+        let idleFill = usesSecondarySurface
+            ? Color(uiColor: .secondarySystemGroupedBackground)
+            : Color(uiColor: .tertiarySystemGroupedBackground)
+        let idleBorderOpacity = usesSecondarySurface ? 0.24 : 0.38
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(isActive ? Color.accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
+                .fill(isActive ? Color.accentColor : idleFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .strokeBorder(
-                            isActive ? Color.accentColor : Color(uiColor: .separator).opacity(0.38),
+                            isActive ? Color.accentColor : Color(uiColor: .separator).opacity(idleBorderOpacity),
                             lineWidth: isActive ? 1.3 : 0.75
                         )
                 )
-                .shadow(color: Color.black.opacity(isActive ? 0.0 : 0.07), radius: 1.5, x: 0, y: 1.2)
+                .shadow(color: Color.black.opacity(isActive ? 0.0 : 0.06), radius: 1.5, x: 0, y: 1.2)
 
             Group {
                 if prefersVerticalStack && !icon.isEmpty && !displayTitle.isEmpty {
@@ -103,6 +185,7 @@ struct PhysicalHoldKeyChip: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scaleEffect(isActive ? 0.96 : 1.0)
         .animation(.easeOut(duration: 0.09), value: isActive)
+        .accessibilityAddTraits(.isButton)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active && isTouching {
                 isTouching = false
@@ -118,17 +201,83 @@ struct PhysicalHoldKeyChip: View {
     }
 }
 
+/// Convenience tile binding a `HIDHoldAction` directly to `PhysicalHoldKeyChip`'s visual presentation
+/// with token-tracked `beginHoldAction` / `endHoldAction`.
+struct PhysicalHoldActionChip: View {
+    @EnvironmentObject private var controller: HIDDeviceController
+
+    let title: String
+    let icon: String
+    let action: HIDHoldAction
+    var isLargeTile: Bool = false
+    var prefersVerticalStack: Bool = false
+    var usesSecondarySurface: Bool = false
+    var onPressDown: (() -> Void)? = nil
+    var onPressUp: (() -> Void)? = nil
+
+    @State private var holdToken: UUID?
+
+    private var isHeldRemotely: Bool {
+        switch action {
+        case .key(let keyCode):
+            return controller.physicallyHeldKeyCodes.contains(keyCode)
+        case .modifier(let mod):
+            return controller.heldModifiers.contains(mod)
+        case .consumer(let usage):
+            return controller.physicallyHeldConsumerUsage == usage
+        case .shortcut:
+            return controller.isHoldingAction(action)
+        }
+    }
+
+    var body: some View {
+        PhysicalHoldKeyChip(
+            title: title,
+            icon: icon,
+            isLargeTile: isLargeTile,
+            prefersVerticalStack: prefersVerticalStack,
+            usesSecondarySurface: usesSecondarySurface,
+            isHeldRemotely: isHeldRemotely
+        ) { pressed in
+            if pressed {
+                holdToken = controller.beginHoldAction(action)
+                onPressDown?()
+            } else {
+                let token = holdToken
+                holdToken = nil
+                controller.endHoldAction(token)
+                onPressUp?()
+            }
+        }
+        .onChange(of: action) { _, _ in
+            if let token = holdToken {
+                holdToken = nil
+                controller.endHoldAction(token)
+            }
+        }
+        .onDisappear {
+            if let token = holdToken {
+                holdToken = nil
+                controller.endHoldAction(token)
+            }
+        }
+    }
+}
+
 struct RawPhysicalKeyTouchOverlay: UIViewRepresentable {
+    var isEnabled: Bool = true
     let onPressChange: (Bool) -> Void
 
     func makeUIView(context: Context) -> RawPhysicalKeyTouchView {
         let view = RawPhysicalKeyTouchView()
+        view.isUserInteractionEnabled = isEnabled
         view.onPressChange = onPressChange
         return view
     }
 
     func updateUIView(_ uiView: RawPhysicalKeyTouchView, context: Context) {
         uiView.onPressChange = onPressChange
+        uiView.setEnabled(isEnabled)
     }
 }
 
@@ -148,7 +297,16 @@ final class RawPhysicalKeyTouchView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func setEnabled(_ enabled: Bool) {
+        isUserInteractionEnabled = enabled
+        if !enabled && !activeTouches.isEmpty {
+            activeTouches.removeAll()
+            onPressChange?(false)
+        }
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard isUserInteractionEnabled else { return }
         let wasEmpty = activeTouches.isEmpty
         activeTouches.formUnion(touches)
         if wasEmpty && !activeTouches.isEmpty {
@@ -478,42 +636,67 @@ struct BlueprintCandidatePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        ForEach(ComboBarCategory.allCases) { category in
-                            let isSelected = (category == selectedCategory)
-                            Button {
-                                HapticFeedback.selection()
-                                withAnimation(.easeInOut(duration: 0.15)) {
-                                    selectedCategory = category
+            VStack(spacing: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(ComboBarCategory.allCases) { category in
+                                let isSelected = (category == selectedCategory)
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.20)) {
+                                        selectedCategory = category
+                                    }
+                                } label: {
+                                    Text(category.title)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            Capsule()
+                                                .fill(isSelected ? categoryTint(category) : Color(uiColor: .secondarySystemGroupedBackground))
+                                        )
+                                        .foregroundStyle(isSelected ? .white : .primary)
                                 }
-                            } label: {
-                                Text(category.title)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 7)
-                                    .background(
-                                        Capsule()
-                                            .fill(isSelected ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
-                                    )
-                                    .foregroundStyle(isSelected ? .white : .primary)
+                                .buttonStyle(.plain)
+                                .id(category)
                             }
-                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .onChange(of: selectedCategory) { _, next in
+                        HapticFeedback.selection()
+                        withAnimation(.easeInOut(duration: 0.20)) {
+                            proxy.scrollTo(next, anchor: .center)
                         }
                     }
-                    .padding(.horizontal, 16)
                 }
 
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVGrid(columns: columns, spacing: 9) {
-                        ForEach(ComboBarCatalog.items(in: selectedCategory)) { item in
-                            candidateButton(item)
+                TabView(selection: $selectedCategory) {
+                    ForEach(ComboBarCategory.allCases) { category in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            let sections = ComboBarCatalog.sections(in: category)
+                            VStack(alignment: .leading, spacing: 14) {
+                                ForEach(sections) { section in
+                                    if sections.count > 1 {
+                                        Text(section.title)
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.secondary)
+                                            .padding(.top, 2)
+                                    }
+                                    LazyVGrid(columns: columns, spacing: 9) {
+                                        ForEach(section.items) { item in
+                                            candidateButton(item)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 16)
                         }
+                        .tag(category)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
             }
             .padding(.top, 8)
             .background(Color(uiColor: .systemGroupedBackground))
@@ -521,9 +704,9 @@ struct BlueprintCandidatePickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Label("普通键：纯按下/抬起", systemImage: "hand.tap")
+                    Label("左右滑动切换分类", systemImage: "hand.draw")
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(.secondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("取消") { dismiss() }
@@ -532,6 +715,17 @@ struct BlueprintCandidatePickerSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func categoryTint(_ category: ComboBarCategory) -> Color {
+        switch category {
+        case .customModules: return .purple
+        case .editingShortcuts: return .blue
+        case .browserShortcuts: return .indigo
+        case .systemShortcuts: return .orange
+        case .mediaControls: return .pink
+        case .controlAndFunctionKeys, .lettersAndSymbols: return .teal
+        }
     }
 
     private func candidateButton(_ item: ComboBarItem) -> some View {
@@ -896,34 +1090,15 @@ struct SurfaceBlueprintCustomGridView: View {
                     }
                 }
             }
-        } else if button.item.isPlainPhysicalKey {
-            let heldRemotely: Bool = {
-                if button.item == .plainFn {
-                    return controller.physicallyHeldConsumerUsage == .acKeyboardLayoutSelect
-                }
-                if let key = button.item.keyCode {
-                    return controller.physicallyHeldKeyCodes.contains(key)
-                }
-                if let mod = button.item.modifier {
-                    return controller.heldModifiers.contains(mod)
-                }
-                return false
-            }()
-
-            PhysicalHoldKeyChip(
+        } else if let holdAction = button.item.holdAction(for: deviceType) {
+            PhysicalHoldActionChip(
                 title: button.item.title(for: deviceType),
                 icon: button.item.systemImage(for: deviceType),
+                action: holdAction,
                 isLargeTile: isLarge,
-                isHeldRemotely: heldRemotely
-            ) { pressed in
-                if button.item == .plainFn {
-                    controller.setConsumerKey(.acKeyboardLayoutSelect, pressed: pressed)
-                } else if let key = button.item.keyCode {
-                    controller.setPhysicalKey(key, pressed: pressed)
-                } else if let mod = button.item.modifier {
-                    controller.setHeldModifier(mod, pressed: pressed)
-                }
-            }
+                usesSecondarySurface: !button.item.isPlainPhysicalKey
+            )
+            .environmentObject(controller)
         } else {
             let visualState: (title: String, icon: String, active: Bool, activeColor: Color, idleIcon: Color) = {
                 let defaultTitle = button.item.title(for: deviceType)
@@ -1197,141 +1372,24 @@ enum ComboSurfaceActionHelper {
             return item.title(for: deviceType)
 
         case .shortcut(let action):
-            let mod = deviceType.primaryModifier
-            let modLabel = deviceType.primaryModifierLabel
-            switch action {
-            case .selectAll:
-                controller.pressShortcut(.a, modifiers: mod)
-                return "\(modLabel)A · 全选"
-            case .copy:
-                controller.pressShortcut(.c, modifiers: mod)
-                return "\(modLabel)C · 复制"
-            case .paste:
-                controller.pressShortcut(.v, modifiers: mod)
-                return "\(modLabel)V · 粘贴"
-            case .cut:
-                controller.pressShortcut(.x, modifiers: mod)
-                return "\(modLabel)X · 剪切"
-            case .undo:
-                controller.pressShortcut(.z, modifiers: mod)
-                return "\(modLabel)Z · 撤销"
-            case .redo:
-                if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.z, modifiers: [.leftGUI, .leftShift])
-                    return "⌘⇧Z · 重做"
-                } else {
-                    controller.pressShortcut(.y, modifiers: .leftControl)
-                    return "Ctrl+Y · 重做"
-                }
-            case .save:
-                controller.pressShortcut(.s, modifiers: mod)
-                return "\(modLabel)S · 保存"
-            case .find:
-                controller.pressShortcut(.f, modifiers: mod)
-                return "\(modLabel)F · 查找"
-            case .newTab:
-                controller.pressShortcut(.t, modifiers: mod)
-                return "\(modLabel)T · 新标签"
-            case .closeTab:
-                controller.pressShortcut(.w, modifiers: mod)
-                return "\(modLabel)W · 关闭标签"
-            case .refresh:
-                controller.pressShortcut(.r, modifiers: mod)
-                return "\(modLabel)R · 刷新"
-            case .appSwitch:
-                switch deviceType {
-                case .iPadOS:
-                    controller.triggerOrStepTaskSwitcher()
-                    return "⌘Tab · 多任务列表"
-                case .androidTablet:
-                    controller.pressShortcut(.tab, modifiers: .leftGUI)
-                    return "❖Tab · 多任务"
-                case .androidTV:
-                    controller.pressShortcut(.tab, modifiers: .leftAlt)
-                    return "Alt+Tab · 切应用"
-                case .macOS, .windows:
-                    let label = deviceType.usesAppleModifiers ? "⌘Tab" : "Alt+Tab"
-                    controller.pressShortcut(.tab, modifiers: deviceType.appSwitchModifier)
-                    return "\(label) · 切应用"
-                }
-            case .screenshot:
-                if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.digit4, modifiers: [.leftGUI, .leftShift])
-                    return "⌘⇧4 · 截屏"
-                } else {
-                    controller.pressShortcut(.s, modifiers: [.leftGUI, .leftShift])
-                    return "Win+⇧S · 截屏"
-                }
-            case .spotlight:
-                if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.space, modifiers: .leftGUI)
-                    return "⌘Space · 聚焦搜索"
-                } else {
-                    controller.pressShortcut(.s, modifiers: .leftGUI)
-                    return "Win+S · 搜索"
-                }
-            case .showDesktop:
-                switch deviceType {
-                case .macOS:
-                    controller.pressKey(.f11)
-                    return "F11 · 显示桌面"
-                case .iPadOS:
-                    controller.pressShortcut(.h, modifiers: .leftGUI)
-                    return "⌘H · 主屏幕"
-                case .windows:
-                    controller.pressShortcut(.d, modifiers: .leftGUI)
-                    return "Win+D · 显示桌面"
-                case .androidTablet, .androidTV:
-                    controller.tapConsumer(.acHome)
-                    return "⌂ · 主页"
-                }
-            case .lockScreen:
-                if deviceType == .macOS {
-                    controller.pressShortcut(.q, modifiers: [.leftControl, .leftGUI])
-                    return "⌃⌘Q · 锁定 Mac"
-                } else if deviceType == .iPadOS {
-                    controller.pressShortcut(.q, modifiers: [.leftControl, .leftGUI])
-                    return "⌃⌘Q · 锁屏"
-                } else {
-                    controller.pressShortcut(.l, modifiers: .leftGUI)
-                    return "Win+L · 锁屏"
-                }
-            case .switchInputMethod:
-                if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.space, modifiers: .leftControl)
-                    return "⌃Space · 切换输入法"
-                } else {
-                    controller.pressShortcut(.space, modifiers: .leftGUI)
-                    return "Win+Space · 切换输入法"
-                }
-            case .navigateBack:
-                if deviceType == .androidTablet || deviceType == .androidTV {
-                    controller.tapConsumer(.acBack)
-                    return "← 返回"
-                } else if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.leftBracket, modifiers: .leftGUI)
-                    return "⌘[ · 后退"
-                } else {
-                    controller.pressShortcut(.leftArrow, modifiers: .leftAlt)
-                    return "Alt+← · 后退"
-                }
-            case .navigateForward:
-                if deviceType.usesAppleModifiers {
-                    controller.pressShortcut(.rightBracket, modifiers: .leftGUI)
-                    return "⌘] · 前进"
-                } else {
-                    controller.pressShortcut(.rightArrow, modifiers: .leftAlt)
-                    return "Alt+→ · 前进"
-                }
-            case .home:
-                if deviceType == .androidTablet || deviceType == .androidTV {
-                    controller.tapConsumer(.acHome)
-                    return "⌂ 主页"
-                } else {
-                    controller.pressShortcut(.h, modifiers: .leftGUI)
-                    return "⌘H · 主页"
+            guard let holdAction = action.holdAction(for: deviceType) else {
+                controller.triggerOrStepTaskSwitcher()
+                return action.feedbackLabel(for: deviceType)
+            }
+            switch holdAction {
+            case .key(let keyCode):
+                controller.pressKey(keyCode)
+            case .shortcut(let keyCode, let modifiers):
+                controller.pressShortcut(keyCode, modifiers: modifiers)
+            case .consumer(let usage):
+                controller.tapConsumer(usage)
+            case .modifier(let mod):
+                controller.setHeldModifier(mod, pressed: true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    controller.setHeldModifier(mod, pressed: false)
                 }
             }
+            return action.feedbackLabel(for: deviceType)
 
         case .plainKey, .plainModifier, .plainFn:
             return nil
@@ -1644,8 +1702,8 @@ struct RadarSwipePickerSheet: View {
     @State private var selectedTab: SectionTab = .system
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 9), count: 3)
 
-    private var currentCandidates: [RadarSwipeAction] {
-        switch selectedTab {
+    private func candidates(for tab: SectionTab) -> [RadarSwipeAction] {
+        switch tab {
         case .system: return RadarSwipeAction.systemCandidates
         case .shortcuts: return RadarSwipeAction.shortcutCandidates
         case .media: return RadarSwipeAction.mediaAndUICandidates
@@ -1654,41 +1712,56 @@ struct RadarSwipePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                HStack(spacing: 7) {
-                    ForEach(SectionTab.allCases) { tab in
-                        let isSelected = (tab == selectedTab)
-                        Button {
-                            HapticFeedback.selection()
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                selectedTab = tab
+            VStack(spacing: 10) {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(SectionTab.allCases) { tab in
+                                let isSelected = (tab == selectedTab)
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.20)) {
+                                        selectedTab = tab
+                                    }
+                                } label: {
+                                    Text(tab.rawValue)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            Capsule()
+                                                .fill(isSelected ? Color.cyan : Color(uiColor: .secondarySystemGroupedBackground))
+                                        )
+                                        .foregroundStyle(isSelected ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+                                .id(tab)
                             }
-                        } label: {
-                            Text(tab.rawValue)
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule()
-                                        .fill(isSelected ? Color.cyan : Color(uiColor: .secondarySystemGroupedBackground))
-                                )
-                                .foregroundStyle(isSelected ? .white : .primary)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 16)
                     }
-                    Spacer()
+                    .onChange(of: selectedTab) { _, next in
+                        HapticFeedback.selection()
+                        withAnimation(.easeInOut(duration: 0.20)) {
+                            proxy.scrollTo(next, anchor: .center)
+                        }
+                    }
                 }
-                .padding(.horizontal, 16)
 
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVGrid(columns: columns, spacing: 9) {
-                        ForEach(currentCandidates) { action in
-                            actionTile(action)
+                TabView(selection: $selectedTab) {
+                    ForEach(SectionTab.allCases) { tab in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            LazyVGrid(columns: columns, spacing: 9) {
+                                ForEach(candidates(for: tab)) { action in
+                                    actionTile(action)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 16)
                         }
+                        .tag(tab)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
             }
             .padding(.top, 8)
             .background(Color(uiColor: .systemGroupedBackground))

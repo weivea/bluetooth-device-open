@@ -1150,9 +1150,9 @@ struct GamepadSurfaceView: View {
         HStack(spacing: 8) {
             hardwarePill("PS", button: .home, activeColor: Self.pspCross, width: 46, height: 24, fontSize: 10)
             Spacer(minLength: 4)
-            pspMediaPill("VOL -") { controller.tapConsumer(.volumeDown) }
-            pspMediaPill("VOL +") { controller.tapConsumer(.volumeUp) }
-            pspMediaPill("♪") { controller.tapConsumer(.mute) }
+            pspMediaPill("VOL -", usage: .volumeDown)
+            pspMediaPill("VOL +", usage: .volumeUp)
+            pspMediaPill("♪", usage: .mute)
             Spacer(minLength: 4)
             hardwarePill("SELECT", button: .select, activeColor: Self.pspCross, width: 56, height: 24, fontSize: 10)
             hardwarePill("START", button: .start, activeColor: Self.pspCross, width: 54, height: 24, fontSize: 10)
@@ -1166,19 +1166,24 @@ struct GamepadSurfaceView: View {
         )
     }
 
-    private func pspMediaPill(_ title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.45)
-            action()
-        } label: {
+    private func pspMediaPill(_ title: String, usage: ConsumerUsage) -> some View {
+        HIDHoldActionTouchView(
+            action: .consumer(usage),
+            hapticStyle: .none,
+            onPressDown: {
+                GamepadHapticsEngine.shared.playButtonClick(sharpness: 0.85, intensity: 0.45)
+            }
+        ) { isPressed in
             Text(title)
                 .font(.system(size: 10, weight: .semibold))
                 .padding(.horizontal, 9)
                 .frame(height: 22)
-                .background(Capsule().fill(Color.white.opacity(0.11)))
-                .foregroundStyle(.white.opacity(0.9))
+                .background(Capsule().fill(isPressed ? Self.pspCross : Color.white.opacity(0.11)))
+                .foregroundStyle(.white.opacity(isPressed ? 1.0 : 0.9))
+                .scaleEffect(isPressed ? 0.94 : 1.0)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     // MARK: - Center Console HUD (Preset + Live Gyro/Tilt + Rumble)

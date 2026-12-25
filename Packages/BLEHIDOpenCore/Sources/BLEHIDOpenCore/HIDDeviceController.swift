@@ -24,6 +24,7 @@ public final class HIDDeviceController: ObservableObject {
     @Published public private(set) var lockedModifiers: KeyboardModifiers = []
     @Published public private(set) var physicallyHeldKeyCodes: [HIDKeyCode] = []
     @Published public private(set) var physicallyHeldConsumerUsage: ConsumerUsage = .none
+    @Published public private(set) var activeHeldActions: Set<HIDHoldAction> = []
     @Published public private(set) var isTaskSwitcherActive: Bool = false
     @Published public private(set) var gamepadState: GamepadReport = .neutral
     @Published public private(set) var isBackgroundInputSuspended: Bool = false
@@ -66,6 +67,26 @@ public final class HIDDeviceController: ObservableObject {
     private var scrollRemainderX: Double = 0
     private var scrollRemainderY: Double = 0
 
+    private struct ActiveConsumerHold {
+        let token: UUID
+        let usage: ConsumerUsage
+        let pressStartNanos: UInt64
+    }
+
+    private struct ShortcutHoldLifecycle {
+        var keyDownStartNanos: UInt64?
+        var releaseRequested: Bool
+        var task: Task<Void, Never>?
+    }
+
+    internal var shortcutModifierPreHoldNanoseconds: UInt64 = HIDDeviceController.modifierPreHoldNanoseconds
+    internal var shortcutMinKeyHoldNanoseconds: UInt64 = HIDDeviceController.shortcutKeyHoldNanoseconds
+    internal var shortcutModifierPostReleaseNanoseconds: UInt64 = HIDDeviceController.modifierPostReleaseNanoseconds
+    internal var consumerMinHoldNanoseconds: UInt64 = HIDDeviceController.consumerTapHoldNanoseconds
+    internal var capsLockMinHoldNanoseconds: UInt64 = HIDDeviceController.capsLockHoldNanoseconds
+    internal var keyboardReportSink: ((KeyboardReport) -> Void)?
+    internal var consumerReportSink: ((ConsumerReport) -> Void)?
+
     private var keyboardQueue: [PacedKeyboardStep] = []
     private var isDrainingKeyboardQueue = false
     private var keyboardDrainTask: Task<Void, Never>?
@@ -74,6 +95,14 @@ public final class HIDDeviceController: ObservableObject {
     private var activeTaskSwitcherModifier: KeyboardModifiers = .leftGUI
     private var heldKeyPressStartNanos: [HIDKeyCode: UInt64] = [:]
     private var heldKeyReleaseTasks: [HIDKeyCode: Task<Void, Never>] = [:]
+    private var keyboardComposer = HIDLiveKeyboardComposer()
+    private var activeHoldActionsByToken: [UUID: HIDHoldAction] = [:]
+    private var tokenKeyPressStartNanos: [UUID: UInt64] = [:]
+    private var minHoldKeyReleaseTasks: [HIDKeyCode: Task<Void, Never>] = [:]
+    private var shortcutHoldLifecycles: [UUID: ShortcutHoldLifecycle] = [:]
+    private var activeConsumerHolds: [ActiveConsumerHold] = []
+    private var directConsumerHold: ActiveConsumerHold?
+    private var consumerMinHoldTask: Task<Void, Never>?
 
     public init(
         configuration: HIDDeviceConfiguration = HIDDeviceConfiguration(),
@@ -377,6 +406,39 @@ public final class HIDDeviceController: ObservableObject {
         peripheral.focusHost(hostID)
     }
 
+    private func cancelAllHoldTasksAndClearComposer() {
+        for task in heldKeyReleaseTasks.values {
+            task.cancel()
+        }
+        heldKeyReleaseTasks.removeAll()
+        heldKeyPressStartNanos.removeAll()
+
+        for task in minHoldKeyReleaseTasks.values {
+            task.cancel()
+        }
+        minHoldKeyReleaseTasks.removeAll()
+        tokenKeyPressStartNanos.removeAll()
+
+        for lifecycle in shortcutHoldLifecycles.values {
+            lifecycle.task?.cancel()
+        }
+        shortcutHoldLifecycles.removeAll()
+
+        consumerMinHoldTask?.cancel()
+        consumerMinHoldTask = nil
+        activeConsumerHolds.removeAll()
+        directConsumerHold = nil
+
+        keyboardComposer.resetAll()
+        activeHoldActionsByToken.removeAll()
+        activeHeldActions.removeAll()
+        heldModifiers = []
+        oneShotModifiers = []
+        lockedModifiers = []
+        physicallyHeldKeyCodes.removeAll()
+        physicallyHeldConsumerUsage = .none
+    }
+
     private func resetLocalInputState() {
         isDragLocked = false
         pressedMouseButtons = []
@@ -389,16 +451,7 @@ public final class HIDDeviceController: ObservableObject {
         globeShortcutTask = nil
         isDrainingKeyboardQueue = false
         keyboardQueue.removeAll()
-        for task in heldKeyReleaseTasks.values {
-            task.cancel()
-        }
-        heldKeyReleaseTasks.removeAll()
-        heldKeyPressStartNanos.removeAll()
-        heldModifiers = []
-        oneShotModifiers = []
-        lockedModifiers = []
-        physicallyHeldKeyCodes.removeAll()
-        physicallyHeldConsumerUsage = .none
+        cancelAllHoldTasksAndClearComposer()
         isTaskSwitcherActive = false
         gamepadState = .neutral
     }
@@ -555,29 +608,32 @@ public final class HIDDeviceController: ObservableObject {
         } else {
             oneShotModifiers.insert(modifier)
         }
+        keyboardComposer.lockedModifiers = lockedModifiers
         if lockedModifiers != previousLocked {
-            peripheral.sendKeyboardReport(KeyboardReport(modifiers: lockedModifiers))
+            sendLiveKeyboardReport()
         }
     }
 
     /// Directly updates a physical momentary modifier key (pressed down on touch-down, released on touch-up).
     public func setHeldModifier(_ modifier: KeyboardModifiers, pressed: Bool) {
         guard !isBackgroundInputSuspended else { return }
-        var updated = heldModifiers
+        var updated = keyboardComposer.directHeldModifiers
         if pressed {
             updated.insert(modifier)
             oneShotModifiers.remove(modifier)
             lockedModifiers.remove(modifier)
+            keyboardComposer.lockedModifiers = lockedModifiers
         } else {
             updated.remove(modifier)
         }
-        guard updated != heldModifiers else { return }
-        heldModifiers = updated
-        let report = KeyboardReport(modifiers: restingModifiers, keyCodes: physicallyHeldKeyCodes)
+        guard updated != keyboardComposer.directHeldModifiers else { return }
+        keyboardComposer.directHeldModifiers = updated
+        syncPublishedKeyboardState()
+        let report = keyboardComposer.composedReport()
         if isDrainingKeyboardQueue || !keyboardQueue.isEmpty {
             enqueueKeyboardSteps([PacedKeyboardStep(report: report, holdNanoseconds: 0)])
         } else {
-            peripheral.sendKeyboardReport(report)
+            emitKeyboardReport(report)
         }
     }
 
@@ -586,31 +642,383 @@ public final class HIDDeviceController: ObservableObject {
     public func setPhysicalKey(_ keyCode: HIDKeyCode, pressed: Bool) {
         guard !isBackgroundInputSuspended else { return }
         if pressed {
-            guard !physicallyHeldKeyCodes.contains(keyCode) else { return }
-            if physicallyHeldKeyCodes.count >= KeyboardReport.maxSimultaneousKeys {
-                physicallyHeldKeyCodes.removeFirst()
+            guard !keyboardComposer.directPhysicalKeys.contains(keyCode) else { return }
+            if let pendingTask = minHoldKeyReleaseTasks.removeValue(forKey: keyCode) {
+                pendingTask.cancel()
+                keyboardComposer.minHoldReleasingKeys.removeAll { $0 == keyCode }
+                emitKeyboardReport(keyboardComposer.composedReport())
             }
-            physicallyHeldKeyCodes.append(keyCode)
+            if keyboardComposer.directPhysicalKeys.count >= KeyboardReport.maxSimultaneousKeys {
+                keyboardComposer.directPhysicalKeys.removeFirst()
+            }
+            keyboardComposer.directPhysicalKeys.append(keyCode)
         } else {
-            guard let index = physicallyHeldKeyCodes.firstIndex(of: keyCode) else { return }
-            physicallyHeldKeyCodes.remove(at: index)
+            guard let index = keyboardComposer.directPhysicalKeys.firstIndex(of: keyCode) else { return }
+            keyboardComposer.directPhysicalKeys.remove(at: index)
         }
-        peripheral.sendKeyboardReport(
-            KeyboardReport(modifiers: restingModifiers, keyCodes: physicallyHeldKeyCodes)
+        syncPublishedKeyboardState()
+        sendLiveKeyboardReport()
+    }
+
+    public func isHoldingAction(_ action: HIDHoldAction) -> Bool {
+        activeHeldActions.contains(action)
+    }
+
+    /// Starts holding any keyboard- or HID-mappable action (single key, modifier, composite shortcut chord,
+    /// or Consumer usage such as Fn/Globe and media controls) immediately upon touch-down.
+    /// Always pair with `endHoldAction(_:)` on touch-up / cancellation / disappear.
+    @discardableResult
+    public func beginHoldAction(_ action: HIDHoldAction) -> UUID? {
+        guard !isBackgroundInputSuspended else { return nil }
+        switch action {
+        case .key(let keyCode):
+            return beginKeyHold(keyCode)
+
+        case .modifier(let modifier):
+            guard !modifier.isEmpty else { return nil }
+            let token = UUID()
+            oneShotModifiers.remove(modifier)
+            lockedModifiers.remove(modifier)
+            keyboardComposer.lockedModifiers = lockedModifiers
+            keyboardComposer.tokenModifierHolds.append(
+                HIDLiveKeyboardComposer.ModifierHoldEntry(token: token, modifiers: modifier)
+            )
+            activeHoldActionsByToken[token] = action
+            syncPublishedKeyboardState()
+            sendLiveKeyboardReport()
+            return token
+
+        case .shortcut(let keyCode, let modifiers):
+            if modifiers.isEmpty {
+                return beginKeyHold(keyCode)
+            }
+            return beginShortcutHold(keyCode: keyCode, modifiers: modifiers)
+
+        case .consumer(let usage):
+            guard usage != .none else { return nil }
+            return beginConsumerHold(usage)
+        }
+    }
+
+    /// Ends a physical hold started with `beginHoldAction(_:)`, releasing the key/chord/consumer usage cleanly.
+    /// Normal holds release immediately (0ms delay); ultra-short quick taps enforce BLE-safe minimum holds
+    /// (16ms normal keys, 40ms/35ms shortcut chords, 45ms consumer keys, 220ms Caps Lock on macOS).
+    public func endHoldAction(_ token: UUID?) {
+        guard let token, let action = activeHoldActionsByToken.removeValue(forKey: token) else { return }
+        switch action {
+        case .key(let keyCode):
+            endKeyHold(token: token, keyCode: keyCode)
+
+        case .modifier:
+            keyboardComposer.tokenModifierHolds.removeAll { $0.token == token }
+            syncPublishedKeyboardState()
+            sendLiveKeyboardReport()
+
+        case .shortcut:
+            syncPublishedHoldActions()
+            endShortcutHold(token: token)
+
+        case .consumer:
+            syncPublishedHoldActions()
+            endConsumerHold(token: token)
+        }
+    }
+
+    private func beginKeyHold(_ keyCode: HIDKeyCode) -> UUID {
+        let token = UUID()
+        if let pendingTask = minHoldKeyReleaseTasks.removeValue(forKey: keyCode) {
+            pendingTask.cancel()
+            keyboardComposer.minHoldReleasingKeys.removeAll { $0 == keyCode }
+            emitKeyboardReport(keyboardComposer.composedReport())
+        }
+        keyboardComposer.tokenKeyHolds.append(
+            HIDLiveKeyboardComposer.KeyHoldEntry(token: token, keyCode: keyCode)
         )
+        tokenKeyPressStartNanos[token] = DispatchTime.now().uptimeNanoseconds
+        activeHoldActionsByToken[token] = .key(keyCode)
+        syncPublishedKeyboardState()
+        sendLiveKeyboardReport()
+        return token
+    }
+
+    private func endKeyHold(token: UUID, keyCode: HIDKeyCode) {
+        let startNanos = tokenKeyPressStartNanos.removeValue(forKey: token)
+        keyboardComposer.tokenKeyHolds.removeAll { $0.token == token }
+        syncPublishedKeyboardState()
+
+        if keyboardComposer.isSingleKeyHeld(keyCode) {
+            return
+        }
+
+        let minHold = (keyCode == .capsLock) ? capsLockMinHoldNanoseconds : keystrokePacingNanoseconds
+        let now = DispatchTime.now().uptimeNanoseconds
+        let elapsed: UInt64 = if let startNanos, now >= startNanos { now - startNanos } else { minHold }
+        let remaining = elapsed < minHold ? (minHold - elapsed) : 0
+
+        minHoldKeyReleaseTasks[keyCode]?.cancel()
+        if remaining == 0 {
+            minHoldKeyReleaseTasks.removeValue(forKey: keyCode)
+            keyboardComposer.minHoldReleasingKeys.removeAll { $0 == keyCode }
+            sendLiveKeyboardReport()
+        } else {
+            if !keyboardComposer.minHoldReleasingKeys.contains(keyCode) {
+                keyboardComposer.minHoldReleasingKeys.append(keyCode)
+            }
+            minHoldKeyReleaseTasks[keyCode] = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: remaining)
+                guard let self, !Task.isCancelled else { return }
+                self.minHoldKeyReleaseTasks.removeValue(forKey: keyCode)
+                self.keyboardComposer.minHoldReleasingKeys.removeAll { $0 == keyCode }
+                self.sendLiveKeyboardReport()
+            }
+        }
+    }
+
+    private func beginShortcutHold(keyCode: HIDKeyCode, modifiers: KeyboardModifiers) -> UUID {
+        let token = UUID()
+
+        // If a previous quick tap of the same key is still finishing its key-down hold,
+        // drop its keyCode right now so rapid double-taps (e.g. Cmd+V, Cmd+Z) register twice cleanly.
+        var droppedStaleKey = false
+        for index in keyboardComposer.shortcutHolds.indices {
+            let existing = keyboardComposer.shortcutHolds[index]
+            if existing.keyCode == keyCode,
+               existing.phase == .keyDown,
+               shortcutHoldLifecycles[existing.token]?.releaseRequested == true {
+                shortcutHoldLifecycles[existing.token]?.task?.cancel()
+                keyboardComposer.shortcutHolds[index].phase = .modifierPostHold
+                droppedStaleKey = true
+                scheduleShortcutPostReleaseCleanup(for: existing.token)
+            }
+        }
+        if droppedStaleKey {
+            sendLiveKeyboardReport()
+        }
+
+        keyboardComposer.shortcutHolds.append(
+            HIDLiveKeyboardComposer.ShortcutHoldEntry(
+                token: token,
+                keyCode: keyCode,
+                modifiers: modifiers,
+                phase: .modifierPreHold
+            )
+        )
+        activeHoldActionsByToken[token] = .shortcut(keyCode: keyCode, modifiers: modifiers)
+        syncPublishedHoldActions()
+
+        // Assert modifiers immediately on touch-down (t = 0ms).
+        sendLiveKeyboardReport()
+
+        let preHoldNanos = shortcutModifierPreHoldNanoseconds
+        let preHoldTask = Task { [weak self] in
+            if preHoldNanos > 0 {
+                try? await Task.sleep(nanoseconds: preHoldNanos)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.enterShortcutKeyDownPhase(for: token)
+        }
+        shortcutHoldLifecycles[token] = ShortcutHoldLifecycle(
+            keyDownStartNanos: nil,
+            releaseRequested: false,
+            task: preHoldTask
+        )
+        return token
+    }
+
+    private func enterShortcutKeyDownPhase(for token: UUID) {
+        guard let idx = keyboardComposer.shortcutHolds.firstIndex(where: { $0.token == token }),
+              var lifecycle = shortcutHoldLifecycles[token] else {
+            return
+        }
+        keyboardComposer.shortcutHolds[idx].phase = .keyDown
+        lifecycle.keyDownStartNanos = DispatchTime.now().uptimeNanoseconds
+        lifecycle.task = nil
+        shortcutHoldLifecycles[token] = lifecycle
+        sendLiveKeyboardReport()
+
+        if lifecycle.releaseRequested {
+            beginShortcutReleaseFlow(for: token)
+        }
+    }
+
+    private func endShortcutHold(token: UUID) {
+        guard let idx = keyboardComposer.shortcutHolds.firstIndex(where: { $0.token == token }),
+              var lifecycle = shortcutHoldLifecycles[token] else {
+            return
+        }
+        lifecycle.releaseRequested = true
+        shortcutHoldLifecycles[token] = lifecycle
+
+        switch keyboardComposer.shortcutHolds[idx].phase {
+        case .modifierPreHold:
+            break
+        case .keyDown:
+            beginShortcutReleaseFlow(for: token)
+        case .modifierPostHold:
+            break
+        }
+    }
+
+    private func beginShortcutReleaseFlow(for token: UUID) {
+        guard let idx = keyboardComposer.shortcutHolds.firstIndex(where: { $0.token == token }),
+              var lifecycle = shortcutHoldLifecycles[token] else {
+            return
+        }
+        let keyCode = keyboardComposer.shortcutHolds[idx].keyCode
+        let minKeyHold = (keyCode == .capsLock) ? capsLockMinHoldNanoseconds : shortcutMinKeyHoldNanoseconds
+        let now = DispatchTime.now().uptimeNanoseconds
+        let elapsed: UInt64 = if let start = lifecycle.keyDownStartNanos, now >= start { now - start } else { minKeyHold }
+        let remainingKeyHold = elapsed < minKeyHold ? (minKeyHold - elapsed) : 0
+
+        lifecycle.task?.cancel()
+        if remainingKeyHold == 0 {
+            keyboardComposer.shortcutHolds[idx].phase = .modifierPostHold
+            lifecycle.task = nil
+            shortcutHoldLifecycles[token] = lifecycle
+            sendLiveKeyboardReport()
+            scheduleShortcutPostReleaseCleanup(for: token)
+        } else {
+            let task = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: remainingKeyHold)
+                guard let self, !Task.isCancelled else { return }
+                guard let currentIdx = self.keyboardComposer.shortcutHolds.firstIndex(where: { $0.token == token }) else {
+                    return
+                }
+                self.keyboardComposer.shortcutHolds[currentIdx].phase = .modifierPostHold
+                self.sendLiveKeyboardReport()
+                self.scheduleShortcutPostReleaseCleanup(for: token)
+            }
+            lifecycle.task = task
+            shortcutHoldLifecycles[token] = lifecycle
+        }
+    }
+
+    private func scheduleShortcutPostReleaseCleanup(for token: UUID) {
+        let postNanos = shortcutModifierPostReleaseNanoseconds
+        if postNanos == 0 {
+            finishShortcutHold(for: token)
+            return
+        }
+        let cleanupTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: postNanos)
+            guard let self, !Task.isCancelled else { return }
+            self.finishShortcutHold(for: token)
+        }
+        if var lifecycle = shortcutHoldLifecycles[token] {
+            lifecycle.task?.cancel()
+            lifecycle.task = cleanupTask
+            shortcutHoldLifecycles[token] = lifecycle
+        }
+    }
+
+    private func finishShortcutHold(for token: UUID) {
+        shortcutHoldLifecycles.removeValue(forKey: token)
+        keyboardComposer.shortcutHolds.removeAll { $0.token == token }
+        sendLiveKeyboardReport()
+    }
+
+    private func beginConsumerHold(_ usage: ConsumerUsage) -> UUID {
+        let token = UUID()
+        consumerTapTask?.cancel()
+        consumerTapTask = nil
+        consumerMinHoldTask?.cancel()
+        consumerMinHoldTask = nil
+
+        activeConsumerHolds.append(
+            ActiveConsumerHold(
+                token: token,
+                usage: usage,
+                pressStartNanos: DispatchTime.now().uptimeNanoseconds
+            )
+        )
+        activeHoldActionsByToken[token] = .consumer(usage)
+        syncPublishedHoldActions()
+        physicallyHeldConsumerUsage = usage
+        emitConsumerReport(ConsumerReport(usage: usage))
+        return token
+    }
+
+    private func endConsumerHold(token: UUID) {
+        guard let idx = activeConsumerHolds.firstIndex(where: { $0.token == token }) else { return }
+        let removed = activeConsumerHolds.remove(at: idx)
+        finishConsumerRelease(pressStartNanos: removed.pressStartNanos)
+    }
+
+    private func finishConsumerRelease(pressStartNanos: UInt64) {
+        if let fallback = activeConsumerHolds.last ?? directConsumerHold {
+            consumerMinHoldTask?.cancel()
+            consumerMinHoldTask = nil
+            physicallyHeldConsumerUsage = fallback.usage
+            emitConsumerReport(ConsumerReport(usage: fallback.usage))
+            return
+        }
+
+        physicallyHeldConsumerUsage = .none
+        let minHold = consumerMinHoldNanoseconds
+        let now = DispatchTime.now().uptimeNanoseconds
+        let elapsed = now >= pressStartNanos ? (now - pressStartNanos) : minHold
+        let remaining = elapsed < minHold ? (minHold - elapsed) : 0
+
+        consumerMinHoldTask?.cancel()
+        if remaining == 0 {
+            consumerMinHoldTask = nil
+            emitConsumerReport(.released)
+        } else {
+            consumerMinHoldTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: remaining)
+                guard let self, !Task.isCancelled else { return }
+                self.consumerMinHoldTask = nil
+                guard self.activeConsumerHolds.isEmpty && self.directConsumerHold == nil else { return }
+                self.emitConsumerReport(.released)
+            }
+        }
+    }
+
+    private func syncPublishedKeyboardState() {
+        heldModifiers = keyboardComposer.activeHeldModifiers
+        physicallyHeldKeyCodes = keyboardComposer.activePhysicalKeys
+        syncPublishedHoldActions()
+    }
+
+    private func syncPublishedHoldActions() {
+        activeHeldActions = Set(activeHoldActionsByToken.values)
+    }
+
+    private func sendLiveKeyboardReport() {
+        emitKeyboardReport(keyboardComposer.composedReport())
+    }
+
+    private func emitKeyboardReport(_ report: KeyboardReport) {
+        keyboardReportSink?(report)
+        peripheral.sendKeyboardReport(report)
+    }
+
+    private func emitConsumerReport(_ report: ConsumerReport) {
+        consumerReportSink?(report)
+        peripheral.sendConsumerReport(report)
     }
 
     public func clearAllModifiers() {
-        let hadActive = !restingModifiers.isEmpty
+        let hadActive = !restingModifiers.isEmpty || !keyboardComposer.tokenModifierHolds.isEmpty
+        keyboardComposer.directHeldModifiers = []
+        keyboardComposer.tokenModifierHolds.removeAll()
+        keyboardComposer.lockedModifiers = []
+        for (token, action) in activeHoldActionsByToken {
+            if case .modifier = action {
+                activeHoldActionsByToken.removeValue(forKey: token)
+            }
+        }
         heldModifiers = []
         oneShotModifiers = []
         lockedModifiers = []
         isTaskSwitcherActive = false
+        syncPublishedHoldActions()
         if hadActive {
+            let report = keyboardComposer.composedReport()
             if isDrainingKeyboardQueue || !keyboardQueue.isEmpty {
-                enqueueKeyboardSteps([PacedKeyboardStep(report: .released, holdNanoseconds: 0)])
+                enqueueKeyboardSteps([PacedKeyboardStep(report: report, holdNanoseconds: 0)])
             } else {
-                peripheral.sendKeyboardReport(.released)
+                emitKeyboardReport(report)
             }
         }
     }
@@ -728,16 +1136,18 @@ public final class HIDDeviceController: ObservableObject {
     ) {
         let resolvedModifier = modifier ?? (isTaskSwitcherActive ? activeTaskSwitcherModifier : .leftGUI)
         if isTaskSwitcherActive && activeTaskSwitcherModifier != resolvedModifier {
-            heldModifiers.remove(activeTaskSwitcherModifier)
+            keyboardComposer.directHeldModifiers.remove(activeTaskSwitcherModifier)
         }
-        let needsInitialModifierHold = !isTaskSwitcherActive || !heldModifiers.contains(resolvedModifier)
+        let needsInitialModifierHold = !isTaskSwitcherActive || !keyboardComposer.directHeldModifiers.contains(resolvedModifier)
         isTaskSwitcherActive = true
         activeTaskSwitcherModifier = resolvedModifier
         if needsInitialModifierHold {
-            heldModifiers.insert(resolvedModifier)
+            keyboardComposer.directHeldModifiers.insert(resolvedModifier)
             oneShotModifiers.remove(resolvedModifier)
             lockedModifiers.remove(resolvedModifier)
+            keyboardComposer.lockedModifiers = lockedModifiers
         }
+        syncPublishedKeyboardState()
         let resting = restingModifiers
         let stepModifiers = backward ? resting.union(.leftShift) : resting
         var steps: [PacedKeyboardStep] = []
@@ -796,7 +1206,8 @@ public final class HIDDeviceController: ObservableObject {
         let held = restingModifiers
         isTaskSwitcherActive = false
         activeTaskSwitcherModifier = .leftGUI
-        heldModifiers.remove(targetModifier)
+        keyboardComposer.directHeldModifiers.remove(targetModifier)
+        syncPublishedKeyboardState()
         let afterRelease = restingModifiers
         enqueueKeyboardSteps([
             PacedKeyboardStep(
@@ -907,17 +1318,9 @@ public final class HIDDeviceController: ObservableObject {
         globeShortcutTask = nil
         isDrainingKeyboardQueue = false
         keyboardQueue.removeAll()
-        for task in heldKeyReleaseTasks.values {
-            task.cancel()
-        }
-        heldKeyReleaseTasks.removeAll()
-        heldKeyPressStartNanos.removeAll()
-        heldModifiers = []
-        oneShotModifiers = []
-        lockedModifiers = []
-        physicallyHeldKeyCodes.removeAll()
+        cancelAllHoldTasksAndClearComposer()
         isTaskSwitcherActive = false
-        peripheral.sendKeyboardReport(.released)
+        emitKeyboardReport(.released)
     }
 
     // MARK: - Consumer Media Controls
@@ -925,11 +1328,13 @@ public final class HIDDeviceController: ObservableObject {
     public func tapConsumer(_ usage: ConsumerUsage) {
         guard usage != .none else { return }
         consumerTapTask?.cancel()
-        peripheral.sendConsumerReport(ConsumerReport(usage: usage))
+        consumerMinHoldTask?.cancel()
+        consumerMinHoldTask = nil
+        emitConsumerReport(ConsumerReport(usage: usage))
         consumerTapTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.consumerTapHoldNanoseconds)
             guard let self, !Task.isCancelled else { return }
-            self.peripheral.sendConsumerReport(.released)
+            self.emitConsumerReport(.released)
             self.consumerTapTask = nil
         }
     }
@@ -939,15 +1344,22 @@ public final class HIDDeviceController: ObservableObject {
             guard !isBackgroundInputSuspended, usage != .none else { return }
             consumerTapTask?.cancel()
             consumerTapTask = nil
-            guard physicallyHeldConsumerUsage != usage else { return }
+            consumerMinHoldTask?.cancel()
+            consumerMinHoldTask = nil
+            guard directConsumerHold?.usage != usage else { return }
+            directConsumerHold = ActiveConsumerHold(
+                token: UUID(),
+                usage: usage,
+                pressStartNanos: DispatchTime.now().uptimeNanoseconds
+            )
             physicallyHeldConsumerUsage = usage
-            peripheral.sendConsumerReport(ConsumerReport(usage: usage))
+            emitConsumerReport(ConsumerReport(usage: usage))
         } else {
             consumerTapTask?.cancel()
             consumerTapTask = nil
-            guard physicallyHeldConsumerUsage != .none else { return }
-            physicallyHeldConsumerUsage = .none
-            peripheral.sendConsumerReport(.released)
+            guard let existing = directConsumerHold else { return }
+            directConsumerHold = nil
+            finishConsumerRelease(pressStartNanos: existing.pressStartNanos)
         }
     }
 
@@ -1043,7 +1455,7 @@ public final class HIDDeviceController: ObservableObject {
         releaseAllMouseButtons()
         releaseAllKeys()
         physicallyHeldConsumerUsage = .none
-        peripheral.sendConsumerReport(.released)
+        emitConsumerReport(.released)
         resetGamepad()
     }
 
@@ -1060,7 +1472,7 @@ public final class HIDDeviceController: ObservableObject {
     private func drainKeyboardQueue() async {
         while !Task.isCancelled, !keyboardQueue.isEmpty {
             let next = keyboardQueue.removeFirst()
-            peripheral.sendKeyboardReport(next.report)
+            emitKeyboardReport(next.report)
             if next.holdNanoseconds > 0 {
                 try? await Task.sleep(nanoseconds: next.holdNanoseconds)
             }
