@@ -20,14 +20,14 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
   - `Sources/BLEHIDOpenCore/Protocol/`: `HIDConstants.swift`, `HIDDeviceProfile.swift` (5 profiles), `HIDReportDescriptor.swift`, and report encoders.
   - `Sources/BLEHIDOpenCore/Transport/`: `BLEHIDPeripheralManager.swift`, `BLEConnectionMonitor.swift`, `ReportNotificationQueue.swift`.
   - `Sources/BLEHIDOpenCore/Motion/`: `AirMouseProcessor.swift`, `ThumbstickClickCoordinator.swift`, `JoyConStickTransform.swift`.
-  - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `HIDHoldAction.swift`, `DialDetentAccumulator.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`.
-  - `Tests/BLEHIDOpenCoreTests/`: Swift Testing unit test suite.
+  - `Sources/BLEHIDOpenCore/`: `HIDDeviceController.swift`, `HIDHoldAction.swift`, `DialDetentAccumulator.swift`, `TrackpadMacGestureEngine.swift`, `ThreeFingerDragStateMachine.swift`, `ComboShortcutBarModel.swift`, `ModularPanelModel.swift`, `ModularPanelCatalogAndSubpanel.swift`.
+  - `Tests/BLEHIDOpenCoreTests/`: Swift Testing unit test suite (`ModularPanelCatalogTests.swift` 等).
 - `App/`: Pure-BLE iOS SwiftUI app generated from `project.yml` via XcodeGen (`BluetoothDevicesOpen`):
   - `Sources/AppSettings.swift`: Per-host metadata & persisted settings.
   - `Sources/Helpers/`: `AirMouseMotionController`, `DirectKeyboardResponder`, `GamepadMotionAndHaptics`, `HapticFeedback`, `TapticDialView`.
-  - `Sources/Workspace/`: `RemoteWorkspaceView`, `FloatingOverlayLayer`, `ControlCenterSheet`, `ControlSurface`.
-  - `Sources/Surfaces/`: `ModularPanelSurfaceView`, `ComboSurfaceView`, `AirMouseSurfaceView`, `FullKeyboardOverlayView`, `PhysicalKeyboardView`, `MediaPresenterSurfaceView`, `GamepadSurfaceView`, `ComboShortcutCustomizationViews`.
-  - `Sources/Views/`: `DevicesView`, `SettingsView`, `ConnectionBanner`, `ProUpgradeShowcaseSheet`, `WindowsKeepAliveGuideSheet`.
+  - `Sources/Workspace/`: `RemoteWorkspaceView`, `FloatingOverlayLayer`, `ControlCenterSheet` (3-pillar hub: iPhone `设备 | 面板 | 设置` segmented stack + iPad `NavigationSplitView`), `HostLinkControlSheet` (top-bar pure-BLE quick switch & pinned actions), `ControlSurface`.
+  - `Sources/Surfaces/`: `ModularPanelSurfaceView` (5×12 modular deck + depth-1 subpanel overlay), `ComboSurfaceView`, `AirMouseSurfaceView`, `FullKeyboardOverlayView`, `PhysicalKeyboardView`, `MediaPresenterSurfaceView`, `GamepadSurfaceView`, `ComboShortcutCustomizationViews`.
+  - `Sources/Views/`: `DevicesView` (3-layer pure-BLE hub), `HostDetailView`, `AddDeviceWizardSheet` (2-path guided pairing wizard), `PanelsHubView` (two-level panel groups, pinning & cross-OS custom panels), `SettingsView` (1-screen Quick Feel Hero + 3 engine subpages + `GeneralAndDiagnosticsView` + `DiagnosticLogsView`), `ConnectionBanner`, `ProUpgradeShowcaseSheet` (6-slide refreshed Pro showcase), `WindowsKeepAliveGuideSheet`.
 - `WindowsCompanion/`: Windows 10 2004+ `.NET 8` tray helper (`BTDevicesCompanion.Core`, WinForms `BTDevicesCompanion`, xUnit `BTDevicesCompanion.Tests`) for `cfgmgr32` phantom-HID detection, isolated `--revive-id` WinRT GATT uncached revival, and Reverse-BLE wakeup beacon (`7E57C0DE-...0099`).
 - `docs/platform-compatibility.md`: Packet-level verified Windows, Android (ColorOS 14), iPadOS, macOS, and CoreBluetooth issues & workarounds.
 - `.github/instructions/ble-hid-invariants.instructions.md`: Mandatory BLE HOGP invariants.

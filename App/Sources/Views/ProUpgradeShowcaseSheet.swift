@@ -4,11 +4,12 @@ import UIKit
 /// Slide anchor inside the Open Edition's Pro upgrade carousel (`ProUpgradeShowcaseSheet`).
 /// Different feature hooks across the app open the carousel directly at the most relevant slide.
 enum ProUpgradeSlide: Int, CaseIterable, Identifiable, Hashable {
-    case smoothTrackpad = 0
-    case directChineseTyping = 1
-    case audioBridge = 2
-    case clipboardAndMedia = 3
-    case comparison = 4
+    case whiteboardAndOverlay = 0
+    case agentCustomPanels = 1
+    case smoothTrackpad = 2
+    case audioBridge = 3
+    case clipboardAndMedia = 4
+    case comparison = 5
 
     var id: Int { rawValue }
 }
@@ -21,7 +22,9 @@ enum ProEditionLinks {
     static let proLandingURL = URL(string: "https://github.com/weivea/bluetooth-device-open#pro-edition")!
 }
 
-/// Interactive horizontal paged carousel showcasing `BT 外设 Pro` capabilities from the GPL-3.0 Open Edition.
+/// Interactive horizontal paged carousel showcasing the latest `BT 外设 Pro` capabilities
+/// (Whiteboard & single-window capture, AI Agent custom themed panels, Mac + Windows 120Hz Companion,
+/// full-duplex wireless headset + Dynamic Island, and bidirectional file drop).
 struct ProUpgradeShowcaseSheet: View {
     let initialSlide: ProUpgradeSlide
     let triggeredFeatureName: String?
@@ -31,7 +34,7 @@ struct ProUpgradeShowcaseSheet: View {
 
     @State private var currentSlide: ProUpgradeSlide
 
-    init(initialSlide: ProUpgradeSlide = .smoothTrackpad, triggeredFeatureName: String? = nil) {
+    init(initialSlide: ProUpgradeSlide = .whiteboardAndOverlay, triggeredFeatureName: String? = nil) {
         self.initialSlide = initialSlide
         self.triggeredFeatureName = triggeredFeatureName
         _currentSlide = State(initialValue: initialSlide)
@@ -48,7 +51,7 @@ struct ProUpgradeShowcaseSheet: View {
                         Image(systemName: "crown.fill")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(Self.proGold)
-                        Text("「\(triggeredFeatureName)」为 BT 外设 Pro 专属伴侣能力")
+                        Text("「\(triggeredFeatureName)」为 BT 外设 Pro 专属能力")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -59,12 +62,13 @@ struct ProUpgradeShowcaseSheet: View {
                     .padding(.top, 8)
                 }
 
-                // Interactive swipeable Pro carousel
                 TabView(selection: $currentSlide) {
+                    whiteboardAndOverlaySlide
+                        .tag(ProUpgradeSlide.whiteboardAndOverlay)
+                    agentCustomPanelsSlide
+                        .tag(ProUpgradeSlide.agentCustomPanels)
                     smoothTrackpadSlide
                         .tag(ProUpgradeSlide.smoothTrackpad)
-                    directChineseTypingSlide
-                        .tag(ProUpgradeSlide.directChineseTyping)
                     audioBridgeSlide
                         .tag(ProUpgradeSlide.audioBridge)
                     clipboardAndMediaSlide
@@ -75,7 +79,6 @@ struct ProUpgradeShowcaseSheet: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(.spring(response: 0.32, dampingFraction: 0.86), value: currentSlide)
 
-                // Custom clickable pill page indicators + quick jump
                 HStack(spacing: 7) {
                     ForEach(ProUpgradeSlide.allCases) { slide in
                         let isActive = (slide == currentSlide)
@@ -105,108 +108,139 @@ struct ProUpgradeShowcaseSheet: View {
         }
     }
 
-    // MARK: - Slide 1: 120Hz Native Trackpad & Air Mouse Calibration
+    // MARK: - Slide 1: 「灵感白板」& Live Laser / Screen Annotation Studio
 
-    private var smoothTrackpadSlide: some View {
+    private var whiteboardAndOverlaySlide: some View {
         showcaseCard(
-            badge: "USB / Wi-Fi / AWDL · <2ms",
-            title: "120Hz 原生触控与飞鼠校准",
-            subtitle: "突破纯蓝牙轮询速率限制，连上电脑伴侣即刻获得接近 MacBook 玻璃触控板的丝滑手感。",
-            accent: .cyan,
+            badge: "灵感白板 · 单窗口抓屏 · 激光批注",
+            title: "手绘白板与电脑实时批注工作室",
+            subtitle: "专为汇报演示、远程协作与 AI Agent 视觉沟通打造：抓电脑指定 App 窗口或手绘草图，16 工具精准标注后一键自动粘贴至电脑。",
+            accent: .indigo,
             bullets: [
-                ("hand.draw.fill", "原生级惯性滚动与双指无级连续捏合缩放"),
-                ("scope", "飞行键鼠支持屏幕边缘自动校准，指哪打哪零偏移"),
-                ("bolt.horizontal.fill", "支持 USB 有线 / Wi-Fi / Apple AWDL 自动优选，断网秒回纯蓝牙")
+                ("scribble.variable", "灵感白板支持 5 种底图（空白/点阵/横线/黑板、电脑整屏、指定 App 窗口、相册、拍照）与裁剪旋转"),
+                ("number.circle.fill", "升级版共享矢量画板：双向箭头、①②③ 编号图钉、气泡备注、马赛克、高亮聚光框与一键自动粘贴"),
+                ("flashlight.on.fill", "全屏 120Hz 演示激光笔、聚光灯与 10× 实时桌面镜像矢量批注（Mac & Windows 均支持）")
             ]
         ) {
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color.cyan.opacity(0.22), Color.indigo.opacity(0.18)],
+                            colors: [Color.indigo.opacity(0.22), Color.blue.opacity(0.16)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                HStack(spacing: 10) {
+                    miniFeaturePill(icon: "scribble.variable", label: "灵感白板", color: .indigo)
+                    miniFeaturePill(icon: "macwindow.on.rectangle", label: "单窗口抓屏", color: .blue)
+                    miniFeaturePill(icon: "number.circle.fill", label: "编号批注", color: .orange)
+                    miniFeaturePill(icon: "flashlight.on.fill", label: "激光笔", color: .red)
+                }
+                .padding(.horizontal, 12)
+            }
+            .frame(height: 126)
+        }
+    }
+
+    // MARK: - Slide 2: AI Agent Custom Themed Panels & App Auto-Switch
+
+    private var agentCustomPanelsSlide: some View {
+        showcaseCard(
+            badge: "本地 HTTP API · 1:1 视觉预览 · 零云端存储",
+            title: "让 AI Agent 帮你定制专属主题面板",
+            subtitle: "一句话让 Cursor / Copilot / Claude 为你的 iPhone / iPad 生成 IP 主题壁纸、微质感按钮、透明图标与多步宏，并随电脑前台应用自动切换。",
+            accent: .purple,
+            bullets: [
+                ("wand.and.stars", "Mac & Windows 伴侣内置默认关闭的本地网关（127.0.0.1），手机端可一键遥控开关"),
+                ("photo.artframe", "支持主题壁纸、6 种微质感按钮、透明 PNG 图标与 1:1 PNG 视觉预渲染自检"),
+                ("app.badge.checkmark.fill", "应用感知自动切换控制面，配合电脑前台软件瞬切专属布局；删改强制手机授权确认")
+            ]
+        ) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.purple.opacity(0.22), Color.pink.opacity(0.15)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
                 VStack(spacing: 10) {
-                    HStack(spacing: 16) {
-                        metricBadge(value: "120 Hz", label: "触控采样", color: .cyan)
-                        metricBadge(value: "< 2 ms", label: "超低延迟", color: .blue)
-                        metricBadge(value: "无级缩放", label: "原生手势", color: .indigo)
+                    HStack(spacing: 12) {
+                        metricBadge(value: "IP 换肤", label: "壁纸与微质感", color: .purple)
+                        metricBadge(value: "1:1 PNG", label: "Agent 预览", color: .indigo)
+                        metricBadge(value: "应用联动", label: "自动切面板", color: .pink)
+                    }
+                    HStack(spacing: 6) {
+                        Image(systemName: "lock.shield.fill")
+                        Text("配置仅存于本机设备 · 敏感删除强制手机弹窗确认")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .padding(14)
+            }
+            .frame(height: 126)
+        }
+    }
+
+    // MARK: - Slide 3: Mac & Windows Dual-Platform 120Hz Companion & Chinese/Voice Input
+
+    private var smoothTrackpadSlide: some View {
+        showcaseCard(
+            badge: "Mac & Windows 双伴侣 · USB / Wi-Fi / AWDL",
+            title: "120Hz 原生触控与中文语音毫秒直输",
+            subtitle: "突破标准蓝牙 HID 的英文键位与轮询率限制，Mac 与 Windows 伴侣通过端到端加密通道带来原生触控板手感与中文直输。",
+            accent: .cyan,
+            bullets: [
+                ("character.bubble.fill", "直接用 iPhone 中文输入法、Emoji 与语音听写实时打字到 Mac / Windows 光标处"),
+                ("hand.draw.fill", "120Hz 原生惯性滚动、连续双指捏合与飞鼠屏幕边缘校准，支持 USB / Wi-Fi / AWDL 三波优选"),
+                ("person.2.wave.2.fill", "支持 iPhone + iPad 多设备并发会话隔离与密码框安全兜底，断网秒切纯蓝牙零卡键")
+            ]
+        ) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.cyan.opacity(0.22), Color.blue.opacity(0.16)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                VStack(spacing: 10) {
+                    HStack(spacing: 14) {
+                        metricBadge(value: "120 Hz", label: "原生触控", color: .cyan)
+                        metricBadge(value: "中文直输", label: "语音听写", color: .blue)
+                        metricBadge(value: "双端支持", label: "Mac & Win", color: .indigo)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: "cable.connector")
                         Image(systemName: "wifi")
                         Image(systemName: "dot.radiowaves.left.and.right")
-                        Text("USB · Wi-Fi · AWDL 自动无感切换")
+                        Text("TLS 1.3 加密 · 跨版本协议平滑兼容")
                             .font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(.secondary)
                 }
-                .padding(16)
+                .padding(14)
             }
             .frame(height: 126)
         }
     }
 
-    // MARK: - Slide 2: Direct Chinese & Voice Dictation
-
-    private var directChineseTypingSlide: some View {
-        showcaseCard(
-            badge: "告别英文键位限制",
-            title: "中文与语音听写毫秒直输",
-            subtitle: "标准蓝牙键盘受限于 HID 扫描码只能发送英文字母；Pro 伴侣让你直接用手机中文输入法与语音听写打字到电脑。",
-            accent: .blue,
-            bullets: [
-                ("character.bubble.fill", "原生支持拼音、五笔、手写、Emoji 与中文标点直出"),
-                ("mic.badge.plus", "直接调用 iPhone 语音听写，边说边实时输入到电脑文档"),
-                ("lock.shield.fill", "遇电脑密码框自动保护并切换纯蓝牙安全键位")
-            ]
-        ) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.blue.opacity(0.20), Color.purple.opacity(0.16)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Text("你好，直接输入中文与语音 🚀")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground)))
-                    }
-                    HStack(spacing: 8) {
-                        Label("手机输入", systemImage: "iphone")
-                        Image(systemName: "arrow.right")
-                            .foregroundStyle(.blue)
-                        Label("电脑光标实时上屏", systemImage: "laptopcomputer")
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                }
-                .padding(16)
-            }
-            .frame(height: 126)
-        }
-    }
-
-    // MARK: - Slide 3: Full-Duplex Wireless Headset & Mic + Live Activity
+    // MARK: - Slide 4: Full-Duplex Wireless Headset & Mic + Dynamic Island
 
     private var audioBridgeSlide: some View {
         showcaseCard(
-            badge: "Opus 160k · 免驱动听音 · 灵动岛",
-            title: "手机与 AirPods 变身电脑耳麦",
-            subtitle: "无需频繁在电脑和手机间来回切换蓝牙耳机，电脑声音直传手机耳机，手机麦克风反向回传开会语音。",
+            badge: "桌面统一授权 · Opus 160k · 灵动岛",
+            title: "手机与 AirPods 变身电脑无线耳麦",
+            subtitle: "桌面端一键开启「允许手机端接管麦克风与音频输出」，手机按需开关无线听音与无线麦克风，多设备独占防冲突。",
             accent: .teal,
             bullets: [
-                ("headphones", "全双工耳麦桥接 + 免装驱动 Process Tap 听音 + Opus 160kbps 省流抗抖"),
-                ("waveform.circle.fill", "支持自适应抗抖动缓冲、后台保活与灵动岛实时状态指示"),
-                ("mic.slash.fill", "一键麦克风静音，手机端即刻调控电脑听感")
+                ("headphones", "支持 Mac 免驱 Process Tap / 虚拟耳麦驱动，以及 Windows 免驱 WASAPI Loopback 与单应用混音台"),
+                ("waveform.circle.fill", "Opus 48kHz 160kbps 抗抖动与 PCM16 无损双编码，支持后台保活与灵动岛实时状态指示"),
+                ("arrow.counterclockwise.circle.fill", "断线 7 秒自动恢复桌面原默认声卡，关闭桌面总开关立即停流还原，零音频残留")
             ]
         ) {
             ZStack {
@@ -219,7 +253,6 @@ struct ProUpgradeShowcaseSheet: View {
                         )
                     )
                 VStack(spacing: 10) {
-                    // Mini Dynamic Island visual preview
                     HStack(spacing: 10) {
                         Image(systemName: "airpodspro")
                             .foregroundStyle(.green)
@@ -233,7 +266,7 @@ struct ProUpgradeShowcaseSheet: View {
                     .padding(.vertical, 9)
                     .background(Capsule().fill(Color.black.opacity(0.88)))
 
-                    Text("支持灵动岛实时状态指示 · 后台播放不中断")
+                    Text("支持灵动岛实时状态 · 听音与开麦独立按需接管")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
@@ -243,34 +276,34 @@ struct ProUpgradeShowcaseSheet: View {
         }
     }
 
-    // MARK: - Slide 4: Clipboard, Camera OCR, Voice Memo & File Transfer
+    // MARK: - Slide 5: Bidirectional Clipboard, Camera OCR & Menu Bar File Drop
 
     private var clipboardAndMediaSlide: some View {
         showcaseCard(
-            badge: "跨设备演示与生产力套件",
-            title: "激光笔批注 · 应用感知 · 双向传文件",
-            subtitle: "把 iPhone 升级为电脑的演示激光笔、实时桌面矢量批注白板、应用联动副屏与双向隔空传输中心。",
-            accent: .purple,
+            badge: "局域网高速直传 · 零压缩",
+            title: "双向剪贴板 · 拍照 OCR · 拖拽秒传文件",
+            subtitle: "手机拍完照或扫完文档自动贴进电脑输入框，电脑拖文件到顶部菜单栏伴侣图标即可秒传手机收件箱。",
+            accent: .orange,
             bullets: [
-                ("flashlight.on.fill", "全屏演示激光点、可滑调聚光灯与实时桌面 10× 缩放矢量屏幕批注"),
-                ("app.badge.checkmark.fill", "应用感知自动切换控制面板，配合电脑前台窗口瞬切预设"),
-                ("tray.and.arrow.down.fill", "Mac 菜单栏拖文件秒传手机收件箱，支持双向剪贴板、拍照 OCR 与录音")
+                ("doc.on.clipboard.fill", "按需双向手动收发剪贴板文字与高清图片，不后台偷读隐私剪贴板"),
+                ("text.viewfinder", "手机拍照、录像、录音（.m4a）与端侧扫描 OCR 识字直传并自动粘贴到电脑"),
+                ("tray.and.arrow.down.fill", "Mac 菜单栏图标与 Windows 伴侣主窗口支持拖拽文件直传至手机/iPad 收件箱")
             ]
         ) {
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color.purple.opacity(0.20), Color.pink.opacity(0.14)],
+                            colors: [Color.orange.opacity(0.20), Color.pink.opacity(0.14)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
                 HStack(spacing: 10) {
-                    miniFeaturePill(icon: "flashlight.on.fill", label: "激光批注", color: .red)
-                    miniFeaturePill(icon: "app.badge.checkmark.fill", label: "应用感知", color: .blue)
-                    miniFeaturePill(icon: "tray.and.arrow.down.fill", label: "双向传文件", color: .purple)
-                    miniFeaturePill(icon: "text.viewfinder", label: "OCR 识字", color: .indigo)
+                    miniFeaturePill(icon: "doc.on.clipboard.fill", label: "双向剪贴板", color: .blue)
+                    miniFeaturePill(icon: "camera.fill", label: "拍照直贴", color: .orange)
+                    miniFeaturePill(icon: "text.viewfinder", label: "扫描 OCR", color: .indigo)
+                    miniFeaturePill(icon: "tray.and.arrow.down.fill", label: "拖拽快传", color: .purple)
                 }
                 .padding(.horizontal, 12)
             }
@@ -278,7 +311,7 @@ struct ProUpgradeShowcaseSheet: View {
         }
     }
 
-    // MARK: - Slide 5: Open Edition vs Pro Edition Comparison
+    // MARK: - Slide 6: Open Edition vs Pro Edition Comparison
 
     private var comparisonSlide: some View {
         ScrollView {
@@ -295,7 +328,7 @@ struct ProUpgradeShowcaseSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("开源版 vs BT 外设 Pro")
                             .font(.headline.weight(.bold))
-                        Text("开源版永久免费纯蓝牙 · Pro 版解锁伴侣全家桶")
+                        Text("开源版永久免费纯蓝牙 · Pro 版解锁伴侣与 AI 面板全家桶")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -304,21 +337,19 @@ struct ProUpgradeShowcaseSheet: View {
                 VStack(spacing: 0) {
                     comparisonRow("核心功能", open: "BT 外设", pro: "BT 外设 Pro", isHeader: true)
                     Divider()
-                    comparisonRow("纯蓝牙键鼠 / 飞鼠 / 影音演示", open: "✓", pro: "✓")
+                    comparisonRow("纯蓝牙键鼠 / 飞鼠 / 影音演示 / 5 套游戏手柄", open: "✓", pro: "✓")
                     Divider()
-                    comparisonRow("Xbox / Switch / Joy-Con / PSP 手柄", open: "✓", pro: "✓")
+                    comparisonRow("自定义面板 / 子面板 / 跨系统分组 / 深浅色适配", open: "✓", pro: "✓")
                     Divider()
-                    comparisonRow("全组件自定义面板 / Taptic 旋钮 / iPad 适配", open: "✓", pro: "✓")
+                    comparisonRow("灵感白板 + 电脑整屏/单窗口抓取与 16 工具批注", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("120Hz 原生触控板 & 飞鼠边缘校准", open: "—", pro: "★ 专属")
+                    comparisonRow("AI Agent 定制 IP 主题壁纸面板 & 应用自动切换", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("中文输入法 & 语音听写毫秒直输", open: "—", pro: "★ 专属")
+                    comparisonRow("Mac & Win 120Hz 伴侣 / 中文语音直输 / 飞鼠校准", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("演示激光笔 / 聚光灯 & 实时桌面矢量批注", open: "—", pro: "★ 专属")
+                    comparisonRow("120Hz 演示激光笔 / 聚光灯 / 实时桌面屏幕批注", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("应用感知自动切换面板", open: "—", pro: "★ 专属")
-                    Divider()
-                    comparisonRow("无线耳麦（Opus / 免驱动听音）+ 灵动岛", open: "—", pro: "★ 专属")
+                    comparisonRow("全双工无线耳麦（Opus / 免驱听音）+ 灵动岛", open: "—", pro: "★ 专属")
                     Divider()
                     comparisonRow("双向剪贴板 / 拍照 OCR / 菜单栏拖拽传文件", open: "—", pro: "★ 专属")
                 }

@@ -51,13 +51,16 @@ struct ModularPanelSurfaceView: View {
     let activePresetID: String
     var isQuickMenuExpanded: Bool = false
     @Binding var externalCreatePanelTrigger: Bool
+    @Binding var externalEditPanelTrigger: Bool
     var onToggleQuickMenu: () -> Void = {}
+    var onOpenControlCenter: (ControlCenterDestination) -> Void = { _ in }
     let onSelectPreset: (String) -> Void
     let onTriggerFeatureModule: (ModularFeatureModule) -> Void
 
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var hostAliases: HostAliasStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     @StateObject private var motion = AirMouseMotionController()
 
@@ -81,6 +84,9 @@ struct ModularPanelSurfaceView: View {
     @State private var isKeyboardPresented = false
     @State private var isTuningSheetPresented = false
     @State private var isAllActionsDrawerPresented = false
+    @State private var showHostLinkControlSheet = false
+    @State private var activeSubpanelID: UUID?
+    @State private var proShowcaseSlide: ProUpgradeSlide?
 
     @State private var isThreeFingerDragging = false
     @State private var trackpadResetToken = 0
@@ -225,6 +231,15 @@ struct ModularPanelSurfaceView: View {
                 feedbackBannerOverlay(feedbackBanner)
             }
 
+            if let subID = activeSubpanelID,
+               let subPlacement = currentPreset.widget(withID: subID),
+               case .subpanel(let subDef) = subPlacement.item,
+               !isCustomizing {
+                expandedSubpanelOverlay(placement: subPlacement, definition: subDef, preset: currentPreset)
+                    .zIndex(14)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+
             if isKeyboardPresented {
                 FullKeyboardOverlayView(
                     isPresented: $isKeyboardPresented,
@@ -306,6 +321,11 @@ struct ModularPanelSurfaceView: View {
                 guard triggered else { return }
                 externalCreatePanelTrigger = false
                 showNewPanelSheet = true
+            }
+            .onChange(of: externalEditPanelTrigger) { _, triggered in
+                guard triggered else { return }
+                externalEditPanelTrigger = false
+                enterCustomization()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
@@ -475,18 +495,37 @@ struct ModularPanelSurfaceView: View {
                 CreateCustomPanelSheet(
                     currentPreset: currentPreset,
                     canvasSize: lastCanvasSize,
-                    defaultOrientation: .portrait
-                ) { name, orientation, gridDimensions, duplicateCurrent in
+                    defaultOrientation: .portrait,
+                    availableGroups: panelStore.customGroups
+                ) { name, orientation, gridDimensions, duplicateCurrent, groupName, subgroupName, compatibleDeviceTypes in
                     let created = panelStore.createCustomPreset(
                         name: name,
                         duplicating: duplicateCurrent ? currentPreset.id : nil,
                         orientation: orientation,
                         gridDimensions: gridDimensions,
+                        group: groupName,
+                        subgroup: subgroupName,
+                        compatibleDeviceTypes: compatibleDeviceTypes,
                         for: deviceType
                     )
                     pendingEditPresetID = created.id
                     onSelectPreset(created.id)
                 }
+            }
+            .sheet(isPresented: $showHostLinkControlSheet) {
+                HostLinkControlSheet(
+                    onOpenDevices: {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                            onOpenControlCenter(.connections)
+                        }
+                    },
+                    onOpenProShowcase: { slide in
+                        proShowcaseSlide = slide
+                    }
+                )
+            }
+            .sheet(item: $proShowcaseSlide) { slide in
+                ProUpgradeShowcaseSheet(initialSlide: slide)
             }
             .alert("重命名面板", isPresented: $showRenamePanelAlert) {
                 TextField("面板名称", text: $panelNameDraft)
@@ -625,27 +664,27 @@ struct ModularPanelSurfaceView: View {
         let isConnected = controller.hasActiveHost
         return Button {
             HapticFeedback.light()
-            onToggleQuickMenu()
+            onOpenControlCenter(.settings)
         } label: {
             ZStack(alignment: .topTrailing) {
                 Circle()
-                    .fill(isQuickMenuExpanded ? Color.accentColor : Color(uiColor: .secondarySystemGroupedBackground))
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
                     .frame(width: 32, height: 32)
                     .overlay(
                         Circle()
                             .strokeBorder(
-                                isQuickMenuExpanded ? Color.accentColor : Color(uiColor: .separator).opacity(0.32),
+                                colorScheme == .dark ? Color.white.opacity(0.14) : Color(uiColor: .separator).opacity(0.32),
                                 lineWidth: 0.8
                             )
                     )
-                    .shadow(color: .black.opacity(0.06), radius: 2.5, y: 1)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.2 : 0.06), radius: 2.5, y: 1)
                     .overlay {
-                        Image(systemName: isQuickMenuExpanded ? "xmark" : "slider.horizontal.3")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(isQuickMenuExpanded ? .white : .primary)
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(.primary)
                     }
 
-                if !isQuickMenuExpanded && isConnected {
+                if isConnected {
                     Circle()
                         .fill(Color.green)
                         .frame(width: 7, height: 7)
@@ -655,165 +694,51 @@ struct ModularPanelSurfaceView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("打开快捷控制面板")
+        .accessibilityLabel("打开控制中心与设置")
     }
 
     @ViewBuilder
     private var linkStatusPill: some View {
         let bleConnected = controller.hasActiveHost
-        let connectedHosts = controller.connectedHosts.filter(\.isSubscribedToHID)
-        if bleConnected {
-            Menu {
-                Section("已连接主机") {
-                    ForEach(connectedHosts) { host in
-                        let name = hostAliases.displayName(
-                            for: host.id,
-                            fallbackName: controller.suggestedHostName(for: host.id)
-                        )
-                        Button {
-                            HapticFeedback.selection()
-                            controller.focusHost(host.id)
-                        } label: {
-                            if controller.activeHost?.id == host.id {
-                                Label(name, systemImage: "checkmark")
-                            } else {
-                                Text(name)
-                            }
-                        }
-                    }
-                }
-                Divider()
-                Button {
-                    HapticFeedback.selection()
-                    onTriggerFeatureModule(.openDevices)
-                } label: {
-                    Label("设备与连接管理...", systemImage: "antenna.radiowaves.left.and.right")
-                }
-                Button(role: .destructive) {
-                    HapticFeedback.medium()
-                    controller.pauseAllHosts()
-                } label: {
-                    Label("暂停控制", systemImage: "pause.circle")
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 7, height: 7)
-                    Text(connectedHostDisplayName)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 9)
-                .frame(height: 30)
-                .background(
-                    Capsule()
-                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                        .overlay(Capsule().strokeBorder(Color.green.opacity(0.35), lineWidth: 0.8))
-                )
+        let pillColor: Color = bleConnected ? .green : (controller.isDiscoverableForNewHost ? .blue : .orange)
+        Button {
+            HapticFeedback.selection()
+            showHostLinkControlSheet = true
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(pillColor)
+                    .frame(width: 7, height: 7)
+                Text(bleConnected ? connectedHostDisplayName : (controller.isDiscoverableForNewHost ? "等待配对..." : "连接设备"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
             }
-        } else {
-            Button {
-                HapticFeedback.selection()
-                onTriggerFeatureModule(.openDevices)
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(controller.isDiscoverableForNewHost ? Color.blue : Color.orange)
-                        .frame(width: 7, height: 7)
-                    Text(controller.isDiscoverableForNewHost ? "等待配对..." : "连接设备")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(
-                    Capsule()
-                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                        .overlay(
-                            Capsule().strokeBorder(
-                                (controller.isDiscoverableForNewHost ? Color.blue : Color.orange).opacity(0.36),
-                                lineWidth: 0.9
-                            )
-                        )
-                )
-                .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
-            }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(
+                Capsule()
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    .overlay(Capsule().strokeBorder(pillColor.opacity(0.38), lineWidth: 0.85))
+            )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.18 : 0.05), radius: 2.5, y: 1)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("主机与蓝牙连接状态")
     }
 
     private var presetSwitcherPill: some View {
-        Menu {
-            Section("切换面板（\(deviceType.shortName)）") {
-                ForEach(allPresets) { preset in
-                    Button {
-                        HapticFeedback.selection()
-                        onSelectPreset(preset.id)
-                    } label: {
-                        let labelTitle: String = {
-                            if !preset.isBuiltIn {
-                                return "\(preset.name)（\(preset.effectiveOrientationLock.title)）"
-                            }
-                            return preset.name
-                        }()
-                        if preset.id == currentPreset.id {
-                            Label(labelTitle, systemImage: "checkmark")
-                        } else {
-                            Label(labelTitle, systemImage: preset.systemImage)
-                        }
-                    }
-                }
-            }
-
-            Divider()
-
-            Button {
-                showNewPanelSheet = true
-            } label: {
-                Label("新建自定义面板...", systemImage: "plus.rectangle.on.rectangle")
-            }
-
-            Button {
-                enterCustomization()
-            } label: {
-                Label("编辑当前面板组件", systemImage: "slider.horizontal.2.square.on.square")
-            }
-
-            if !currentPreset.isBuiltIn {
-                Divider()
-
-                Button {
-                    panelNameDraft = currentPreset.name
-                    showRenamePanelAlert = true
-                } label: {
-                    Label("重命名「\(currentPreset.name)」", systemImage: "pencil")
-                }
-
-                Button(role: .destructive) {
-                    showDeletePanelAlert = true
-                } label: {
-                    Label("删除「\(currentPreset.name)」", systemImage: "trash")
-                }
-            } else {
-                Divider()
-
-                Button(role: .destructive) {
-                    showResetBuiltInAlert = true
-                } label: {
-                    Label("恢复「\(currentPreset.name)」出厂默认", systemImage: "arrow.counterclockwise")
-                }
-            }
+        Button {
+            HapticFeedback.selection()
+            onOpenControlCenter(.panels)
         } label: {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: currentPreset.systemImage)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
                 Text(currentPreset.name)
                     .font(.caption2.weight(.semibold))
                     .lineLimit(1)
@@ -826,11 +751,18 @@ struct ModularPanelSurfaceView: View {
             .background(
                 Capsule()
                     .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.28), lineWidth: 0.8))
+                    .overlay(
+                        Capsule().strokeBorder(
+                            colorScheme == .dark ? Color.white.opacity(0.14) : Color(uiColor: .separator).opacity(0.28),
+                            lineWidth: 0.8
+                        )
+                    )
             )
-            .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.18 : 0.05), radius: 2.5, y: 1)
             .foregroundStyle(.primary)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("当前面板：\(currentPreset.name)，点击打开面板库")
     }
 
     private var presetManageMenu: some View {
@@ -1223,6 +1155,24 @@ struct ModularPanelSurfaceView: View {
         case .presenter(let action):
             livePresenterWidget(action, placement: placement, isLarge: isLarge)
 
+        case .subpanel(let def):
+            CustomizableShortcutChip(
+                title: def.title,
+                icon: "square.grid.2x2.fill",
+                isLargeTile: isLarge,
+                prefersVerticalStack: stackVertically,
+                isActive: activeSubpanelID == placement.id,
+                onTap: {
+                    HapticFeedback.selection()
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
+                        activeSubpanelID = (activeSubpanelID == placement.id) ? nil : placement.id
+                    }
+                },
+                onLongPressCustomize: {
+                    enterCustomization()
+                }
+            )
+
         case .gamepad(let console):
             // Full-screen console components render directly via GamepadSurfaceView when not editing.
             VStack(spacing: 8) {
@@ -1290,6 +1240,114 @@ struct ModularPanelSurfaceView: View {
                         enterCustomization()
                     }
                 )
+            }
+        }
+    }
+
+    // MARK: - Expanded Subpanel Overlay (Depth-1 Pure-BLE Subpanel)
+
+    @ViewBuilder
+    private func expandedSubpanelOverlay(
+        placement: ModularWidgetPlacement,
+        definition: ModularSubpanelDefinition,
+        preset: ModularPanelPreset
+    ) -> some View {
+        let isDark = (colorScheme == .dark)
+        GeometryReader { outerGeo in
+            let cols = max(2, definition.gridColumns)
+            let rows = max(2, definition.gridRows)
+            let isWideCanvas = outerGeo.size.width >= 600
+            let maxCardW = min(
+                outerGeo.size.width - 28,
+                isWideCanvas ? (cols >= 6 ? 760 : 680) : outerGeo.size.width - 24
+            )
+            let maxCardH = min(outerGeo.size.height - 64, outerGeo.size.height * 0.82)
+            let innerPad: CGFloat = 14
+            let gap: CGFloat = 8
+            let headerH: CGFloat = 46
+            let availableW = max(120, maxCardW - innerPad * 2)
+            let cellW = (availableW - gap * CGFloat(cols - 1)) / CGFloat(cols)
+            let idealCellH = min(
+                max(cellW * (cols >= 7 ? 1.05 : 0.96), isWideCanvas ? 72 : 58),
+                isWideCanvas ? 104 : 82
+            )
+            let desiredGridH = idealCellH * CGFloat(rows) + gap * CGFloat(rows - 1)
+            let gridH = min(max(150, desiredGridH), max(150, maxCardH - headerH - innerPad * 2))
+
+            ZStack {
+                Color.black.opacity(isDark ? 0.56 : 0.36)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        HapticFeedback.light()
+                        withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
+                            activeSubpanelID = nil
+                        }
+                    }
+
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.indigo)
+                        Text(definition.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text("\(cols)×\(rows)")
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.indigo.opacity(0.16)))
+                            .foregroundStyle(.indigo)
+
+                        Spacer(minLength: 6)
+
+                        Button {
+                            HapticFeedback.light()
+                            withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
+                                activeSubpanelID = nil
+                            }
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .frame(height: headerH)
+                    .padding(.horizontal, innerPad)
+
+                    Divider()
+
+                    GeometryReader { gridGeo in
+                        let stepW = (gridGeo.size.width - gap * CGFloat(cols - 1)) / CGFloat(cols)
+                        let stepH = (gridGeo.size.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
+                        ZStack(alignment: .topLeading) {
+                            ForEach(definition.widgets) { child in
+                                let w = max(24, stepW * CGFloat(child.colSpan) + gap * CGFloat(max(0, child.colSpan - 1)))
+                                let h = max(24, stepH * CGFloat(child.rowSpan) + gap * CGFloat(max(0, child.rowSpan - 1)))
+                                let x = CGFloat(child.col) * (stepW + gap)
+                                let y = CGFloat(child.row) * (stepH + gap)
+                                liveWidgetView(placement: child, preset: preset, pixelWidth: w, pixelHeight: h)
+                                    .frame(width: w, height: h)
+                                    .offset(x: x, y: y)
+                            }
+                        }
+                    }
+                    .frame(height: gridH)
+                    .padding(innerPad)
+                }
+                .frame(width: maxCardW)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(.regularMaterial)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.indigo.opacity(isDark ? 0.42 : 0.24), lineWidth: 1.2)
+                )
+                .shadow(color: .black.opacity(isDark ? 0.52 : 0.22), radius: 24, y: 12)
             }
         }
     }
@@ -2130,7 +2188,7 @@ struct ModularPanelSurfaceView: View {
         switch motion.status {
         case .recenteredFlash: return .green.opacity(0.85)
         case .settlingShake, .shakeSuppressed: return .purple.opacity(0.8)
-        default: return .white.opacity(0.14)
+        default: return colorScheme == .dark ? .white.opacity(0.14) : Color(uiColor: .separator).opacity(0.5)
         }
     }
 
@@ -2156,7 +2214,7 @@ struct ModularPanelSurfaceView: View {
         switch motion.status {
         case .recenteredFlash: return .green
         case .settlingShake, .shakeSuppressed: return .purple
-        default: return .white.opacity(0.75)
+        default: return colorScheme == .dark ? .white.opacity(0.75) : .secondary
         }
     }
 }
@@ -2918,11 +2976,11 @@ private struct ModularAllActionsDrawer: View {
             if includes(.featureModules, in: page) && normalizedQuery.isEmpty {
                 drawerSectionHeader("BT 外设 Pro 伴侣超能力", icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
                 LazyVGrid(columns: wideGridColumns, spacing: 8) {
+                    proDrawerHookTile(title: "灵感白板", subtitle: "单窗口抓屏 · 批注", icon: "scribble.variable", slide: .whiteboardAndOverlay)
+                    proDrawerHookTile(title: "AI 主题面板", subtitle: "Agent 自动定制", icon: "wand.and.stars", slide: .agentCustomPanels)
+                    proDrawerHookTile(title: "120Hz 伴侣", subtitle: "中文直输 · 触控", icon: "hand.draw.fill", slide: .smoothTrackpad)
                     proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
-                    proDrawerHookTile(title: "双向剪贴板", subtitle: "手机 ⇄ 电脑", icon: "arrow.up.doc.fill", slide: .clipboardAndMedia)
-                    proDrawerHookTile(title: "拍照 OCR", subtitle: "直贴与提字", icon: "text.viewfinder", slide: .clipboardAndMedia)
-                    proDrawerHookTile(title: "中文直输", subtitle: "拼音 / 语音听写", icon: "character.bubble.fill", slide: .directChineseTyping)
-                    proDrawerHookTile(title: "120Hz 触控", subtitle: "原生惯性缩放", icon: "hand.draw.fill", slide: .smoothTrackpad)
+                    proDrawerHookTile(title: "拖拽传文件", subtitle: "剪贴板 · 拍照 OCR", icon: "tray.and.arrow.down.fill", slide: .clipboardAndMedia)
                     proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
                 }
             }
@@ -3401,26 +3459,99 @@ private struct DrawerGamepadHoldTile: View {
     }
 }
 
-private struct CreateCustomPanelSheet: View {
+private enum OpenCustomPanelCompatibilityOption: String, CaseIterable, Identifiable {
+    case universal
+    case macOnly
+    case windowsOnly
+    case ipadOnly
+    case androidOnly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .universal: return "全平台通用"
+        case .macOnly: return "Mac 专用"
+        case .windowsOnly: return "Windows 专用"
+        case .ipadOnly: return "iPad 专用"
+        case .androidOnly: return "Android 专用"
+        }
+    }
+
+    var deviceTypes: [HostDeviceType]? {
+        switch self {
+        case .universal: return nil
+        case .macOnly: return [.macOS]
+        case .windowsOnly: return [.windows]
+        case .ipadOnly: return [.iPadOS]
+        case .androidOnly: return [.androidTablet, .androidTV]
+        }
+    }
+}
+
+struct CreateCustomPanelSheet: View {
     let currentPreset: ModularPanelPreset
     let canvasSize: CGSize
-    let onCreate: (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool) -> Void
+    let availableGroups: [ModularPanelGroup]
+    let onCreate: (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool, String, String?, [HostDeviceType]?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String = ""
     @State private var orientation: ModularPanelOrientation
     @State private var duplicateCurrent: Bool = false
+    @State private var selectedGroup: String
+    @State private var customGroupDraft: String = ""
+    @State private var subgroupDraft: String
+    @State private var compatibilityOption: OpenCustomPanelCompatibilityOption = .universal
+
+    private static let createNewGroupTag = "__create_new_group__"
 
     init(
         currentPreset: ModularPanelPreset,
         canvasSize: CGSize,
         defaultOrientation: ModularPanelOrientation,
-        onCreate: @escaping (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool) -> Void
+        availableGroups: [ModularPanelGroup] = [],
+        initialGroup: String? = nil,
+        initialSubgroup: String? = nil,
+        onCreate: @escaping (String, ModularPanelOrientation, ModularPanelGridDimensions, Bool, String, String?, [HostDeviceType]?) -> Void
     ) {
         self.currentPreset = currentPreset
         self.canvasSize = canvasSize
+        self.availableGroups = availableGroups
         self.onCreate = onCreate
         _orientation = State(initialValue: defaultOrientation)
+        let resolvedInitial = (initialGroup?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+            (!$0.isEmpty && !ModularPanelPreset.reservedGroupNames.contains($0)) ? $0 : nil
+        } ?? ModularPanelPreset.defaultCustomGroup
+        _selectedGroup = State(initialValue: resolvedInitial)
+        _subgroupDraft = State(initialValue: initialSubgroup ?? "")
+    }
+
+    private var groupPickerOptions: [String] {
+        var list = [ModularPanelPreset.defaultCustomGroup]
+        for g in availableGroups where g.name != ModularPanelPreset.defaultCustomGroup && !list.contains(g.name) {
+            list.append(g.name)
+        }
+        if selectedGroup != Self.createNewGroupTag && !list.contains(selectedGroup) {
+            list.append(selectedGroup)
+        }
+        return list
+    }
+
+    private var resolvedFinalGroup: String {
+        if selectedGroup == Self.createNewGroupTag {
+            let trimmed = customGroupDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty && !ModularPanelPreset.reservedGroupNames.contains(trimmed) {
+                return trimmed
+            }
+            return ModularPanelPreset.defaultCustomGroup
+        }
+        return selectedGroup
+    }
+
+    private var resolvedFinalSubgroup: String? {
+        let trimmed = subgroupDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     private var forcesLandscape: Bool {
@@ -3432,14 +3563,12 @@ private struct CreateCustomPanelSheet: View {
     }
 
     private var adaptiveDimensions: ModularPanelGridDimensions {
-        // Prefer actual measured canvas size, falling back to current window bounds when opened from a gamepad shell.
         let refSize: CGSize = {
             if canvasSize.width > 100 && canvasSize.height > 100 {
                 return canvasSize
             }
             if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                 let bounds = scene.screen.bounds.size
-                // Approximate usable canvas after safe areas and 34pt top bar.
                 return CGSize(width: max(200, bounds.width - 20), height: max(200, bounds.height - 96))
             }
             return .zero
@@ -3457,6 +3586,31 @@ private struct CreateCustomPanelSheet: View {
                 Section("面板名称") {
                     TextField("例如：剪辑工作台、PPT 遥控", text: $name)
                         .submitLabel(.done)
+                }
+
+                Section("所属两层分组") {
+                    Picker("一级分组", selection: $selectedGroup) {
+                        ForEach(groupPickerOptions, id: \.self) { groupName in
+                            Text(groupName).tag(groupName)
+                        }
+                        Text("＋ 新建分组…").tag(Self.createNewGroupTag)
+                    }
+                    if selectedGroup == Self.createNewGroupTag {
+                        TextField("输入新分组名称", text: $customGroupDraft)
+                    }
+                    TextField("二级小组（可选）", text: $subgroupDraft)
+                }
+
+                Section {
+                    Picker("适用系统", selection: $compatibilityOption) {
+                        ForEach(OpenCustomPanelCompatibilityOption.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                } header: {
+                    Text("跨系统适用标记")
+                } footer: {
+                    Text("默认跨 Mac / Windows / iPad / Android 全平台通用，快捷键自动转换；若包含单系统专属快捷键可标记专用。")
                 }
 
                 Section {
@@ -3507,7 +3661,7 @@ private struct CreateCustomPanelSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("创建") {
                         HapticFeedback.medium()
-                        onCreate(name, effectiveOrientation, adaptiveDimensions, duplicateCurrent)
+                        onCreate(name, effectiveOrientation, adaptiveDimensions, duplicateCurrent, resolvedFinalGroup, resolvedFinalSubgroup, compatibilityOption.deviceTypes)
                         dismiss()
                     }
                     .fontWeight(.semibold)

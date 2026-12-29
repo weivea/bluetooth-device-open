@@ -509,7 +509,7 @@ public extension ModularPanelItem {
             return shortcutAction.holdAction(for: deviceType)
         case .presenter(let presenterAction):
             return presenterAction.holdAction(for: deviceType)
-        case .interactive, .module, .gamepad:
+        case .interactive, .module, .gamepad, .subpanel:
             return nil
         }
     }

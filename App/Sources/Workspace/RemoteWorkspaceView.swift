@@ -14,6 +14,7 @@ struct RemoteWorkspaceView: View {
     @StateObject private var panelStore = ModularPanelStore()
     @State private var isMenuExpanded = false
     @State private var triggerCreateCustomPanel = false
+    @State private var triggerEditActivePanel = false
     @State private var presentedSheet: ControlCenterDestination?
 
     private var activeSurfaceBinding: Binding<ControlSurfaceKind> {
@@ -111,8 +112,20 @@ struct RemoteWorkspaceView: View {
             }
         )
         .sheet(item: $presentedSheet) { destination in
-            ControlCenterSheet(initialSection: destination)
-                .environmentObject(panelStore)
+            ControlCenterSheet(
+                initialSection: destination,
+                activePresetID: activeModularPresetID,
+                onSelectPreset: { presetID in
+                    selectModularPreset(presetID)
+                },
+                onCreateCustomPanel: {
+                    triggerCreateCustomPanel = true
+                },
+                onEditActivePanel: {
+                    triggerEditActivePanel = true
+                }
+            )
+            .environmentObject(panelStore)
         }
         .onAppear {
             syncResolvedBLEProfile()
@@ -180,10 +193,14 @@ struct RemoteWorkspaceView: View {
             activePresetID: activeModularPresetID,
             isQuickMenuExpanded: isMenuExpanded,
             externalCreatePanelTrigger: $triggerCreateCustomPanel,
+            externalEditPanelTrigger: $triggerEditActivePanel,
             onToggleQuickMenu: {
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
                     isMenuExpanded.toggle()
                 }
+            },
+            onOpenControlCenter: { destination in
+                presentedSheet = destination
             },
             onSelectPreset: { presetID in
                 selectModularPreset(presetID)

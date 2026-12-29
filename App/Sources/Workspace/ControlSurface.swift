@@ -140,6 +140,7 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
 
 enum ControlCenterDestination: String, Identifiable {
     case connections
+    case panels
     case settings
 
     var id: String { rawValue }

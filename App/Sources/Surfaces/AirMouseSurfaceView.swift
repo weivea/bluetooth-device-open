@@ -821,11 +821,13 @@ struct AirMouseSurfaceView: View {
         }
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var radarBorderColor: Color {
         switch motion.status {
         case .recenteredFlash: return .green.opacity(0.85)
         case .settlingShake, .shakeSuppressed: return .purple.opacity(0.8)
-        default: return .white.opacity(0.14)
+        default: return colorScheme == .dark ? .white.opacity(0.14) : Color(uiColor: .separator).opacity(0.55)
         }
     }
 
@@ -854,7 +856,7 @@ struct AirMouseSurfaceView: View {
         switch motion.status {
         case .recenteredFlash: return .green
         case .settlingShake, .shakeSuppressed: return .purple
-        default: return .white.opacity(0.78)
+        default: return colorScheme == .dark ? .white.opacity(0.78) : .secondary
         }
     }
 
@@ -869,6 +871,7 @@ struct AirMouseSurfaceView: View {
 // MARK: - Isolated High-Frequency Radar + 4-Direction Single-Finger Swipe Pad
 
 struct AirMouseRadarCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var telemetry: AirMouseTelemetry
     let trackingMode: AirMouseTrackingMode
     let horizontalFOV: Double
@@ -897,14 +900,20 @@ struct AirMouseRadarCard: View {
             let dotX = max(14, min(w - 14, telemetry.previewPoint.x * w))
             let dotY = max(14, min(h - 14, telemetry.previewPoint.y * h))
 
+            let isDark = (colorScheme == .dark)
             ZStack {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [
-                                Color(red: 0.08, green: 0.11, blue: 0.16),
-                                Color(red: 0.05, green: 0.07, blue: 0.11)
-                            ],
+                            colors: isDark
+                                ? [
+                                    Color(red: 0.08, green: 0.11, blue: 0.16),
+                                    Color(red: 0.05, green: 0.07, blue: 0.11)
+                                ]
+                                : [
+                                    Color(uiColor: .secondarySystemGroupedBackground),
+                                    Color(uiColor: .tertiarySystemGroupedBackground)
+                                ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -915,7 +924,7 @@ struct AirMouseRadarCard: View {
                     )
 
                 Canvas { context, size in
-                    let gridColor = Color.white.opacity(0.08)
+                    let gridColor = isDark ? Color.white.opacity(0.08) : Color.blue.opacity(0.11)
                     for step in 1..<4 {
                         let x = size.width * CGFloat(step) / 4.0
                         let y = size.height * CGFloat(step) / 4.0
@@ -932,7 +941,11 @@ struct AirMouseRadarCard: View {
 
                     let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
                     let ringRect = CGRect(x: center.x - 14, y: center.y - 14, width: 28, height: 28)
-                    context.stroke(Path(ellipseIn: ringRect), with: .color(.white.opacity(0.18)), lineWidth: 1)
+                    context.stroke(
+                        Path(ellipseIn: ringRect),
+                        with: .color(isDark ? .white.opacity(0.18) : Color.blue.opacity(0.24)),
+                        lineWidth: 1
+                    )
                 }
                 .allowsHitTesting(false)
 
@@ -987,17 +1000,17 @@ struct AirMouseRadarCard: View {
                                 systemImage: trackingMode == .absoluteRaycast ? "scope" : "arrow.up.and.down.and.arrow.left.and.right"
                             )
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.82))
+                            .foregroundStyle(isDark ? .white.opacity(0.84) : .primary)
                         }
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Capsule().fill(.white.opacity(0.08)))
+                        .background(Capsule().fill(isDark ? Color.white.opacity(0.08) : Color.primary.opacity(0.07)))
 
                         Spacer()
 
                         Text(String(format: "Y %+.0f°  P %+.0f°", telemetry.yawDegrees, telemetry.pitchDegrees))
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.60))
+                            .foregroundStyle(isDark ? .white.opacity(0.62) : .secondary)
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 10)
@@ -1071,7 +1084,7 @@ struct AirMouseRadarCard: View {
                     .font(.system(size: 9, weight: .semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(isFlashed ? Color.cyan : Color.white.opacity(0.32))
+            .foregroundStyle(isFlashed ? Color.cyan : (colorScheme == .dark ? Color.white.opacity(0.32) : Color.secondary.opacity(0.68)))
             .scaleEffect(isFlashed ? 1.15 : 1.0)
             .allowsHitTesting(false)
         }

@@ -92,7 +92,7 @@ struct ComboShortcutBarTests {
 
         let allModularItems = ModularComponentCategory.allCases.flatMap { ModularComponentCatalog.items(in: $0) }
         #expect(Set(allModularItems).count == allModularItems.count)
-        for module in ModularFeatureModule.allCases {
+        for module in ModularFeatureModule.allCases where module != .quickShortcutsMenu {
             #expect(allModularItems.contains(.module(module)))
         }
         for shortcut in ComboShortcutAction.allCases {
@@ -300,7 +300,7 @@ struct ComboShortcutBarTests {
             #expect(combo.hasTrackpadWidget)
             #expect(comboLand.hasTrackpadWidget && comboLand.effectiveOrientationLock == .landscape)
             #expect(comboLand.gridColumns == 12 && comboLand.gridRows == 5)
-            #expect(combo.widgets.contains { $0.item == .module(.fullKeyboard) && $0.colSpan >= 3 })
+            #expect(combo.widgets.contains { $0.item == .module(.fullKeyboard) && $0.colSpan >= 2 })
             #expect(!combo.emptyCells().isEmpty)
             #expect(!combo.requiresAirMouseSensor && !combo.requiresGamepadCapability && !combo.requiresLandscapeOnly)
             #expect(air.requiresAirMouseSensor && !air.hasTrackpadWidget && !air.requiresGamepadCapability)
@@ -337,12 +337,12 @@ struct ComboShortcutBarTests {
             }
         }
 
-        // Pure-BLE edition exposes only BLE-capable modules in customModules catalog.
-        #expect(ModularComponentCatalog.items(in: .customModules) == [
-            .module(.fullKeyboard),
-            .module(.quickShortcutsMenu),
-            .module(.openDevices)
-        ])
+        // Pure-BLE edition exposes subpanels and BLE-capable modules in customModules catalog.
+        let moduleItems = ModularComponentCatalog.items(in: .customModules)
+        #expect(moduleItems.contains { $0.isSubpanel })
+        #expect(moduleItems.contains(.module(.fullKeyboard)))
+        #expect(moduleItems.contains(.module(.openDevices)))
+        #expect(!moduleItems.contains(.module(.quickShortcutsMenu)))
 
         // 2. Trackpad enforces min 3×2 size while expanding/shrinking cleanly on the 5×12 grid.
         var combo = store.preset(id: ModularPanelPreset.comboBuiltInID, for: .macOS)
@@ -632,7 +632,7 @@ struct ComboShortcutBarTests {
         // Simulate pre-v2 install (no builtInRev stored -> 0 < 2)
         let store = ModularPanelStore(defaults: defaults)
         let migrated = store.presets(for: .macOS)
-        #expect(migrated.first(where: { $0.id == ModularPanelPreset.comboBuiltInID })?.widgets.first?.rowSpan == 6)
+        #expect(migrated.first(where: { $0.id == ModularPanelPreset.comboBuiltInID })?.widgets.first?.rowSpan == 7)
         #expect(migrated.contains(where: { $0.id == ModularPanelPreset.androidTVBuiltInID }))
         #expect(migrated.contains(where: { $0.id == ModularPanelPreset.iPadBuiltInID }))
         #expect(migrated.contains(where: { $0.id == ModularPanelPreset.androidTabletBuiltInID }))

@@ -388,6 +388,7 @@ struct PhysicalKeyboardView: View {
 // MARK: - Tactile Keycap Views (Multi-Touch Press-Down / Release-Up)
 
 private struct PhysicalKeyCap: View {
+    @Environment(\.colorScheme) private var colorScheme
     enum Style {
         case standard
         case utility
@@ -454,9 +455,9 @@ private struct PhysicalKeyCap: View {
         }
         switch style {
         case .standard:
-            return Color(uiColor: .secondarySystemBackground)
+            return colorScheme == .dark ? Color(white: 0.26) : Color(uiColor: .secondarySystemGroupedBackground)
         case .utility:
-            return Color(uiColor: .tertiarySystemBackground)
+            return colorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .tertiarySystemFill)
         case .accent:
             return Color.accentColor
         }
@@ -476,12 +477,13 @@ private struct PhysicalKeyCap: View {
         case .accent:
             return Color.white.opacity(0.2)
         default:
-            return Color(uiColor: .separator).opacity(0.42)
+            return colorScheme == .dark ? Color.white.opacity(0.11) : Color(uiColor: .separator).opacity(0.42)
         }
     }
 }
 
 private struct PhysicalHoldAccentKeyCap: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let isHeld: Bool
     let keyWidth: CGFloat
@@ -493,12 +495,18 @@ private struct PhysicalHoldAccentKeyCap: View {
             let isActive = isPressed || isHeld
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isActive ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
+                    .fill(
+                        isActive
+                            ? Color.accentColor
+                            : (colorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .tertiarySystemFill))
+                    )
                     .shadow(color: .black.opacity(isActive ? 0.04 : 0.16), radius: isActive ? 0.5 : 1.5, x: 0, y: isActive ? 0.5 : 1.5)
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(
-                                isActive ? Color.white.opacity(0.2) : Color(uiColor: .separator).opacity(0.42),
+                                isActive
+                                    ? Color.white.opacity(0.2)
+                                    : (colorScheme == .dark ? Color.white.opacity(0.11) : Color(uiColor: .separator).opacity(0.42)),
                                 lineWidth: 0.6
                             )
                     )
@@ -521,6 +529,7 @@ private struct PhysicalHoldAccentKeyCap: View {
 }
 
 private struct PhysicalCapsLockKeyCap: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let isLEDActive: Bool
     let keyWidth: CGFloat
@@ -534,7 +543,12 @@ private struct PhysicalCapsLockKeyCap: View {
                     .shadow(color: .black.opacity(isPressed ? 0.04 : 0.16), radius: isPressed ? 0.5 : 1.5, x: 0, y: isPressed ? 0.5 : 1.5)
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(isLEDActive ? Color.green.opacity(0.75) : Color(uiColor: .separator).opacity(0.42), lineWidth: isLEDActive ? 1.2 : 0.6)
+                            .strokeBorder(
+                                isLEDActive
+                                    ? Color.green.opacity(0.75)
+                                    : (colorScheme == .dark ? Color.white.opacity(0.11) : Color(uiColor: .separator).opacity(0.42)),
+                                lineWidth: isLEDActive ? 1.2 : 0.6
+                            )
                     )
 
                 // Green Caps Lock LED indicator in top-left corner, matching a real MacBook Caps key
@@ -568,6 +582,6 @@ private struct PhysicalCapsLockKeyCap: View {
     private func backgroundColor(isPressed: Bool) -> Color {
         if isPressed { return Color.accentColor.opacity(0.35) }
         if isLEDActive { return Color.accentColor }
-        return Color(uiColor: .tertiarySystemBackground)
+        return colorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .tertiarySystemFill)
     }
 }

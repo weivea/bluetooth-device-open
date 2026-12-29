@@ -1,59 +1,90 @@
 import BLEHIDOpenCore
+import CoreBluetooth
 import SwiftUI
 import UIKit
 
+/// Rounded color-coded icon badge shared by Settings categories and iPad Control Center sidebar.
+struct SettingsCategoryIconBadge: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(color.opacity(0.16))
+                .frame(width: 30, height: 30)
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(color)
+        }
+    }
+}
+
+/// Root Settings view mirroring Pro's clean 1-screen Quick Feel Hero + 3 color-coded hardware engine subpages
+/// + unified General & Diagnostics hub (strictly pure-BLE, zero Companion / Agent clutter).
 struct SettingsView: View {
     var embeddedInSheet: Bool = false
+    var onOpenProShowcase: ((ProUpgradeSlide) -> Void)? = nil
 
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var panelStore: ModularPanelStore
 
-    @State private var showResetAllBuiltInAlert = false
-    @State private var didResetAllBuiltInNotice = false
-
-    @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
-    @AppStorage(AppSettingsKey.fabDockEdge) private var fabDockEdge = AppSettingsDefault.fabDockEdge
-    @AppStorage(AppSettingsKey.fabEdgeFraction) private var fabEdgeFraction = AppSettingsDefault.fabEdgeFraction
     @AppStorage(AppSettingsKey.cursorSensitivity) private var cursorSensitivity = AppSettingsDefault.cursorSensitivity
-    @AppStorage(AppSettingsKey.scrollSensitivity) private var scrollSensitivity = AppSettingsDefault.scrollSensitivity
     @AppStorage(AppSettingsKey.naturalScrolling) private var naturalScrolling = AppSettingsDefault.naturalScrolling
-    @AppStorage(AppSettingsKey.threeFingerDragEnabled) private var threeFingerDragEnabled = AppSettingsDefault.threeFingerDragEnabled
-    @AppStorage(AppSettingsKey.fourFingerGesturesEnabled) private var fourFingerGesturesEnabled = AppSettingsDefault.fourFingerGesturesEnabled
-    @AppStorage(AppSettingsKey.pinchToZoomEnabled) private var pinchToZoomEnabled = AppSettingsDefault.pinchToZoomEnabled
-    @AppStorage(AppSettingsKey.keyboardInputStyle) private var keyboardInputStyleRaw = AppSettingsDefault.keyboardInputStyle
-    @AppStorage(AppSettingsKey.shortcutPlatform) private var shortcutPlatformRaw = AppSettingsDefault.shortcutPlatform
     @AppStorage(AppSettingsKey.hapticsEnabled) private var hapticsEnabled = AppSettingsDefault.hapticsEnabled
-    @AppStorage(AppSettingsKey.gamepadMotionMode) private var gamepadMotionModeRaw = AppSettingsDefault.gamepadMotionMode
-    @AppStorage(AppSettingsKey.gamepadMotionSensitivity) private var gamepadMotionSensitivity = AppSettingsDefault.gamepadMotionSensitivity
-    @AppStorage(AppSettingsKey.gamepadGyroOnlyWhenAiming) private var gamepadGyroOnlyWhenAiming = AppSettingsDefault.gamepadGyroOnlyWhenAiming
-    @AppStorage(AppSettingsKey.gamepadRumbleEnabled) private var gamepadRumbleEnabled = AppSettingsDefault.gamepadRumbleEnabled
+    @AppStorage(AppSettingsKey.threeFingerDragEnabled) private var threeFingerDragEnabled = AppSettingsDefault.threeFingerDragEnabled
+    @AppStorage(AppSettingsKey.keyboardInputStyle) private var keyboardInputStyleRaw = AppSettingsDefault.keyboardInputStyle
     @AppStorage(AppSettingsKey.airMouseMode) private var airMouseModeRaw = AppSettingsDefault.airMouseMode
-    @AppStorage(AppSettingsKey.airMouseHorizontalFOV) private var airMouseHorizontalFOV = AppSettingsDefault.airMouseHorizontalFOV
-    @AppStorage(AppSettingsKey.airMouseRelativeSensitivity) private var airMouseRelativeSensitivity = AppSettingsDefault.airMouseRelativeSensitivity
-    @AppStorage(AppSettingsKey.airMouseSmoothing) private var airMouseSmoothing = AppSettingsDefault.airMouseSmoothing
     @AppStorage(AppSettingsKey.airMouseShakeRecenter) private var airMouseShakeRecenter = AppSettingsDefault.airMouseShakeRecenter
-    @AppStorage(AppSettingsKey.airMouseHoldToAim) private var airMouseHoldToAim = AppSettingsDefault.airMouseHoldToAim
-    @State private var showProShowcase = false
+    @AppStorage(AppSettingsKey.gamepadMotionMode) private var gamepadMotionModeRaw = AppSettingsDefault.gamepadMotionMode
+    @AppStorage(AppSettingsKey.gamepadRumbleEnabled) private var gamepadRumbleEnabled = AppSettingsDefault.gamepadRumbleEnabled
+
+    @State private var localProSlide: ProUpgradeSlide?
+
+    private var trackpadSummary: String {
+        let kbStyle = KeyboardInputStyle(rawValue: keyboardInputStyleRaw)?.title ?? "实体键盘"
+        return "\(threeFingerDragEnabled ? "三指拖放开" : "三指拖放关") · \(kbStyle)"
+    }
+
+    private var airMouseSummary: String {
+        let mode = AirMouseTrackingMode(rawValue: airMouseModeRaw)?.shortTitle ?? "绝对指向"
+        return "\(mode) · \(airMouseShakeRecenter ? "晃动回中开" : "晃动回中关")"
+    }
+
+    private var gamepadSummary: String {
+        let motion = GamepadMotionMode(rawValue: gamepadMotionModeRaw)?.shortLabel ?? "体感关"
+        return "\(motion) · \(gamepadRumbleEnabled ? "双马达震动开" : "震动关")"
+    }
+
+    private var healthIsOK: Bool {
+        controller.bluetoothState == .poweredOn
+    }
 
     var body: some View {
         if embeddedInSheet {
-            settingsForm
+            settingsList
         } else {
             NavigationStack {
-                settingsForm
+                settingsList
                     .navigationTitle("设置")
             }
         }
     }
 
-    private var settingsForm: some View {
+    private var settingsList: some View {
         let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
         let champagne = Color(red: 0.95, green: 0.83, blue: 0.56)
-        return Form {
+
+        return List {
+            // 0. Refreshed Pro Discovery Hero
             Section {
                 Button {
                     HapticFeedback.selection()
-                    showProShowcase = true
+                    if let onOpenProShowcase {
+                        onOpenProShowcase(.whiteboardAndOverlay)
+                    } else {
+                        localProSlide = .whiteboardAndOverlay
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         ZStack {
@@ -69,7 +100,7 @@ struct SettingsView: View {
                             Text("探索 BT 外设 Pro")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.primary)
-                            Text("解锁 120Hz 原生触控、中文语音直输、无线耳麦与剪贴板/OCR")
+                            Text("灵感白板、AI Agent 主题面板、Mac/Win 120Hz 伴侣与无线耳麦")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
@@ -89,7 +120,144 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
             }
 
-            Section("鼠标与触控板") {
+            // 1. Quick Feel Hero (Top 3 daily controls right on Screen 1)
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label("光标移动速度", systemImage: "cursorarrow.motionlines")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text(String(format: "%.1fx", cursorSensitivity))
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Slider(value: $cursorSensitivity, in: AppSettingsDefault.cursorSensitivityRange, step: 0.1)
+                }
+                .padding(.vertical, 2)
+
+                Toggle(isOn: $naturalScrolling) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("自然滚动方向")
+                        Text("手指滑动方向与页面内容一致")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle("按键触觉反馈", isOn: $hapticsEnabled)
+            } header: {
+                Text("常用手感")
+            }
+
+            // 2. Three Color-Coded Pure-BLE Hardware Engine Subpages
+            Section {
+                NavigationLink {
+                    TrackpadKeyboardSettingsView()
+                } label: {
+                    categoryRow(
+                        title: "触控板与键盘",
+                        subtitle: trackpadSummary,
+                        icon: "hand.draw.fill",
+                        color: .blue
+                    )
+                }
+
+                NavigationLink {
+                    AirMouseSettingsView()
+                } label: {
+                    categoryRow(
+                        title: "飞行空鼠",
+                        subtitle: airMouseSummary,
+                        icon: "scope",
+                        color: .cyan
+                    )
+                }
+
+                NavigationLink {
+                    GamepadSettingsView()
+                } label: {
+                    categoryRow(
+                        title: "游戏手柄",
+                        subtitle: gamepadSummary,
+                        icon: "gamecontroller.fill",
+                        color: .green
+                    )
+                }
+            } header: {
+                Text("输入引擎")
+            }
+
+            // 3. Unified General & BLE Diagnostics Hub
+            Section {
+                NavigationLink {
+                    GeneralAndDiagnosticsView(onOpenProShowcase: { slide in
+                        if let onOpenProShowcase {
+                            onOpenProShowcase(slide)
+                        } else {
+                            localProSlide = slide
+                        }
+                    })
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsCategoryIconBadge(symbol: "waveform.path.ecg", color: .gray)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("通用与诊断")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text("自动重连 · BLE 协议诊断 · 恢复默认模板")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Text(healthIsOK ? "正常" : "需检查")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill((healthIsOK ? Color.green : Color.orange).opacity(0.14)))
+                            .foregroundStyle(healthIsOK ? .green : .orange)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .sheet(item: $localProSlide) { slide in
+            ProUpgradeShowcaseSheet(initialSlide: slide)
+        }
+    }
+
+    private func categoryRow(title: String, subtitle: String, icon: String, color: Color) -> some View {
+        HStack(spacing: 12) {
+            SettingsCategoryIconBadge(symbol: icon, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - Subpage 1: Trackpad & Keyboard
+
+struct TrackpadKeyboardSettingsView: View {
+    @AppStorage(AppSettingsKey.cursorSensitivity) private var cursorSensitivity = AppSettingsDefault.cursorSensitivity
+    @AppStorage(AppSettingsKey.scrollSensitivity) private var scrollSensitivity = AppSettingsDefault.scrollSensitivity
+    @AppStorage(AppSettingsKey.naturalScrolling) private var naturalScrolling = AppSettingsDefault.naturalScrolling
+    @AppStorage(AppSettingsKey.threeFingerDragEnabled) private var threeFingerDragEnabled = AppSettingsDefault.threeFingerDragEnabled
+    @AppStorage(AppSettingsKey.fourFingerGesturesEnabled) private var fourFingerGesturesEnabled = AppSettingsDefault.fourFingerGesturesEnabled
+    @AppStorage(AppSettingsKey.pinchToZoomEnabled) private var pinchToZoomEnabled = AppSettingsDefault.pinchToZoomEnabled
+    @AppStorage(AppSettingsKey.keyboardInputStyle) private var keyboardInputStyleRaw = AppSettingsDefault.keyboardInputStyle
+    @AppStorage(AppSettingsKey.shortcutPlatform) private var shortcutPlatformRaw = AppSettingsDefault.shortcutPlatform
+
+    var body: some View {
+        Form {
+            Section("触控板手感与手势") {
                 VStack(alignment: .leading) {
                     HStack {
                         Text("光标灵敏度")
@@ -123,6 +291,41 @@ struct SettingsView: View {
                 Toggle("双指捏合缩放（放大 / 缩小）", isOn: $pinchToZoomEnabled)
             }
 
+            Section {
+                Picker("默认键盘样式", selection: $keyboardInputStyleRaw) {
+                    ForEach(KeyboardInputStyle.allCases) { style in
+                        Text(style.settingsTitle).tag(style.rawValue)
+                    }
+                }
+
+                Picker("默认设备类型", selection: $shortcutPlatformRaw) {
+                    ForEach(HostDeviceType.allCases) { deviceType in
+                        Text(deviceType.displayName).tag(deviceType.rawValue)
+                    }
+                }
+            } header: {
+                Text("键盘与默认设备类型")
+            } footer: {
+                Text("已配对主机可在「我的设备」详情页单独指定系统类型，此处仅作未识别时的默认项。")
+            }
+        }
+        .navigationTitle("触控板与键盘")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Subpage 2: Air Mouse
+
+struct AirMouseSettingsView: View {
+    @AppStorage(AppSettingsKey.airMouseMode) private var airMouseModeRaw = AppSettingsDefault.airMouseMode
+    @AppStorage(AppSettingsKey.airMouseHorizontalFOV) private var airMouseHorizontalFOV = AppSettingsDefault.airMouseHorizontalFOV
+    @AppStorage(AppSettingsKey.airMouseRelativeSensitivity) private var airMouseRelativeSensitivity = AppSettingsDefault.airMouseRelativeSensitivity
+    @AppStorage(AppSettingsKey.airMouseSmoothing) private var airMouseSmoothing = AppSettingsDefault.airMouseSmoothing
+    @AppStorage(AppSettingsKey.airMouseShakeRecenter) private var airMouseShakeRecenter = AppSettingsDefault.airMouseShakeRecenter
+    @AppStorage(AppSettingsKey.airMouseHoldToAim) private var airMouseHoldToAim = AppSettingsDefault.airMouseHoldToAim
+
+    var body: some View {
+        Form {
             Section {
                 Picker("默认空鼠模式", selection: $airMouseModeRaw) {
                     ForEach(AirMouseTrackingMode.allCases) { mode in
@@ -166,30 +369,27 @@ struct SettingsView: View {
                 Toggle("大幅晃动手机自动回中校准", isOn: $airMouseShakeRecenter)
                 Toggle("按住屏幕按键才启用光标追踪", isOn: $airMouseHoldToAim)
             } header: {
-                Text("飞行键鼠 · 陀螺仪空鼠")
+                Text("陀螺仪飞行空鼠")
             } footer: {
-                Text("连接 Mac / Windows 时可自动使用「指哪打哪 · 绝对」指向；连接 iPad / Android 时自动使用「多屏 · 相对」模式。")
+                Text("连接 Mac / Windows 时自动支持「指哪打哪 · 绝对」指向；连接 iPad / Android 时自动使用「多屏 · 相对」模式。")
             }
+        }
+        .navigationTitle("飞行空鼠")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
-            Section {
-                Picker("默认键盘样式", selection: $keyboardInputStyleRaw) {
-                    ForEach(KeyboardInputStyle.allCases) { style in
-                        Text(style.settingsTitle).tag(style.rawValue)
-                    }
-                }
+// MARK: - Subpage 3: Gamepad
 
-                Picker("默认设备类型", selection: $shortcutPlatformRaw) {
-                    ForEach(HostDeviceType.allCases) { deviceType in
-                        Text(deviceType.displayName).tag(deviceType.rawValue)
-                    }
-                }
-            } header: {
-                Text("键盘与设备类型")
-            } footer: {
-                Text("已连接主机会在「蓝牙连接 → 主机」识别并记住各自的设备类型（Mac / iPad / Windows / Android 平板 / Android 电视），切换主机时自动切换手势与快捷键；识别不准确时可手动选择，此处仅作未识别时的默认项。")
-            }
+struct GamepadSettingsView: View {
+    @AppStorage(AppSettingsKey.gamepadMotionMode) private var gamepadMotionModeRaw = AppSettingsDefault.gamepadMotionMode
+    @AppStorage(AppSettingsKey.gamepadMotionSensitivity) private var gamepadMotionSensitivity = AppSettingsDefault.gamepadMotionSensitivity
+    @AppStorage(AppSettingsKey.gamepadGyroOnlyWhenAiming) private var gamepadGyroOnlyWhenAiming = AppSettingsDefault.gamepadGyroOnlyWhenAiming
+    @AppStorage(AppSettingsKey.gamepadRumbleEnabled) private var gamepadRumbleEnabled = AppSettingsDefault.gamepadRumbleEnabled
 
-            Section("游戏手柄 · 体感与震动") {
+    var body: some View {
+        Form {
+            Section("体感与双马达震动") {
                 Picker("体感模式", selection: $gamepadMotionModeRaw) {
                     ForEach(GamepadMotionMode.allCases) { mode in
                         Text(mode.title).tag(mode.rawValue)
@@ -208,7 +408,6 @@ struct SettingsView: View {
                 }
 
                 Toggle("陀螺仪仅在按住 LT/ZL 瞄准时生效", isOn: $gamepadGyroOnlyWhenAiming)
-
                 Toggle("双马达震动与机械触觉反馈", isOn: $gamepadRumbleEnabled)
 
                 Button {
@@ -218,8 +417,42 @@ struct SettingsView: View {
                 }
                 .disabled(!gamepadRumbleEnabled)
             }
+        }
+        .navigationTitle("游戏手柄")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
-            Section("面板与交互") {
+// MARK: - Subpage 4: General, Compatibility & BLE Diagnostics
+
+struct GeneralAndDiagnosticsView: View {
+    var onOpenProShowcase: ((ProUpgradeSlide) -> Void)? = nil
+
+    @EnvironmentObject private var controller: HIDDeviceController
+    @EnvironmentObject private var panelStore: ModularPanelStore
+
+    @AppStorage(AppSettingsKey.autoAdvertise) private var autoReconnectOnLaunch = AppSettingsDefault.autoAdvertise
+    @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
+    @AppStorage(AppSettingsKey.fabDockEdge) private var fabDockEdge = AppSettingsDefault.fabDockEdge
+    @AppStorage(AppSettingsKey.fabEdgeFraction) private var fabEdgeFraction = AppSettingsDefault.fabEdgeFraction
+
+    @State private var showResetAllBuiltInAlert = false
+    @State private var didResetAllBuiltInNotice = false
+    @State private var showWindowsGuide = false
+
+    var body: some View {
+        Form {
+            Section("连接与面板维护") {
+                Toggle("启动时自动准备前台回连", isOn: $autoReconnectOnLaunch)
+
+                Button {
+                    HapticFeedback.selection()
+                    fabDockEdge = AppSettingsDefault.fabDockEdge
+                    fabEdgeFraction = AppSettingsDefault.fabEdgeFraction
+                } label: {
+                    Label("重置游戏手柄悬浮钮位置", systemImage: "arrow.up.right.square")
+                }
+
                 Button(role: .destructive) {
                     HapticFeedback.light()
                     showResetAllBuiltInAlert = true
@@ -234,16 +467,6 @@ struct SettingsView: View {
                         }
                     }
                 }
-
-                Button {
-                    HapticFeedback.selection()
-                    fabDockEdge = AppSettingsDefault.fabDockEdge
-                    fabEdgeFraction = AppSettingsDefault.fabEdgeFraction
-                } label: {
-                    Label("重置悬浮按钮位置到右上角", systemImage: "arrow.up.right.square")
-                }
-
-                Toggle("按键触觉反馈", isOn: $hapticsEnabled)
             }
 
             Section {
@@ -264,6 +487,13 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Button {
+                    HapticFeedback.selection()
+                    showWindowsGuide = true
+                } label: {
+                    Label("Windows 蓝牙断连自动唤醒助手指南", systemImage: "pc")
+                }
+
                 NavigationLink {
                     DiagnosticLogsView()
                 } label: {
@@ -278,11 +508,27 @@ struct SettingsView: View {
             } header: {
                 Text("高级兼容与诊断")
             } footer: {
-                Text("蓝牙协议会根据当前控制面与目标主机自动选择（Mac / Win 自动支持桌面绝对空鼠与对应最佳手柄协议，iPad / Android 自动保持高兼容模式）。仅在极少数 BIOS 或严格主机上才需开启极简纯键鼠模式。")
+                Text("蓝牙协议会根据当前控制面与目标主机自动选择。仅在极少数 BIOS 或严格主机上才需开启极简纯键鼠模式。")
+            }
+
+            Section("关于开源版") {
+                LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
+                LabeledContent("许可协议", value: "GPL-3.0 开源纯蓝牙版")
+                if let onOpenProShowcase {
+                    Button {
+                        HapticFeedback.selection()
+                        onOpenProShowcase(.comparison)
+                    } label: {
+                        Label("对比开源版与 BT 外设 Pro", systemImage: "crown.fill")
+                    }
+                }
             }
         }
-        .sheet(isPresented: $showProShowcase) {
-            ProUpgradeShowcaseSheet(initialSlide: .comparison)
+        .navigationTitle("通用与诊断")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showWindowsGuide) {
+            WindowsKeepAliveGuideSheet(mode: .recommended, hostDisplayName: nil)
+                .environmentObject(controller)
         }
         .alert("恢复所有内置预设为出厂默认？", isPresented: $showResetAllBuiltInAlert) {
             Button("恢复出厂默认", role: .destructive) {
@@ -292,7 +538,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("将把 Mac、Windows、iPad、Android 平板与 Android TV 下的所有内置预设还原为出厂布局；你创建的自定义面板会完整保留。")
+            Text("将把所有系统内置面板还原为出厂布局；你创建的自定义面板完整保留。")
         }
     }
 }

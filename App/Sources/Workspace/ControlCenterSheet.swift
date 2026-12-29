@@ -1,41 +1,275 @@
 import BLEHIDOpenCore
 import SwiftUI
 
-/// Unified modal sheet hosting Bluetooth Connections and App Settings,
-/// launched from the floating overlay without cluttering the full-screen control layer.
+/// Unified 3-pillar Control Center modal sheet ("设备 | 面板 | 设置") mirroring Pro's responsive architecture:
+/// - iPhone (compact width): Top 3-segment switcher inside `NavigationStack`
+/// - iPad (regular width): Native Apple iPadOS `NavigationSplitView` sidebar + spacious detail canvas
+/// Strictly pure foreground BLE HID (zero Companion / Agent Panel / Audio Bridge clutter).
 struct ControlCenterSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedSection: ControlCenterDestination
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    init(initialSection: ControlCenterDestination) {
+    @EnvironmentObject private var controller: HIDDeviceController
+    @EnvironmentObject private var panelStore: ModularPanelStore
+
+    let activePresetID: String
+    let onSelectPreset: (String) -> Void
+    let onCreateCustomPanel: () -> Void
+    let onEditActivePanel: () -> Void
+
+    @AppStorage(AppSettingsKey.shortcutPlatform) private var shortcutPlatformRaw = AppSettingsDefault.shortcutPlatform
+
+    @State private var selectedSection: ControlCenterDestination
+    @State private var selectedSidebarItem: SidebarItem?
+    @State private var proShowcaseSlide: ProUpgradeSlide?
+
+    private enum SidebarItem: String, Hashable, Identifiable {
+        case devices
+        case panelsLibrary
+        case trackpadKeyboard
+        case airMouse
+        case gamepad
+        case generalDiagnostics
+
+        var id: String { rawValue }
+    }
+
+    init(
+        initialSection: ControlCenterDestination,
+        activePresetID: String,
+        onSelectPreset: @escaping (String) -> Void,
+        onCreateCustomPanel: @escaping () -> Void,
+        onEditActivePanel: @escaping () -> Void
+    ) {
+        self.activePresetID = activePresetID
+        self.onSelectPreset = onSelectPreset
+        self.onCreateCustomPanel = onCreateCustomPanel
+        self.onEditActivePanel = onEditActivePanel
+
         _selectedSection = State(initialValue: initialSection)
+        let defaultSidebar: SidebarItem = switch initialSection {
+        case .connections: .devices
+        case .panels: .panelsLibrary
+        case .settings: .trackpadKeyboard
+        }
+        _selectedSidebarItem = State(initialValue: defaultSidebar)
+    }
+
+    private var deviceType: HostDeviceType {
+        controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw)
+    }
+
+    private var totalPresetsCount: Int {
+        _ = panelStore.version
+        return panelStore.presets(for: deviceType).count
+    }
+
+    private var connectedDevicesCount: Int {
+        controller.connectedHosts.filter(\.isSubscribedToHID).count
     }
 
     var body: some View {
+        Group {
+            if horizontalSizeClass == .regular {
+                iPadSplitLayout
+            } else {
+                iPhoneSegmentedLayout
+            }
+        }
+        .sheet(item: $proShowcaseSlide) { slide in
+            ProUpgradeShowcaseSheet(initialSlide: slide)
+        }
+    }
+
+    // MARK: - iPhone: Compact 3-Pillar Segmented Hub
+
+    private var iPhoneSegmentedLayout: some View {
         NavigationStack {
             Group {
                 switch selectedSection {
                 case .connections:
-                    DevicesView(embeddedInSheet: true)
+                    DevicesView(
+                        embeddedInSheet: true,
+                        onOpenProShowcase: { slide in proShowcaseSlide = slide }
+                    )
+                case .panels:
+                    PanelsHubView(
+                        activePresetID: activePresetID,
+                        onSelectPreset: { presetID in
+                            onSelectPreset(presetID)
+                            dismiss()
+                        },
+                        onCreateCustomPanel: {
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                                onCreateCustomPanel()
+                            }
+                        },
+                        onEditActivePanel: {
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                                onEditActivePanel()
+                            }
+                        },
+                        onOpenProShowcase: { slide in proShowcaseSlide = slide }
+                    )
                 case .settings:
-                    SettingsView(embeddedInSheet: true)
+                    SettingsView(
+                        embeddedInSheet: true,
+                        onOpenProShowcase: { slide in proShowcaseSlide = slide }
+                    )
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("控制中心", selection: $selectedSection) {
-                        Text("蓝牙连接").tag(ControlCenterDestination.connections)
-                        Text("参数设置").tag(ControlCenterDestination.settings)
+                        Text("设备").tag(ControlCenterDestination.connections)
+                        Text("面板").tag(ControlCenterDestination.panels)
+                        Text("设置").tag(ControlCenterDestination.settings)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 200)
+                    .frame(width: 210)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
                 }
             }
         }
+    }
+
+    // MARK: - iPad: Native NavigationSplitView Hub
+
+    private var iPadSplitLayout: some View {
+        let gold = Color(red: 0.84, green: 0.67, blue: 0.34)
+        return NavigationSplitView {
+            List(selection: $selectedSidebarItem) {
+                Section("连接与面板") {
+                    sidebarRow(
+                        item: .devices,
+                        title: "我的设备",
+                        icon: "laptopcomputer.and.iphone",
+                        color: .blue,
+                        badge: connectedDevicesCount > 0 ? "\(connectedDevicesCount) 已连" : nil,
+                        badgeColor: .green
+                    )
+                    sidebarRow(
+                        item: .panelsLibrary,
+                        title: "面板库",
+                        icon: "square.grid.2x2.fill",
+                        color: .indigo,
+                        badge: "\(totalPresetsCount)",
+                        badgeColor: .indigo
+                    )
+                }
+
+                Section("输入引擎与诊断") {
+                    sidebarRow(item: .trackpadKeyboard, title: "触控板与键盘", icon: "hand.draw.fill", color: .blue)
+                    sidebarRow(item: .airMouse, title: "飞行空鼠", icon: "scope", color: .cyan)
+                    sidebarRow(item: .gamepad, title: "游戏手柄", icon: "gamecontroller.fill", color: .green)
+                    sidebarRow(item: .generalDiagnostics, title: "通用与诊断", icon: "waveform.path.ecg", color: .gray)
+                }
+
+                Section {
+                    Button {
+                        HapticFeedback.selection()
+                        proShowcaseSlide = .whiteboardAndOverlay
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "crown.fill")
+                                .foregroundStyle(gold)
+                            Text("探索 BT 外设 Pro")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(gold)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("控制中心")
+            .navigationBarTitleDisplayMode(.inline)
+        } detail: {
+            NavigationStack {
+                Group {
+                    switch selectedSidebarItem ?? .devices {
+                    case .devices:
+                        DevicesView(
+                            embeddedInSheet: true,
+                            onOpenProShowcase: { slide in proShowcaseSlide = slide }
+                        )
+                        .navigationTitle("我的设备")
+                    case .panelsLibrary:
+                        PanelsHubView(
+                            activePresetID: activePresetID,
+                            onSelectPreset: { presetID in
+                                onSelectPreset(presetID)
+                                dismiss()
+                            },
+                            onCreateCustomPanel: {
+                                dismiss()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                                    onCreateCustomPanel()
+                                }
+                            },
+                            onEditActivePanel: {
+                                dismiss()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                                    onEditActivePanel()
+                                }
+                            },
+                            onOpenProShowcase: { slide in proShowcaseSlide = slide }
+                        )
+                        .navigationTitle("面板库")
+                    case .trackpadKeyboard:
+                        TrackpadKeyboardSettingsView()
+                    case .airMouse:
+                        AirMouseSettingsView()
+                    case .gamepad:
+                        GamepadSettingsView()
+                    case .generalDiagnostics:
+                        GeneralAndDiagnosticsView(onOpenProShowcase: { slide in proShowcaseSlide = slide })
+                    }
+                }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    private func sidebarRow(
+        item: SidebarItem,
+        title: String,
+        icon: String,
+        color: Color,
+        badge: String? = nil,
+        badgeColor: Color = .secondary
+    ) -> some View {
+        let isSelected = (selectedSidebarItem == item)
+        return HStack(spacing: 10) {
+            SettingsCategoryIconBadge(symbol: icon, color: color)
+            Text(title)
+                .font(.subheadline.weight(.medium))
+            Spacer(minLength: 4)
+            if let badge {
+                Text(badge)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(isSelected ? Color.white.opacity(0.24) : badgeColor.opacity(0.15)))
+                    .foregroundStyle(isSelected ? .white : badgeColor)
+            }
+        }
+        .tag(item)
     }
 }

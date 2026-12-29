@@ -118,7 +118,7 @@ struct FullKeyboardOverlayView: View {
         }
         .sheet(isPresented: $showProChineseHook) {
             ProUpgradeShowcaseSheet(
-                initialSlide: .directChineseTyping,
+                initialSlide: .smoothTrackpad,
                 triggeredFeatureName: "中文与语音听写直输"
             )
         }
@@ -287,7 +287,7 @@ struct FullKeyboardOverlayView: View {
                 HStack(spacing: 4) {
                     Image(systemName: inputStyle == .physicalBoard ? "keyboard" : "textformat.abc")
                         .font(.caption2.weight(.semibold))
-                    Text(inputStyle == .physicalBoard ? "切系统" : "切实体")
+                    Text(inputStyle == .physicalBoard ? "切换系统键盘" : "切换实体键盘")
                         .font(.caption.weight(.semibold))
                 }
                 .padding(.horizontal, 10)

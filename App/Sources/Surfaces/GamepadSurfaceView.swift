@@ -15,7 +15,17 @@ struct GamepadSurfaceView: View {
 
     @EnvironmentObject private var controller: HIDDeviceController
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var motion = GamepadMotionController()
+
+    private var isDark: Bool { colorScheme == .dark }
+    private var canvasBackground: Color { isDark ? Self.shellDark : Color(uiColor: .systemGroupedBackground) }
+    private var hardwareInk: Color { isDark ? .white : .primary }
+    private var hardwareSecondaryInk: Color { isDark ? Color.white.opacity(0.72) : .secondary }
+    private var hardwareControlFill: Color { isDark ? Color.white.opacity(0.11) : Color.primary.opacity(0.08) }
+    private var hardwareSubtleFill: Color { isDark ? Color.white.opacity(0.08) : Color.primary.opacity(0.05) }
+    private var hardwareBorderColor: Color { isDark ? Color.white.opacity(0.16) : Color.primary.opacity(0.14) }
+    private var hardwareCapFill: Color { isDark ? Color(red: 0.10, green: 0.11, blue: 0.13) : Color(uiColor: .systemBackground) }
 
     @AppStorage(AppSettingsKey.gamepadPreset) private var presetRaw = AppSettingsDefault.gamepadPreset
     @AppStorage(AppSettingsKey.switchNativeABLayout) private var switchNativeAB = AppSettingsDefault.switchNativeABLayout
@@ -55,7 +65,7 @@ struct GamepadSurfaceView: View {
             let isLandscape = geo.size.width > geo.size.height
             let allowsPortrait = preset.supportsBothOrientations
             ZStack {
-                Self.shellDark.ignoresSafeArea()
+                canvasBackground.ignoresSafeArea()
 
                 if forcedPreset != nil && !isLandscape && !allowsPortrait {
                     landscapeOnlyWaitingOverlay
@@ -78,7 +88,6 @@ struct GamepadSurfaceView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
         .onAppear {
             motion.bind(controller: controller)
             GamepadHapticsEngine.shared.prepare()
@@ -119,18 +128,20 @@ struct GamepadSurfaceView: View {
 
     private func xboxControllerShell(size: CGSize, isLandscape: Bool) -> some View {
         ZStack {
-            // Subtle carbon-matte console gradient
+            // Carbon Black in Dark Mode, Robot White in Light Mode
             RoundedRectangle(cornerRadius: isLandscape ? 32 : 24, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(red: 0.13, green: 0.14, blue: 0.17), Color(red: 0.08, green: 0.09, blue: 0.11)],
+                        colors: isDark
+                            ? [Color(red: 0.13, green: 0.14, blue: 0.17), Color(red: 0.08, green: 0.09, blue: 0.11)]
+                            : [Color(red: 0.96, green: 0.97, blue: 0.99), Color(red: 0.89, green: 0.91, blue: 0.95)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: isLandscape ? 32 : 24, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                        .strokeBorder(hardwareBorderColor, lineWidth: 1)
                 )
                 .padding(4)
 
@@ -487,17 +498,17 @@ struct GamepadSurfaceView: View {
                     // CENTER SWITCH SCREEN BEZEL (Zero clutter, hosts preset switcher, A/B mode, Gyro HUD & Rumble)
                     ZStack {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color(red: 0.05, green: 0.06, blue: 0.08))
+                            .fill(isDark ? Color(red: 0.05, green: 0.06, blue: 0.08) : Color(uiColor: .secondarySystemGroupedBackground))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 1.5)
+                                    .strokeBorder(hardwareBorderColor, lineWidth: 1.5)
                             )
 
                         VStack(spacing: 10) {
                             Text("NINTENDO SWITCH")
                                 .font(.caption2.monospaced().weight(.bold))
                                 .tracking(2)
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(hardwareSecondaryInk)
 
                             centerConsoleHUD(compact: false)
 
@@ -513,8 +524,8 @@ struct GamepadSurfaceView: View {
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Capsule().fill(Color.white.opacity(0.10)))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .background(Capsule().fill(hardwareControlFill))
+                                .foregroundStyle(hardwareInk)
                             }
                             .buttonStyle(.plain)
                         }
@@ -1634,11 +1645,13 @@ struct GamepadSurfaceView: View {
 
     private func pspControllerShell(size: CGSize, isLandscape: Bool) -> some View {
         ZStack {
-            // Piano-black body with iconic PSP silver-rimmed outer shell
+            // Piano-Black in Dark Mode, Pearl-Silver in Light Mode
             RoundedRectangle(cornerRadius: isLandscape ? 42 : 28, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(red: 0.11, green: 0.12, blue: 0.15), Color(red: 0.04, green: 0.05, blue: 0.07)],
+                        colors: isDark
+                            ? [Color(red: 0.11, green: 0.12, blue: 0.15), Color(red: 0.04, green: 0.05, blue: 0.07)]
+                            : [Color(red: 0.94, green: 0.95, blue: 0.98), Color(red: 0.84, green: 0.87, blue: 0.91)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -1647,7 +1660,7 @@ struct GamepadSurfaceView: View {
                     RoundedRectangle(cornerRadius: isLandscape ? 42 : 28, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Self.pspSilver.opacity(0.85), Color.white.opacity(0.25), Self.pspSilver.opacity(0.75)],
+                                colors: [Self.pspSilver.opacity(0.9), hardwareBorderColor, Self.pspSilver.opacity(0.8)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
@@ -1704,19 +1717,21 @@ struct GamepadSurfaceView: View {
                 .frame(width: sideWidth)
                 .frame(maxHeight: .infinity)
 
-                // Center PSP Screen Area (XMB dark wave tint + preset & motion HUD)
+                // Center PSP Screen Area (XMB dark wave in Dark Mode, frosty XMB blue in Light Mode)
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [Color(red: 0.05, green: 0.09, blue: 0.18), Color(red: 0.03, green: 0.05, blue: 0.10)],
+                                colors: isDark
+                                    ? [Color(red: 0.05, green: 0.09, blue: 0.18), Color(red: 0.03, green: 0.05, blue: 0.10)]
+                                    : [Color(red: 0.90, green: 0.93, blue: 0.98), Color(red: 0.83, green: 0.88, blue: 0.96)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Self.pspSilver.opacity(0.35), lineWidth: 1.5)
+                                .strokeBorder(Self.pspSilver.opacity(isDark ? 0.35 : 0.65), lineWidth: 1.5)
                         )
 
                     centerConsoleHUD(compact: false)
@@ -1858,8 +1873,8 @@ struct GamepadSurfaceView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .padding(.horizontal, 9)
                 .frame(height: 22)
-                .background(Capsule().fill(isPressed ? Self.pspCross : Color.white.opacity(0.11)))
-                .foregroundStyle(.white.opacity(isPressed ? 1.0 : 0.9))
+                .background(Capsule().fill(isPressed ? Self.pspCross : hardwareControlFill))
+                .foregroundStyle(isPressed ? .white : hardwareInk)
                 .scaleEffect(isPressed ? 0.94 : 1.0)
                 .animation(.easeOut(duration: 0.08), value: isPressed)
         }
@@ -1872,13 +1887,13 @@ struct GamepadSurfaceView: View {
         VStack(spacing: 16) {
             Image(systemName: "iphone.landscape")
                 .font(.system(size: 46, weight: .light))
-                .foregroundStyle(.white.opacity(0.88))
+                .foregroundStyle(hardwareInk.opacity(0.88))
             Text("\(activePanelTitle ?? preset.title) · 仅支持横屏")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(hardwareInk)
             Text("正在切换至横屏整机手柄视图，请横持设备以获得完整摇杆与肩键手感。")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(hardwareSecondaryInk)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 36)
 
@@ -1905,8 +1920,8 @@ struct GamepadSurfaceView: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 9)
-                            .background(Capsule().fill(Color.white.opacity(0.14)))
-                            .foregroundStyle(.white)
+                            .background(Capsule().fill(hardwareControlFill))
+                            .foregroundStyle(hardwareInk)
                     }
                     .buttonStyle(.plain)
                 }
@@ -1941,14 +1956,14 @@ struct GamepadSurfaceView: View {
                                 .lineLimit(1)
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 8, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.65))
+                                .foregroundStyle(hardwareSecondaryInk)
                         }
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .frame(maxWidth: .infinity)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.9))
-                        .foregroundStyle(.white)
+                        .background(Capsule().fill(hardwareControlFill))
+                        .overlay(Capsule().strokeBorder(hardwareBorderColor, lineWidth: 0.9))
+                        .foregroundStyle(hardwareInk)
                     }
 
                     if let onEditCustomPanel {
@@ -1960,9 +1975,9 @@ struct GamepadSurfaceView: View {
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 5)
-                                .background(Capsule().fill(Color.purple.opacity(0.32)))
+                                .background(Capsule().fill(Color.purple.opacity(isDark ? 0.32 : 0.16)))
                                 .overlay(Capsule().strokeBorder(Color.purple.opacity(0.65), lineWidth: 0.9))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(isDark ? .white : .purple)
                         }
                         .buttonStyle(.plain)
                     }
@@ -1990,7 +2005,7 @@ struct GamepadSurfaceView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: motionMode == .off ? "gyroscope" : "gyroscope")
+                        Image(systemName: "gyroscope")
                             .font(.caption2)
                         Text(motionMode.shortLabel)
                             .font(.caption2.weight(.semibold))
@@ -2001,12 +2016,12 @@ struct GamepadSurfaceView: View {
                     .frame(maxWidth: .infinity)
                     .background(
                         Capsule()
-                            .fill(motionMode == .off ? Color.white.opacity(0.08) : Color.accentColor.opacity(0.28))
+                            .fill(motionMode == .off ? hardwareSubtleFill : Color.accentColor.opacity(isDark ? 0.28 : 0.18))
                     )
                     .overlay(
-                        Capsule().strokeBorder(motionMode == .off ? Color.white.opacity(0.12) : Color.accentColor, lineWidth: 1)
+                        Capsule().strokeBorder(motionMode == .off ? hardwareBorderColor : Color.accentColor, lineWidth: 1)
                     )
-                    .foregroundStyle(motionMode == .off ? Color.white.opacity(0.75) : .white)
+                    .foregroundStyle(motionMode == .off ? hardwareSecondaryInk : (isDark ? .white : .accentColor))
                 }
                 .buttonStyle(.plain)
 
@@ -2022,12 +2037,12 @@ struct GamepadSurfaceView: View {
                         .padding(.vertical, 5)
                         .background(
                             Capsule()
-                                .fill(rumbleEnabled ? Self.xboxGreen.opacity(0.28) : Color.white.opacity(0.08))
+                                .fill(rumbleEnabled ? Self.xboxGreen.opacity(isDark ? 0.28 : 0.18) : hardwareSubtleFill)
                         )
                         .overlay(
-                            Capsule().strokeBorder(rumbleEnabled ? Self.xboxGreen : Color.white.opacity(0.12), lineWidth: 1)
+                            Capsule().strokeBorder(rumbleEnabled ? Self.xboxGreen : hardwareBorderColor, lineWidth: 1)
                         )
-                        .foregroundStyle(rumbleEnabled ? .white : Color.white.opacity(0.55))
+                        .foregroundStyle(rumbleEnabled ? (isDark ? .white : Self.xboxGreen) : hardwareSecondaryInk)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(rumbleEnabled ? "关闭震动反馈" : "开启震动反馈")
@@ -2038,8 +2053,8 @@ struct GamepadSurfaceView: View {
                 HStack(spacing: 8) {
                     ZStack {
                         Circle()
-                            .fill(Color.white.opacity(0.06))
-                            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                            .fill(hardwareSubtleFill)
+                            .overlay(Circle().strokeBorder(hardwareBorderColor, lineWidth: 1))
                         Circle()
                             .fill(Color.accentColor)
                             .frame(width: 8, height: 8)
@@ -2122,10 +2137,10 @@ struct GamepadSurfaceView: View {
                             isPressed
                                 ? tint
                                 : (blackCap
-                                    ? Color(red: 0.10, green: 0.11, blue: 0.13)
+                                    ? hardwareCapFill
                                     : tint.opacity(0.20))
                         )
-                        .shadow(color: .black.opacity(0.45), radius: 4, x: 0, y: 2)
+                        .shadow(color: .black.opacity(isDark ? 0.45 : 0.16), radius: 4, x: 0, y: 2)
                 )
                 .overlay(
                     Circle()
@@ -2161,13 +2176,13 @@ struct GamepadSurfaceView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(
                     Capsule()
-                        .fill(isPressed ? activeColor : Color.white.opacity(0.11))
+                        .fill(isPressed ? activeColor : hardwareControlFill)
                 )
                 .overlay(
                     Capsule()
-                        .strokeBorder(isPressed ? Color.white.opacity(0.6) : Color.white.opacity(0.16), lineWidth: 1)
+                        .strokeBorder(isPressed ? Color.white.opacity(0.6) : hardwareBorderColor, lineWidth: 1)
                 )
-                .foregroundStyle(.white)
+                .foregroundStyle(isPressed ? .white : hardwareInk)
         }
         .frame(width: width, height: height)
     }
@@ -2188,12 +2203,12 @@ struct GamepadSurfaceView: View {
             }
         ) {
             Circle()
-                .fill(isPressed ? activeColor : Color.white.opacity(0.12))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                .fill(isPressed ? activeColor : hardwareControlFill)
+                .overlay(Circle().strokeBorder(hardwareBorderColor, lineWidth: 1))
                 .overlay {
                     Image(systemName: systemImage)
                         .font(.system(size: size * 0.42, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(isPressed ? .white : hardwareInk)
                 }
         }
         .frame(width: size, height: size)
@@ -2221,14 +2236,18 @@ struct GamepadSurfaceView: View {
                         .fill(isPressed ? activeColor : Color.black.opacity(0.78))
                 } else {
                     Circle()
-                        .fill(isPressed ? activeColor : Color.white.opacity(0.12))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                        .fill(isPressed ? activeColor : hardwareControlFill)
+                        .overlay(Circle().strokeBorder(hardwareBorderColor, lineWidth: 1))
                 }
             }
             .overlay {
                 Image(systemName: systemImage)
                     .font(.system(size: size * 0.42, weight: .semibold))
-                    .foregroundStyle(isPressed && activeColor == .white ? .black : .white)
+                    .foregroundStyle(
+                        square
+                            ? (isPressed && activeColor == .white ? .black : .white)
+                            : (isPressed ? (activeColor == .white ? .black : .white) : hardwareInk)
+                    )
             }
         }
         .frame(width: size, height: size)
@@ -2239,6 +2258,7 @@ struct GamepadSurfaceView: View {
 // MARK: - Analog Linear Trigger (Xbox LT / RT)
 
 struct AnalogTriggerButton: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let value: UInt16
     let tint: Color
@@ -2249,9 +2269,10 @@ struct AnalogTriggerButton: View {
     }
 
     var body: some View {
+        let isDark = (colorScheme == .dark)
         ZStack {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.white.opacity(0.10))
+                .fill(isDark ? Color.white.opacity(0.10) : Color.primary.opacity(0.08))
                 .overlay(alignment: .bottom) {
                     GeometryReader { geo in
                         Rectangle()
@@ -2263,7 +2284,7 @@ struct AnalogTriggerButton: View {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(value > 0 ? tint : Color.white.opacity(0.20), lineWidth: 1.2)
+                        .strokeBorder(value > 0 ? tint : (isDark ? Color.white.opacity(0.20) : Color.primary.opacity(0.16)), lineWidth: 1.2)
                 )
 
             HStack(spacing: 3) {
@@ -2274,7 +2295,7 @@ struct AnalogTriggerButton: View {
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(ratio > 0.45 || isDark ? .white : .primary)
             .allowsHitTesting(false)
 
             AnalogTriggerReceiver { normalized in
@@ -2878,10 +2899,13 @@ enum DPadVisualStyle {
 }
 
 struct DPadControl: View {
+    @Environment(\.colorScheme) private var colorScheme
     let activeDirection: GamepadHatDirection
     let accent: Color
     let style: DPadVisualStyle
     let onChange: (GamepadHatDirection) -> Void
+
+    private var isDark: Bool { colorScheme == .dark }
 
     var body: some View {
         GeometryReader { geo in
@@ -2890,26 +2914,28 @@ struct DPadControl: View {
             ZStack {
                 switch style {
                 case .xboxDish:
-                    // Authentic Xbox Series X|S faceted circular hybrid D-Pad dish
+                    // Authentic Xbox Series X|S faceted circular hybrid D-Pad dish (Carbon Black / Robot White)
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [Color(white: 0.16), Color(white: 0.08)],
+                                colors: isDark
+                                    ? [Color(white: 0.16), Color(white: 0.08)]
+                                    : [Color(white: 0.90), Color(white: 0.80)],
                                 center: .center,
                                 startRadius: 4,
                                 endRadius: size * 0.5
                             )
                         )
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1.5))
+                        .overlay(Circle().strokeBorder(isDark ? Color.white.opacity(0.18) : Color.primary.opacity(0.16), lineWidth: 1.5))
 
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(white: 0.22))
+                        .fill(isDark ? Color(white: 0.22) : Color(white: 0.96))
                         .frame(width: armWidth, height: size * 0.78)
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(white: 0.22))
+                        .fill(isDark ? Color(white: 0.22) : Color(white: 0.96))
                         .frame(width: size * 0.78, height: armWidth)
                     Circle()
-                        .fill(Color(white: 0.13))
+                        .fill(isDark ? Color(white: 0.13) : Color(white: 0.85))
                         .frame(width: armWidth * 0.7, height: armWidth * 0.7)
 
                     directionGlyph("chevron.up", active: isUpActive).offset(y: -size * 0.28)
@@ -2926,8 +2952,8 @@ struct DPadControl: View {
 
                 case .pspSplit:
                     Circle()
-                        .fill(Color.black.opacity(0.45))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+                        .fill(isDark ? Color.black.opacity(0.45) : Color.primary.opacity(0.08))
+                        .overlay(Circle().strokeBorder(isDark ? Color.white.opacity(0.10) : Color.primary.opacity(0.12), lineWidth: 1))
                     let petalW = size * 0.28
                     let petalH = size * 0.31
                     pspPetal("arrowtriangle.up.fill", active: isUpActive, width: petalW, height: petalH).offset(y: -size * 0.28)
@@ -2967,17 +2993,17 @@ struct DPadControl: View {
 
     private func pspPetal(_ symbol: String, active: Bool, width: CGFloat, height: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 7, style: .continuous)
-            .fill(active ? accent : Color(red: 0.14, green: 0.15, blue: 0.18))
+            .fill(active ? accent : (isDark ? Color(red: 0.14, green: 0.15, blue: 0.18) : Color(uiColor: .systemBackground)))
             .frame(width: width, height: height)
-            .shadow(color: .black.opacity(0.45), radius: 3, x: 0, y: 2)
+            .shadow(color: .black.opacity(isDark ? 0.45 : 0.15), radius: 3, x: 0, y: 2)
             .overlay(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    .strokeBorder(isDark ? Color.white.opacity(0.22) : Color.primary.opacity(0.16), lineWidth: 1)
             )
             .overlay {
                 Image(systemName: symbol)
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(active ? .white : Color.white.opacity(0.75))
+                    .foregroundStyle(active ? .white : (isDark ? Color.white.opacity(0.75) : .primary))
             }
     }
 
@@ -3000,6 +3026,6 @@ struct DPadControl: View {
     private func directionGlyph(_ name: String, active: Bool) -> some View {
         Image(systemName: name)
             .font(.system(size: 12, weight: .bold))
-            .foregroundStyle(active ? accent : Color.white.opacity(0.65))
+            .foregroundStyle(active ? accent : (isDark ? Color.white.opacity(0.65) : Color.primary.opacity(0.65)))
     }
 }

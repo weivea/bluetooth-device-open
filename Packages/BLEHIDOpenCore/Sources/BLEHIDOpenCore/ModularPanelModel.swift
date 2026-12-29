@@ -273,6 +273,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
     case module(ModularFeatureModule)
     case presenter(ModularPresenterAction)
     case gamepad(ModularGamepadWidget)
+    case subpanel(ModularSubpanelDefinition)
     case shortcut(ComboShortcutAction)
     case media(ComboMediaAction)
     case plainKey(UInt8)
@@ -285,6 +286,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return "module:\(m.rawValue)"
         case .presenter(let p): return "presenter:\(p.rawValue)"
         case .gamepad(let g): return "gamepad:\(g.rawValue)"
+        case .subpanel(let def): return "subpanel:\(def.title):\(def.gridColumns)x\(def.gridRows):\(def.widgets.count)"
         case .shortcut(let s): return "shortcut:\(s.rawValue)"
         case .media(let m): return "media:\(m.rawValue)"
         case .plainKey(let code): return "key:\(code)"
@@ -355,9 +357,17 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         return false
     }
 
-    public var requiresAirMouseSensor: Bool {
-        if case .interactive(let w) = self { return w.requiresAirMouseSensor }
+    public var isSubpanel: Bool {
+        if case .subpanel = self { return true }
         return false
+    }
+
+    public var requiresAirMouseSensor: Bool {
+        switch self {
+        case .interactive(let w): return w.requiresAirMouseSensor
+        case .subpanel(let def): return def.widgets.contains { $0.item.requiresAirMouseSensor }
+        default: return false
+        }
     }
 
     public var requiresGamepadCapability: Bool {
@@ -380,6 +390,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return m.title
         case .presenter(let p): return p.title
         case .gamepad(let g): return g.title
+        case .subpanel(let def): return def.title
         case .shortcut(let s): return ComboBarItem.shortcut(s).title(for: deviceType)
         case .media(let m): return ComboBarItem.media(m).title(for: deviceType)
         case .plainKey(let k): return ComboBarItem.plainKey(k).title(for: deviceType)
@@ -394,6 +405,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return m.subtitle
         case .presenter(let p): return p.subtitle
         case .gamepad(let g): return g.subtitle
+        case .subpanel(let def): return "子面板 \(def.gridColumns)×\(def.gridRows)"
         case .shortcut(let s): return ComboBarItem.shortcut(s).subtitle(for: deviceType)
         case .media(let m): return ComboBarItem.media(m).subtitle(for: deviceType)
         case .plainKey, .plainModifier, .plainFn: return "普通键"
@@ -406,6 +418,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return m.systemImage
         case .presenter(let p): return p.systemImage
         case .gamepad(let g): return g.systemImage
+        case .subpanel: return "square.grid.2x2.fill"
         case .shortcut(let s): return ComboBarItem.shortcut(s).systemImage(for: deviceType)
         case .media(let m): return ComboBarItem.media(m).systemImage(for: deviceType)
         case .plainKey(let k): return ComboBarItem.plainKey(k).systemImage(for: deviceType)
@@ -442,9 +455,19 @@ public enum ModularComponentCatalog {
         case .customModules:
             return [
                 ModularComponentSection(
+                    id: "modules-subpanels",
+                    title: "可配置子面板（一层嵌套）",
+                    items: [
+                        .subpanel(ModularSubpanelDefinition.defaultQuickToolsSubpanel()),
+                        .subpanel(ModularSubpanelDefinition(title: "空白子面板", gridColumns: 4, gridRows: 3, autoDismiss: false, widgets: []))
+                    ]
+                ),
+                ModularComponentSection(
                     id: "modules-core",
                     title: "功能模块",
-                    items: ModularFeatureModule.allCases.map { .module($0) }
+                    items: ModularFeatureModule.allCases
+                        .filter { $0 != .quickShortcutsMenu }
+                        .map { .module($0) }
                 )
             ]
 
@@ -685,6 +708,15 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     public static let customizeRow = 11
     public static let customizeCol = 4
 
+    public static let systemBuiltInGroup = "系统自带"
+    public static let defaultCustomGroup = "自定义"
+    public static let reservedGroupNames: Set<String> = ["全部", "已置顶", "系统自带"]
+
+    public static let defaultCategoryKeyboardMouse = "键鼠与演示"
+    public static let defaultCategoryTabletTV = "平板与电视"
+    public static let defaultCategoryGamepad = "游戏手柄"
+    public static let defaultCategoryCustom = "自定义"
+
     public static let comboBuiltInID = "builtin.combo"
     public static let comboLandscapeBuiltInID = "builtin.combo.landscape"
     public static let airMouseBuiltInID = "builtin.airMouse"
@@ -718,6 +750,14 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     public var name: String
     public var systemImage: String
     public var isBuiltIn: Bool
+    /// Level-1 panel group (e.g. "系统自带", "自定义", or user-defined group).
+    public var group: String?
+    /// Optional Level-2 subgroup inside `group`.
+    public var subgroup: String?
+    /// When true, pinned at top of its group/subgroup and aggregated in "已置顶" under "全部".
+    public var isPinned: Bool?
+    /// Optional OS scope tag for custom panels (`nil`/empty = universal across all OSes).
+    public var compatibleDeviceTypes: [HostDeviceType]?
     /// Immutable orientation lock for this panel.
     public let lockedOrientation: ModularPanelOrientation?
     /// Immutable grid column count chosen for this panel's screen size & orientation (e.g. 5 on iPhone portrait, 12 on iPhone landscape).
@@ -726,6 +766,88 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
     public let gridRows: Int
     public var widgets: [ModularWidgetPlacement]
     public var radarSwipes: RadarSwipeMapping
+
+    public var pinned: Bool { isPinned == true }
+
+    public var resolvedGroup: String {
+        if isBuiltIn { return Self.systemBuiltInGroup }
+        if let trimmed = group?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !trimmed.isEmpty,
+           !Self.reservedGroupNames.contains(trimmed) {
+            return trimmed
+        }
+        return Self.defaultCustomGroup
+    }
+
+    public var resolvedSubgroup: String? {
+        if isBuiltIn {
+            if fullScreenGamepadConsole != nil { return Self.defaultCategoryGamepad }
+            switch id {
+            case Self.iPadBuiltInID, Self.androidTabletBuiltInID, Self.androidTVBuiltInID:
+                return Self.defaultCategoryTabletTV
+            default:
+                return Self.defaultCategoryKeyboardMouse
+            }
+        }
+        if let trimmed = subgroup?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+            return trimmed
+        }
+        return nil
+    }
+
+    public static func normalizeCompatibleDeviceTypes(_ types: [HostDeviceType]?) -> [HostDeviceType]? {
+        guard let types, !types.isEmpty else { return nil }
+        var seen = Set<HostDeviceType>()
+        let unique = HostDeviceType.allCases.filter { types.contains($0) && seen.insert($0).inserted }
+        if unique.isEmpty || unique.count == HostDeviceType.allCases.count {
+            return nil
+        }
+        return unique
+    }
+
+    public var resolvedCompatibleDeviceTypes: [HostDeviceType]? {
+        guard !isBuiltIn else { return nil }
+        return Self.normalizeCompatibleDeviceTypes(compatibleDeviceTypes)
+    }
+
+    public var isUniversalCompatibility: Bool {
+        resolvedCompatibleDeviceTypes == nil
+    }
+
+    public func isCompatible(with deviceType: HostDeviceType) -> Bool {
+        guard let restricted = resolvedCompatibleDeviceTypes else { return true }
+        return restricted.contains(deviceType)
+    }
+
+    public var compatibilityBadgeTitle: String? {
+        guard let restricted = resolvedCompatibleDeviceTypes else { return nil }
+        if restricted == [.macOS] { return "Mac 专用" }
+        if restricted == [.windows] { return "Windows 专用" }
+        if restricted == [.iPadOS] { return "iPad 专用" }
+        if restricted == [.androidTablet] { return "Android 平板专用" }
+        if restricted == [.androidTV] { return "Android TV 专用" }
+        if Set(restricted) == Set([.androidTablet, .androidTV]) { return "Android 专用" }
+        let labels = restricted.map { dt -> String in
+            switch dt {
+            case .macOS: return "Mac"
+            case .windows: return "Win"
+            case .iPadOS: return "iPad"
+            case .androidTablet: return "Android"
+            case .androidTV: return "TV"
+            }
+        }
+        return labels.joined(separator: " · ") + " 专用"
+    }
+
+    public var compatibilityBadgeIcon: String? {
+        guard let restricted = resolvedCompatibleDeviceTypes else { return nil }
+        if restricted == [.macOS] { return "laptopcomputer" }
+        if restricted == [.windows] { return "pc" }
+        if restricted == [.iPadOS] { return "ipad" }
+        if restricted == [.androidTV] { return "tv" }
+        if Set(restricted).isSubset(of: [.androidTablet, .androidTV]) { return "tablet.landscape" }
+        return "desktopcomputer"
+    }
 
     public var gridDimensions: ModularPanelGridDimensions {
         ModularPanelGridDimensions(columns: gridColumns, rows: gridRows)
@@ -739,6 +861,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         name: String,
         systemImage: String = "square.grid.3x3.topleft.filled",
         isBuiltIn: Bool = false,
+        group: String? = nil,
+        subgroup: String? = nil,
+        isPinned: Bool? = nil,
+        compatibleDeviceTypes: [HostDeviceType]? = nil,
         lockedOrientation: ModularPanelOrientation? = nil,
         gridColumns: Int? = nil,
         gridRows: Int? = nil,
@@ -749,6 +875,12 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         self.name = name
         self.systemImage = systemImage
         self.isBuiltIn = isBuiltIn
+        let trimmedGroup = group?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.group = (trimmedGroup?.isEmpty == false) ? trimmedGroup : nil
+        let trimmedSub = subgroup?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.subgroup = (trimmedSub?.isEmpty == false) ? trimmedSub : nil
+        self.isPinned = (isPinned == true) ? true : nil
+        self.compatibleDeviceTypes = isBuiltIn ? nil : Self.normalizeCompatibleDeviceTypes(compatibleDeviceTypes)
         let hasConsole = widgets.contains {
             if case .gamepad = $0.item { return true }
             return false
@@ -772,6 +904,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         case name
         case systemImage
         case isBuiltIn
+        case group
+        case subgroup
+        case isPinned
+        case compatibleDeviceTypes
         case lockedOrientation
         case gridColumns
         case gridRows
@@ -785,6 +921,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         let name = try container.decode(String.self, forKey: .name)
         let systemImage = try container.decodeIfPresent(String.self, forKey: .systemImage) ?? "square.grid.3x3.topleft.filled"
         let isBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .isBuiltIn) ?? false
+        let group = try container.decodeIfPresent(String.self, forKey: .group)
+        let subgroup = try container.decodeIfPresent(String.self, forKey: .subgroup)
+        let isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned)
+        let compatTypes = try container.decodeIfPresent([HostDeviceType].self, forKey: .compatibleDeviceTypes)
         let decodedOrientation = try container.decodeIfPresent(ModularPanelOrientation.self, forKey: .lockedOrientation)
         let decodedColumns = try container.decodeIfPresent(Int.self, forKey: .gridColumns)
         let decodedRows = try container.decodeIfPresent(Int.self, forKey: .gridRows)
@@ -817,6 +957,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             name: name,
             systemImage: systemImage,
             isBuiltIn: isBuiltIn,
+            group: group,
+            subgroup: subgroup,
+            isPinned: isPinned,
+            compatibleDeviceTypes: compatTypes,
             lockedOrientation: resolvedOrientation,
             gridColumns: resolvedCols,
             gridRows: resolvedRows,
@@ -1333,16 +1477,12 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedComboPreset(for: deviceType)
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Row 0..5 (5×6): Golden-ratio 50% full-width multi-touch Trackpad
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
+            // Row 0..6 (5×7): Enlarged buttonless multi-touch Trackpad (tap/2-finger click/scroll directly on pad)
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 7),
 
-            // Row 6 (5×1): Integrated Mouse Left (2×1) | Middle Wheel (1×1) | Right (2×1)
-            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
-
-            // Row 7: Spacious Hero Full Keyboard (3×1) + App Switch + Spotlight
-            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            // Row 7: Full Keyboard (2×1) + Physical Fn + App Switch + Spotlight
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainFn, row: 7, col: 2),
             stableWidget(.shortcut(.appSwitch), row: 7, col: 3),
             stableWidget(.shortcut(.spotlight), row: 7, col: 4),
 
@@ -1364,10 +1504,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 10, col: 3),
             stableWidget(.shortcut(.screenshot), row: 10, col: 4),
 
-            // Row 11: Wide Space (2×1) + Input Method + Lightning Drawer + Fixed Customize at (11, 4)
+            // Row 11: Wide Space (2×1) + Input Method + Quick Tools Subpanel + Fixed Customize at (11, 4)
             stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 11, col: 0, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.switchInputMethod), row: 11, col: 2),
-            stableWidget(.module(.quickShortcutsMenu), row: 11, col: 3)
+            stableWidget(.subpanel(ModularSubpanelDefinition.defaultQuickToolsSubpanel(for: deviceType)), row: 11, col: 3)
         ]
 
         return ModularPanelPreset(
@@ -1391,11 +1531,8 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedComboLandscapePreset(for: deviceType)
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Left 6×5 deck: Wide Multi-Touch Trackpad (6×4) + Mouse Left (2×1) | Middle Wheel (2×1) | Right (2×1)
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 4),
-            stableWidget(.interactive(.mouseLeft), row: 4, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 4, col: 2, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 4, col: 4, colSpan: 2, rowSpan: 1),
+            // Left 6×5 deck: Full-height buttonless Multi-Touch Trackpad (6×5)
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 5),
 
             // Right 6×5 worker command deck (cols 6..11, reserved Customize at (4, 11)): Taptic Dial + Edit + Inverted-T
             stableWidget(.interactive(.tapticDial), row: 0, col: 6, colSpan: 2, rowSpan: 2),
@@ -1409,7 +1546,7 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.plainKey(HIDKeyCode.backspace.rawValue), row: 1, col: 11),
 
             stableWidget(.plainKey(HIDKeyCode.escape.rawValue), row: 2, col: 6),
-            stableWidget(.shortcut(.screenshot), row: 2, col: 7),
+            stableWidget(.plainFn, row: 2, col: 7),
             stableWidget(.shortcut(.switchInputMethod), row: 2, col: 8),
             stableWidget(.media(.playPause), row: 2, col: 9),
             stableWidget(.media(.mute), row: 2, col: 10),
@@ -1418,13 +1555,13 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             // Row 3..4: Isolated Inverted-T arrows with breathing shoulders at (3, 7) and (3, 9)
             stableWidget(.plainKey(HIDKeyCode.tab.rawValue), row: 3, col: 6),
             stableWidget(.plainKey(HIDKeyCode.upArrow.rawValue), row: 3, col: 8),
-            stableWidget(.module(.quickShortcutsMenu), row: 3, col: 10),
+            stableWidget(.subpanel(ModularSubpanelDefinition.defaultQuickToolsSubpanel(for: deviceType)), row: 3, col: 10),
 
             stableWidget(.plainKey(HIDKeyCode.space.rawValue), row: 4, col: 6),
             stableWidget(.plainKey(HIDKeyCode.leftArrow.rawValue), row: 4, col: 7),
             stableWidget(.plainKey(HIDKeyCode.downArrow.rawValue), row: 4, col: 8),
             stableWidget(.plainKey(HIDKeyCode.rightArrow.rawValue), row: 4, col: 9),
-            stableWidget(.shortcut(.redo), row: 4, col: 10)
+            stableWidget(.shortcut(.screenshot), row: 4, col: 10)
         ]
 
         return ModularPanelPreset(
@@ -1565,16 +1702,12 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedIPadPreset()
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Row 0..5 (5×6): Generous iPadOS multi-touch Trackpad
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
+            // Row 0..6 (5×7): Enlarged buttonless iPadOS multi-touch Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 7),
 
-            // Row 6: Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
-            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
-
-            // Row 7: Spacious Keyboard (3×1) + Spotlight + Home
-            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 3, rowSpan: 1),
+            // Row 7: Full Keyboard (2×1) + Fn + Spotlight + Home
+            stableWidget(.module(.fullKeyboard), row: 7, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainFn, row: 7, col: 2),
             stableWidget(.shortcut(.spotlight), row: 7, col: 3),
             stableWidget(.shortcut(.home), row: 7, col: 4),
 
@@ -1619,13 +1752,8 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             return defaultExpandedAndroidTabletPreset()
         }
         let widgets: [ModularWidgetPlacement] = [
-            // Row 0..5 (5×6): Generous Android Tablet Trackpad
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 6),
-
-            // Row 6: Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
-            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 6, col: 3, colSpan: 2, rowSpan: 1),
+            // Row 0..6 (5×7): Enlarged buttonless Android Tablet Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 5, rowSpan: 7),
 
             // Row 7: Android System Navigation Bar — Big Back (2×1) + Home (1×1) + Big Multitask (2×1)
             stableWidget(.shortcut(.navigateBack), row: 7, col: 0, colSpan: 2, rowSpan: 1),
@@ -1803,11 +1931,8 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             stableWidget(.shortcut(.previousTab), row: 2, col: 3),
             stableWidget(.shortcut(.nextTab), row: 2, col: 4),
 
-            // Rows 3..5: Precision Trackpad (5×2) + Mouse Left (2×1) | Wheel (1×1) | Right (2×1)
-            stableWidget(.interactive(.trackpad), row: 3, col: 0, colSpan: 5, rowSpan: 2),
-            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 2, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 5, col: 3, colSpan: 2, rowSpan: 1),
+            // Rows 3..5: Enlarged buttonless Precision Trackpad (5×3)
+            stableWidget(.interactive(.trackpad), row: 3, col: 0, colSpan: 5, rowSpan: 3),
 
             // Row 6: Full Keyboard (2×1) + Pure-BLE Productivity Tabs & App Switch
             stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
@@ -1864,16 +1989,12 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedComboPreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            // Rows 0..4 (8×5): Full-width spacious Trackpad
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
+            // Rows 0..5 (8×6): Full-width buttonless spacious Trackpad
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 6),
 
-            // Row 5: Mouse Left (3×1) | Middle Wheel (2×1) | Right (3×1)
-            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
-
-            // Row 6: Spacious Hero Keyboard (3×1) + App Switch (2×1) + Spotlight (2×1) + Screenshot
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            // Row 6: Full Keyboard (2×1) + Fn + App Switch (2×1) + Spotlight (2×1) + Screenshot
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainFn, row: 6, col: 2),
             stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.spotlight), row: 6, col: 5, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.screenshot), row: 6, col: 7),
@@ -1917,11 +2038,8 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedComboLandscapePreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            // Left 6×7: Massive Trackpad (6×6) + Mouse Left (2×1) | Wheel (2×1) | Right (2×1)
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 6),
-            stableWidget(.interactive(.mouseLeft), row: 6, col: 0, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 6, col: 2, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 6, col: 4, colSpan: 2, rowSpan: 1),
+            // Left 6×7: Full-height buttonless Trackpad (6×7)
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 6, rowSpan: 7),
 
             // Right 4×7 (cols 6..9, reserved Customize at (6, 9)): Keyboard + Edit + 2×2 Taptic Dial + Arrows
             stableWidget(.module(.fullKeyboard), row: 0, col: 6, colSpan: 2, rowSpan: 1),
@@ -2059,12 +2177,10 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedIPadPreset() -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
-            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 6),
 
-            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
+            stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 2, rowSpan: 1),
+            stableWidget(.plainFn, row: 6, col: 2),
             stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.spotlight), row: 6, col: 5, colSpan: 2, rowSpan: 1),
             stableWidget(.shortcut(.home), row: 6, col: 7),
@@ -2105,10 +2221,7 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedAndroidTabletPreset() -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 5),
-            stableWidget(.interactive(.mouseLeft), row: 5, col: 0, colSpan: 3, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 5, col: 3, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 5, col: 5, colSpan: 3, rowSpan: 1),
+            stableWidget(.interactive(.trackpad), row: 0, col: 0, colSpan: 8, rowSpan: 6),
 
             stableWidget(.module(.fullKeyboard), row: 6, col: 0, colSpan: 3, rowSpan: 1),
             stableWidget(.shortcut(.appSwitch), row: 6, col: 3, colSpan: 2, rowSpan: 1),
@@ -2248,12 +2361,9 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
     private static func defaultExpandedCreativeDialPreset(for deviceType: HostDeviceType) -> ModularPanelPreset {
         let widgets: [ModularWidgetPlacement] = [
-            // Rows 0..3: 4×4 Hero Taptic Dial on left + 4×3 Trackpad & Mouse L/M/R on right
+            // Rows 0..3: 4×4 Hero Taptic Dial on left + 4×4 buttonless Trackpad on right
             stableWidget(.interactive(.tapticDial), row: 0, col: 0, colSpan: 4, rowSpan: 4),
-            stableWidget(.interactive(.trackpad), row: 0, col: 4, colSpan: 4, rowSpan: 3),
-            stableWidget(.interactive(.mouseLeft), row: 3, col: 4, colSpan: 2, rowSpan: 1),
-            stableWidget(.interactive(.mouseMiddleWheel), row: 3, col: 6, colSpan: 1, rowSpan: 1),
-            stableWidget(.interactive(.mouseRight), row: 3, col: 7, colSpan: 1, rowSpan: 1),
+            stableWidget(.interactive(.trackpad), row: 0, col: 4, colSpan: 4, rowSpan: 4),
 
             // Row 4: Full Keyboard (3×1) + Pure-BLE Tabs / System
             stableWidget(.module(.fullKeyboard), row: 4, col: 0, colSpan: 3, rowSpan: 1),
@@ -2443,10 +2553,13 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
 
 // MARK: - Multi-Panel Persistence Store (Built-In Combo + AirMouse + Unlimited User Custom Panels)
 
-/// Persists all modular panel presets (both built-in and user-created) per `(HostDeviceType, ModularScreenClass)`.
+/// Persists built-in presets per `(HostDeviceType, ModularScreenClass)` and user custom panels
+/// in a cross-OS shared store per `ModularScreenClass` with two-level group metadata.
 @MainActor
 public final class ModularPanelStore: ObservableObject {
     @Published public private(set) var version: Int = 0
+    @Published public private(set) var customGroups: [ModularPanelGroup] = []
+    @Published public private(set) var isDefaultCustomGroupHidden: Bool = false
     @Published public var activeScreenClass: ModularScreenClass = .compact
     @Published public var activeCustomPanelID: String? {
         didSet {
@@ -2456,12 +2569,15 @@ public final class ModularPanelStore: ObservableObject {
 
     /// Current built-in preset layout revision. Bumping this automatically refreshes persisted built-in
     /// defaults on existing installs while preserving 100% of user-created custom panels.
-    public static let currentBuiltInLayoutRevision = 3
+    public static let currentBuiltInLayoutRevision = 4
 
     private let defaults: UserDefaults
     private let keyPrefix: String
     private let activeCustomKey: String
+    private let customGroupsKey: String
+    private let hideDefaultCustomGroupKey: String
     private var cachedPresets: [String: [ModularPanelPreset]] = [:]
+    private var cachedSharedCustomPresets: [ModularScreenClass: [ModularPanelPreset]] = [:]
 
     public init(
         defaults: UserDefaults = .standard,
@@ -2472,8 +2588,18 @@ public final class ModularPanelStore: ObservableObject {
         self.keyPrefix = keyPrefix
         self.activeScreenClass = screenClass
         self.activeCustomKey = keyPrefix + "activeCustomPanelID"
+        self.customGroupsKey = keyPrefix + "customGroups.v1"
+        self.hideDefaultCustomGroupKey = keyPrefix + "hideDefaultCustomGroup.v1"
         self.activeCustomPanelID = defaults.string(forKey: self.activeCustomKey)
+        self.isDefaultCustomGroupHidden = defaults.bool(forKey: self.hideDefaultCustomGroupKey)
+        if let data = defaults.data(forKey: self.customGroupsKey),
+           let decoded = try? JSONDecoder().decode([ModularPanelGroup].self, from: data) {
+            self.customGroups = decoded.filter {
+                !$0.name.isEmpty && !ModularPanelPreset.reservedGroupNames.contains($0.name)
+            }
+        }
         migrateStoredBuiltInsIfNeeded()
+        migrateCustomPanelsToSharedStorageIfNeeded()
     }
 
     public func updateScreenClass(canvasWidth: Double, canvasHeight: Double) {
@@ -2483,9 +2609,19 @@ public final class ModularPanelStore: ObservableObject {
         }
     }
 
-    /// Runs once on store initialization to upgrade any persisted pre-v2 built-in presets while
-    /// preserving all user-created custom panels. Never called from `View.body` getters so
-    /// reading presets never fires `UserDefaults.didChangeNotification` during SwiftUI layout.
+    public static func upgradingLegacyQuickShortcutsMenu(
+        _ preset: ModularPanelPreset,
+        deviceType: HostDeviceType
+    ) -> ModularPanelPreset {
+        guard preset.widgets.contains(where: { $0.item == .module(.quickShortcutsMenu) }) else { return preset }
+        var copy = preset
+        let defaultSub = ModularSubpanelDefinition.defaultQuickToolsSubpanel(for: deviceType)
+        for idx in copy.widgets.indices where copy.widgets[idx].item == .module(.quickShortcutsMenu) {
+            copy.widgets[idx].item = .subpanel(defaultSub)
+        }
+        return copy
+    }
+
     private func migrateStoredBuiltInsIfNeeded() {
         for sc in ModularScreenClass.allCases {
             for deviceType in HostDeviceType.allCases {
@@ -2497,7 +2633,9 @@ public final class ModularPanelStore: ObservableObject {
                     continue
                 }
                 if defaults.integer(forKey: revKey) < Self.currentBuiltInLayoutRevision {
-                    let userCustom = decoded.filter { !$0.isBuiltIn }
+                    let userCustom = decoded
+                        .filter { !$0.isBuiltIn }
+                        .map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: deviceType) }
                     let migrated = defaultPresets(for: deviceType, screenClass: sc) + userCustom
                     if let encoded = try? JSONEncoder().encode(migrated) {
                         defaults.set(encoded, forKey: key)
@@ -2509,34 +2647,99 @@ public final class ModularPanelStore: ObservableObject {
         }
     }
 
+    private func migrateCustomPanelsToSharedStorageIfNeeded() {
+        for sc in ModularScreenClass.allCases {
+            var shared = loadSharedCustomPresetsFromDisk(for: sc)
+            var seenIDs = Set(shared.map(\.id))
+            var sharedMutated = false
+
+            for deviceType in HostDeviceType.allCases {
+                let key = storageKey(for: deviceType, screenClass: sc)
+                guard let data = defaults.data(forKey: key),
+                      let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
+                      !decoded.isEmpty else {
+                    continue
+                }
+                let legacyCustoms = decoded
+                    .filter { !$0.isBuiltIn }
+                    .map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: deviceType) }
+                guard !legacyCustoms.isEmpty else { continue }
+
+                for custom in legacyCustoms where seenIDs.insert(custom.id).inserted {
+                    shared.append(custom)
+                    sharedMutated = true
+                }
+
+                let builtInsOnly = decoded.filter(\.isBuiltIn)
+                if let encodedBuiltIns = try? JSONEncoder().encode(builtInsOnly) {
+                    defaults.set(encodedBuiltIns, forKey: key)
+                }
+                cachedPresets.removeValue(forKey: key)
+            }
+
+            if sharedMutated {
+                let sharedKey = sharedCustomStorageKey(for: sc)
+                if let encodedShared = try? JSONEncoder().encode(shared) {
+                    defaults.set(encodedShared, forKey: sharedKey)
+                }
+            }
+            cachedSharedCustomPresets[sc] = shared
+        }
+    }
+
+    private func loadSharedCustomPresetsFromDisk(for screenClass: ModularScreenClass) -> [ModularPanelPreset] {
+        let sharedKey = sharedCustomStorageKey(for: screenClass)
+        guard let data = defaults.data(forKey: sharedKey),
+              let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data) else {
+            return []
+        }
+        return decoded
+            .filter { !$0.isBuiltIn }
+            .map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: .macOS) }
+    }
+
+    private func sharedCustomPresets(for screenClass: ModularScreenClass) -> [ModularPanelPreset] {
+        if let cached = cachedSharedCustomPresets[screenClass] {
+            return cached
+        }
+        let loaded = loadSharedCustomPresetsFromDisk(for: screenClass)
+        cachedSharedCustomPresets[screenClass] = loaded
+        return loaded
+    }
+
     public func presets(for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> [ModularPanelPreset] {
         let sc = screenClass ?? activeScreenClass
         let key = storageKey(for: deviceType, screenClass: sc)
+        let builtIns: [ModularPanelPreset]
         if let cached = cachedPresets[key] {
-            return cached
-        }
-
-        let resolved: [ModularPanelPreset]
-        if let data = defaults.data(forKey: key),
-           let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
-           !decoded.isEmpty {
-            var result = decoded.filter { $0.id != "builtin.gamepad" }
-            let freshBuiltIns = defaultPresets(for: deviceType, screenClass: sc)
-            for (idx, builtIn) in freshBuiltIns.enumerated() {
-                if !result.contains(where: { $0.id == builtIn.id }) {
-                    result.insert(builtIn, at: min(idx, result.count))
-                }
-            }
-            resolved = result
+            builtIns = cached
         } else {
-            resolved = defaultPresets(for: deviceType, screenClass: sc)
+            let resolved: [ModularPanelPreset]
+            if let data = defaults.data(forKey: key),
+               let decoded = try? JSONDecoder().decode([ModularPanelPreset].self, from: data),
+               !decoded.isEmpty {
+                var result = decoded
+                    .filter { $0.isBuiltIn && $0.id != "builtin.gamepad" }
+                    .map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: deviceType) }
+                let freshBuiltIns = defaultPresets(for: deviceType, screenClass: sc)
+                for (idx, builtIn) in freshBuiltIns.enumerated() {
+                    if !result.contains(where: { $0.id == builtIn.id }) {
+                        result.insert(builtIn, at: min(idx, result.count))
+                    }
+                }
+                resolved = result
+            } else {
+                resolved = defaultPresets(for: deviceType, screenClass: sc)
+            }
+            cachedPresets[key] = resolved
+            builtIns = resolved
         }
-        cachedPresets[key] = resolved
-        return resolved
+        return builtIns + sharedCustomPresets(for: sc)
     }
 
     public func customPresets(for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> [ModularPanelPreset] {
-        presets(for: deviceType, screenClass: screenClass).filter { !$0.isBuiltIn }
+        let sc = screenClass ?? activeScreenClass
+        return sharedCustomPresets(for: sc)
     }
 
     public func preset(id: String, for deviceType: HostDeviceType, screenClass: ModularScreenClass? = nil) -> ModularPanelPreset {
@@ -2608,15 +2811,20 @@ public final class ModularPanelStore: ObservableObject {
         duplicating sourceID: String? = nil,
         orientation: ModularPanelOrientation = .portrait,
         gridDimensions: ModularPanelGridDimensions? = nil,
+        group: String? = nil,
+        subgroup: String? = nil,
+        compatibleDeviceTypes: [HostDeviceType]? = nil,
         for deviceType: HostDeviceType,
         screenClass: ModularScreenClass? = nil
     ) -> ModularPanelPreset {
         let sc = screenClass ?? activeScreenClass
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmed.isEmpty ? "自定义面板 \(customPresets(for: deviceType, screenClass: sc).count + 1)" : trimmed
+        let normalizedGroup = Self.normalizedWritableGroup(group)
+        let normalizedSubgroup = Self.normalizedOptionalLabel(subgroup)
 
         var all = presets(for: deviceType, screenClass: sc)
-        let created: ModularPanelPreset
+        var created: ModularPanelPreset
         if let sourceID, let src = all.first(where: { $0.id == sourceID }) {
             let resolvedOrientation: ModularPanelOrientation =
                 (src.fullScreenGamepadConsole != nil) ? .landscape : orientation
@@ -2640,11 +2848,15 @@ public final class ModularPanelStore: ObservableObject {
                     rows: targetDims.rows
                 )
             }
+            let resolvedCompat = compatibleDeviceTypes ?? src.resolvedCompatibleDeviceTypes
             created = ModularPanelPreset(
                 id: "custom.\(UUID().uuidString)",
                 name: resolvedName,
                 systemImage: resolvedOrientation == .landscape ? "rectangle.split.2x1.fill" : "square.grid.2x2.fill",
                 isBuiltIn: false,
+                group: normalizedGroup,
+                subgroup: normalizedSubgroup,
+                compatibleDeviceTypes: resolvedCompat,
                 lockedOrientation: resolvedOrientation,
                 gridColumns: targetDims.columns,
                 gridRows: targetDims.rows,
@@ -2658,10 +2870,302 @@ public final class ModularPanelStore: ObservableObject {
                 gridDimensions: gridDimensions ?? sc.defaultDimensions(for: orientation),
                 deviceType: deviceType
             )
+            created.group = normalizedGroup
+            created.subgroup = normalizedSubgroup
+            created.compatibleDeviceTypes = ModularPanelPreset.normalizeCompatibleDeviceTypes(compatibleDeviceTypes)
         }
+        ensureGroupRegistered(name: normalizedGroup, subgroup: normalizedSubgroup, notify: true)
         all.append(created)
         save(all, for: deviceType, screenClass: sc)
         return created
+    }
+
+    public func setCompatibleDeviceTypes(
+        _ types: [HostDeviceType]?,
+        forPresetID id: String,
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass? = nil
+    ) {
+        updatePreset(id: id, for: deviceType, screenClass: screenClass) { preset in
+            guard !preset.isBuiltIn else { return }
+            preset.compatibleDeviceTypes = ModularPanelPreset.normalizeCompatibleDeviceTypes(types)
+        }
+    }
+
+    public func setPinned(
+        _ pinned: Bool,
+        forPresetID id: String,
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass? = nil
+    ) {
+        updatePreset(id: id, for: deviceType, screenClass: screenClass) { preset in
+            preset.isPinned = pinned ? true : nil
+        }
+    }
+
+    public func movePreset(
+        id: String,
+        toGroup groupName: String,
+        subgroup: String?,
+        for deviceType: HostDeviceType,
+        screenClass: ModularScreenClass? = nil
+    ) {
+        let targetGroup = Self.normalizedWritableGroup(groupName)
+        let targetSub = Self.normalizedOptionalLabel(subgroup)
+        ensureGroupRegistered(name: targetGroup, subgroup: targetSub, notify: false)
+        updatePreset(id: id, for: deviceType, screenClass: screenClass) { preset in
+            guard !preset.isBuiltIn else { return }
+            preset.group = targetGroup
+            preset.subgroup = targetSub
+        }
+        persistCustomGroups(notify: true)
+    }
+
+    // MARK: - Two-Level Group & Subgroup Management
+
+    private static func normalizedOptionalLabel(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return String(trimmed.prefix(32))
+    }
+
+    private static func normalizedWritableGroup(_ raw: String?) -> String {
+        guard let label = normalizedOptionalLabel(raw),
+              !ModularPanelPreset.reservedGroupNames.contains(label) else {
+            return ModularPanelPreset.defaultCustomGroup
+        }
+        return label
+    }
+
+    private func persistCustomGroups(notify: Bool) {
+        if let data = try? JSONEncoder().encode(customGroups) {
+            defaults.set(data, forKey: customGroupsKey)
+        }
+        if notify {
+            version &+= 1
+        }
+    }
+
+    private func setDefaultCustomGroupHidden(_ hidden: Bool) {
+        isDefaultCustomGroupHidden = hidden
+        defaults.set(hidden, forKey: hideDefaultCustomGroupKey)
+    }
+
+    private func ensureGroupRegistered(name: String, subgroup: String?, notify: Bool) {
+        let cleanGroup = Self.normalizedWritableGroup(name)
+        let cleanSub = Self.normalizedOptionalLabel(subgroup)
+        if cleanGroup == ModularPanelPreset.defaultCustomGroup {
+            setDefaultCustomGroupHidden(false)
+        }
+        if let idx = customGroups.firstIndex(where: { $0.name == cleanGroup }) {
+            if let cleanSub, !customGroups[idx].subgroups.contains(cleanSub) {
+                customGroups[idx].subgroups.append(cleanSub)
+                persistCustomGroups(notify: notify)
+            }
+        } else {
+            customGroups.append(ModularPanelGroup(name: cleanGroup, subgroups: cleanSub.map { [$0] } ?? []))
+            persistCustomGroups(notify: notify)
+        }
+    }
+
+    @discardableResult
+    public func createGroup(name: String, icon: String? = nil, initialSubgroups: [String] = []) -> Bool {
+        guard let clean = Self.normalizedOptionalLabel(name),
+              !ModularPanelPreset.reservedGroupNames.contains(clean) else {
+            return false
+        }
+        if clean == ModularPanelPreset.defaultCustomGroup {
+            setDefaultCustomGroupHidden(false)
+        }
+        if let idx = customGroups.firstIndex(where: { $0.name == clean }) {
+            if let icon { customGroups[idx].icon = icon }
+            for s in initialSubgroups {
+                if let cleanSub = Self.normalizedOptionalLabel(s), !customGroups[idx].subgroups.contains(cleanSub) {
+                    customGroups[idx].subgroups.append(cleanSub)
+                }
+            }
+        } else {
+            customGroups.append(ModularPanelGroup(name: clean, icon: icon, subgroups: initialSubgroups))
+        }
+        persistCustomGroups(notify: true)
+        return true
+    }
+
+    @discardableResult
+    public func addSubgroup(_ subgroupName: String, toGroup groupName: String) -> Bool {
+        guard let cleanSub = Self.normalizedOptionalLabel(subgroupName) else { return false }
+        let targetGroup = Self.normalizedWritableGroup(groupName)
+        guard targetGroup != ModularPanelPreset.systemBuiltInGroup else { return false }
+        ensureGroupRegistered(name: targetGroup, subgroup: cleanSub, notify: true)
+        return true
+    }
+
+    @discardableResult
+    public func renameGroup(from oldName: String, to newName: String) -> Bool {
+        guard let cleanOld = Self.normalizedOptionalLabel(oldName),
+              let cleanNew = Self.normalizedOptionalLabel(newName),
+              cleanOld != cleanNew,
+              cleanOld != ModularPanelPreset.systemBuiltInGroup,
+              !ModularPanelPreset.reservedGroupNames.contains(cleanNew) else {
+            return false
+        }
+        if cleanOld == ModularPanelPreset.defaultCustomGroup {
+            setDefaultCustomGroupHidden(true)
+        }
+        if cleanNew == ModularPanelPreset.defaultCustomGroup {
+            setDefaultCustomGroupHidden(false)
+        }
+
+        if let oldIdx = customGroups.firstIndex(where: { $0.name == cleanOld }) {
+            let oldGroup = customGroups.remove(at: oldIdx)
+            if let mergeIdx = customGroups.firstIndex(where: { $0.name == cleanNew }) {
+                for sub in oldGroup.subgroups where !customGroups[mergeIdx].subgroups.contains(sub) {
+                    customGroups[mergeIdx].subgroups.append(sub)
+                }
+            } else {
+                customGroups.insert(ModularPanelGroup(name: cleanNew, icon: oldGroup.icon, subgroups: oldGroup.subgroups), at: oldIdx)
+            }
+        } else if !customGroups.contains(where: { $0.name == cleanNew }) {
+            customGroups.append(ModularPanelGroup(name: cleanNew))
+        }
+
+        for sc in ModularScreenClass.allCases {
+            var all = presets(for: .macOS, screenClass: sc)
+            var changed = false
+            for idx in all.indices where !all[idx].isBuiltIn && all[idx].resolvedGroup == cleanOld {
+                all[idx].group = cleanNew
+                changed = true
+            }
+            if changed {
+                save(all, for: .macOS, screenClass: sc)
+            }
+        }
+        persistCustomGroups(notify: true)
+        return true
+    }
+
+    @discardableResult
+    public func deleteGroup(name: String, deletePanels: Bool = false) -> Bool {
+        guard let clean = Self.normalizedOptionalLabel(name),
+              clean != ModularPanelPreset.systemBuiltInGroup,
+              !ModularPanelPreset.reservedGroupNames.contains(clean) else {
+            return false
+        }
+        let deletingDefaultCustom = (clean == ModularPanelPreset.defaultCustomGroup)
+        customGroups.removeAll { $0.name == clean }
+        if deletingDefaultCustom {
+            setDefaultCustomGroupHidden(true)
+        }
+        let fallback: String? = deletingDefaultCustom
+            ? customGroups.first(where: { $0.name != clean })?.name
+            : ModularPanelPreset.defaultCustomGroup
+
+        var movedIntoDefault = false
+        for sc in ModularScreenClass.allCases {
+            var all = presets(for: .macOS, screenClass: sc)
+            var changed = false
+            if deletePanels || fallback == nil {
+                let before = all.count
+                all.removeAll { !$0.isBuiltIn && $0.resolvedGroup == clean }
+                changed = (all.count != before)
+                if let activeID = activeCustomPanelID, !all.contains(where: { $0.id == activeID }) {
+                    activeCustomPanelID = nil
+                }
+            } else if let targetFallback = fallback {
+                for idx in all.indices where !all[idx].isBuiltIn && all[idx].resolvedGroup == clean {
+                    all[idx].group = targetFallback
+                    if targetFallback == ModularPanelPreset.defaultCustomGroup {
+                        movedIntoDefault = true
+                    }
+                    changed = true
+                }
+            }
+            if changed {
+                save(all, for: .macOS, screenClass: sc)
+            }
+        }
+        if movedIntoDefault {
+            setDefaultCustomGroupHidden(false)
+        }
+        persistCustomGroups(notify: true)
+        return true
+    }
+
+    @discardableResult
+    public func renameSubgroup(from oldSub: String, to newSub: String, inGroup groupName: String) -> Bool {
+        guard let cleanOld = Self.normalizedOptionalLabel(oldSub),
+              let cleanNew = Self.normalizedOptionalLabel(newSub),
+              cleanOld != cleanNew else {
+            return false
+        }
+        let targetGroup = Self.normalizedWritableGroup(groupName)
+        guard targetGroup != ModularPanelPreset.systemBuiltInGroup else { return false }
+        if let idx = customGroups.firstIndex(where: { $0.name == targetGroup }) {
+            var subs = customGroups[idx].subgroups
+            if let oldPos = subs.firstIndex(of: cleanOld) {
+                if subs.contains(cleanNew) {
+                    subs.remove(at: oldPos)
+                } else {
+                    subs[oldPos] = cleanNew
+                }
+            } else if !subs.contains(cleanNew) {
+                subs.append(cleanNew)
+            }
+            customGroups[idx].subgroups = subs
+        } else {
+            customGroups.append(ModularPanelGroup(name: targetGroup, subgroups: [cleanNew]))
+        }
+
+        for sc in ModularScreenClass.allCases {
+            var all = presets(for: .macOS, screenClass: sc)
+            var changed = false
+            for idx in all.indices where !all[idx].isBuiltIn
+                && all[idx].resolvedGroup == targetGroup
+                && all[idx].resolvedSubgroup == cleanOld {
+                all[idx].subgroup = cleanNew
+                changed = true
+            }
+            if changed {
+                save(all, for: .macOS, screenClass: sc)
+            }
+        }
+        persistCustomGroups(notify: true)
+        return true
+    }
+
+    @discardableResult
+    public func deleteSubgroup(_ subgroupName: String, inGroup groupName: String, deletePanels: Bool = false) -> Bool {
+        guard let cleanSub = Self.normalizedOptionalLabel(subgroupName) else { return false }
+        let targetGroup = Self.normalizedWritableGroup(groupName)
+        guard targetGroup != ModularPanelPreset.systemBuiltInGroup else { return false }
+        if let idx = customGroups.firstIndex(where: { $0.name == targetGroup }) {
+            customGroups[idx].subgroups.removeAll { $0 == cleanSub }
+        }
+        for sc in ModularScreenClass.allCases {
+            var all = presets(for: .macOS, screenClass: sc)
+            var changed = false
+            if deletePanels {
+                let before = all.count
+                all.removeAll { !$0.isBuiltIn && $0.resolvedGroup == targetGroup && $0.resolvedSubgroup == cleanSub }
+                changed = (all.count != before)
+                if let activeID = activeCustomPanelID, !all.contains(where: { $0.id == activeID }) {
+                    activeCustomPanelID = nil
+                }
+            } else {
+                for idx in all.indices where !all[idx].isBuiltIn
+                    && all[idx].resolvedGroup == targetGroup
+                    && all[idx].resolvedSubgroup == cleanSub {
+                    all[idx].subgroup = nil
+                    changed = true
+                }
+            }
+            if changed {
+                save(all, for: .macOS, screenClass: sc)
+            }
+        }
+        persistCustomGroups(notify: true)
+        return true
     }
 
     public func renamePreset(
@@ -2698,38 +3202,40 @@ public final class ModularPanelStore: ObservableObject {
         screenClass: ModularScreenClass? = nil
     ) -> ModularPanelPreset? {
         let sc = screenClass ?? activeScreenClass
+        let raw: ModularPanelPreset?
         switch id {
         case ModularPanelPreset.comboBuiltInID:
-            return ModularPanelPreset.defaultComboPreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultComboPreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.comboLandscapeBuiltInID:
-            return ModularPanelPreset.defaultComboLandscapePreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultComboLandscapePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.airMouseBuiltInID:
-            return ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultAirMousePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.airMouseLandscapeBuiltInID:
-            return ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultAirMouseLandscapePreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.mediaPresenterBuiltInID:
-            return ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultMediaPresenterPreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.creativeDialBuiltInID:
-            return ModularPanelPreset.defaultCreativeDialPreset(for: deviceType, screenClass: sc)
+            raw = ModularPanelPreset.defaultCreativeDialPreset(for: deviceType, screenClass: sc)
         case ModularPanelPreset.iPadBuiltInID:
-            return ModularPanelPreset.defaultIPadPreset(screenClass: sc)
+            raw = ModularPanelPreset.defaultIPadPreset(screenClass: sc)
         case ModularPanelPreset.androidTabletBuiltInID:
-            return ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc)
+            raw = ModularPanelPreset.defaultAndroidTabletPreset(screenClass: sc)
         case ModularPanelPreset.androidTVBuiltInID:
-            return ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
+            raw = ModularPanelPreset.defaultAndroidTVPreset(screenClass: sc)
         case ModularPanelPreset.xboxGamepadBuiltInID:
-            return ModularPanelPreset.defaultXboxGamepadPreset()
+            raw = ModularPanelPreset.defaultXboxGamepadPreset()
         case ModularPanelPreset.switchGamepadBuiltInID:
-            return ModularPanelPreset.defaultSwitchGamepadPreset()
+            raw = ModularPanelPreset.defaultSwitchGamepadPreset()
         case ModularPanelPreset.joyConLeftGamepadBuiltInID:
-            return ModularPanelPreset.defaultJoyConLeftGamepadPreset()
+            raw = ModularPanelPreset.defaultJoyConLeftGamepadPreset()
         case ModularPanelPreset.joyConRightGamepadBuiltInID:
-            return ModularPanelPreset.defaultJoyConRightGamepadPreset()
+            raw = ModularPanelPreset.defaultJoyConRightGamepadPreset()
         case ModularPanelPreset.pspGamepadBuiltInID:
-            return ModularPanelPreset.defaultPSPGamepadPreset()
+            raw = ModularPanelPreset.defaultPSPGamepadPreset()
         default:
-            return nil
+            raw = nil
         }
+        return raw.map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: deviceType) }
     }
 
     public func isBuiltInPresetModified(
@@ -2771,13 +3277,11 @@ public final class ModularPanelStore: ObservableObject {
     }
 
     /// Resets every built-in preset across all OS device types and screen classes back to factory defaults,
-    /// while preserving all user-created custom panels untouched.
+    /// while preserving all cross-OS user-created custom panels untouched.
     public func resetAllBuiltInPresets() {
         for sc in ModularScreenClass.allCases {
             for deviceType in HostDeviceType.allCases {
-                let existing = presets(for: deviceType, screenClass: sc)
-                let userCustom = existing.filter { !$0.isBuiltIn }
-                let refreshed = defaultPresets(for: deviceType, screenClass: sc) + userCustom
+                let refreshed = defaultPresets(for: deviceType, screenClass: sc)
                 let key = storageKey(for: deviceType, screenClass: sc)
                 if let data = try? JSONEncoder().encode(refreshed) {
                     defaults.set(data, forKey: key)
@@ -2805,17 +3309,30 @@ public final class ModularPanelStore: ObservableObject {
             ModularPanelPreset.defaultJoyConLeftGamepadPreset(),
             ModularPanelPreset.defaultJoyConRightGamepadPreset(),
             ModularPanelPreset.defaultPSPGamepadPreset()
-        ]
+        ].map { Self.upgradingLegacyQuickShortcutsMenu($0, deviceType: deviceType) }
     }
 
     private func save(_ all: [ModularPanelPreset], for deviceType: HostDeviceType, screenClass: ModularScreenClass) {
+        let builtIns = all.filter(\.isBuiltIn)
+        let customs = all.filter { !$0.isBuiltIn }
+
         let key = storageKey(for: deviceType, screenClass: screenClass)
-        cachedPresets[key] = all
-        if let data = try? JSONEncoder().encode(all) {
+        cachedPresets[key] = builtIns
+        if let data = try? JSONEncoder().encode(builtIns) {
             defaults.set(data, forKey: key)
         }
         defaults.set(Self.currentBuiltInLayoutRevision, forKey: key + ".builtInRev")
+
+        let sharedKey = sharedCustomStorageKey(for: screenClass)
+        cachedSharedCustomPresets[screenClass] = customs
+        if let customData = try? JSONEncoder().encode(customs) {
+            defaults.set(customData, forKey: sharedKey)
+        }
         version &+= 1
+    }
+
+    private func sharedCustomStorageKey(for screenClass: ModularScreenClass) -> String {
+        keyPrefix + "custom.shared." + screenClass.rawValue
     }
 
     private func storageKey(for deviceType: HostDeviceType, screenClass: ModularScreenClass) -> String {
