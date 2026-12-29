@@ -290,7 +290,7 @@ struct HostLinkControlSheet: View {
             HapticFeedback.selection()
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
-                onOpenProShowcase(.smoothTrackpad)
+                onOpenProShowcase(.whiteboardAndOverlay)
             }
         } label: {
             HStack(spacing: 11) {

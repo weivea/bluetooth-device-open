@@ -100,7 +100,7 @@ struct FloatingOverlayLayer: View {
         }
         .ignoresSafeArea(.keyboard)
         .sheet(isPresented: $showProShowcase) {
-            ProUpgradeShowcaseSheet(initialSlide: .smoothTrackpad)
+            ProUpgradeShowcaseSheet(initialSlide: .whiteboardAndOverlay)
         }
         .alert(
             "删除自定义面板？",

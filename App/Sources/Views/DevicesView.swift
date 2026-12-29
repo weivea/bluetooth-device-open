@@ -399,9 +399,9 @@ struct DevicesView: View {
             Button {
                 HapticFeedback.selection()
                 if let onOpenProShowcase {
-                    onOpenProShowcase(.smoothTrackpad)
+                    onOpenProShowcase(.whiteboardAndOverlay)
                 } else {
-                    localProSlide = .smoothTrackpad
+                    localProSlide = .whiteboardAndOverlay
                 }
             } label: {
                 HStack(spacing: 11) {
