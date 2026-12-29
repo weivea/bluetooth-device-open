@@ -11,6 +11,7 @@ struct ControlCenterSheet: View {
 
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var panelStore: ModularPanelStore
+    @EnvironmentObject private var updateManager: AppUpdateManager
 
     let activePresetID: String
     let onSelectPreset: (String) -> Void
@@ -169,7 +170,14 @@ struct ControlCenterSheet: View {
                     sidebarRow(item: .trackpadKeyboard, title: "触控板与键盘", icon: "hand.draw.fill", color: .blue)
                     sidebarRow(item: .airMouse, title: "飞行空鼠", icon: "scope", color: .cyan)
                     sidebarRow(item: .gamepad, title: "游戏手柄", icon: "gamecontroller.fill", color: .green)
-                    sidebarRow(item: .generalDiagnostics, title: "通用与诊断", icon: "waveform.path.ecg", color: .gray)
+                    sidebarRow(
+                        item: .generalDiagnostics,
+                        title: "通用与诊断",
+                        icon: "waveform.path.ecg",
+                        color: .gray,
+                        badge: updateManager.hasUnignoredUpdate ? "有新版本" : nil,
+                        badgeColor: .accentColor
+                    )
                 }
 
                 Section {

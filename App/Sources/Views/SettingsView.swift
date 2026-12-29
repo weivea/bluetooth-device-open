@@ -28,6 +28,7 @@ struct SettingsView: View {
 
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var panelStore: ModularPanelStore
+    @EnvironmentObject private var updateManager: AppUpdateManager
 
     @AppStorage(AppSettingsKey.cursorSensitivity) private var cursorSensitivity = AppSettingsDefault.cursorSensitivity
     @AppStorage(AppSettingsKey.naturalScrolling) private var naturalScrolling = AppSettingsDefault.naturalScrolling
@@ -76,6 +77,12 @@ struct SettingsView: View {
         let champagne = Color(red: 0.95, green: 0.83, blue: 0.56)
 
         return List {
+            if updateManager.hasUnignoredUpdate {
+                Section {
+                    AppUpdateBannerCard()
+                }
+            }
+
             // 0. Refreshed Pro Discovery Hero
             Section {
                 Button {
@@ -204,18 +211,27 @@ struct SettingsView: View {
                             Text("通用与诊断")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text("自动重连 · BLE 协议诊断 · 恢复默认模板")
+                            Text("自动重连 · BLE 协议诊断 · 软件更新")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 4)
-                        Text(healthIsOK ? "正常" : "需检查")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill((healthIsOK ? Color.green : Color.orange).opacity(0.14)))
-                            .foregroundStyle(healthIsOK ? .green : .orange)
+                        if updateManager.hasUnignoredUpdate {
+                            Text("有新版本")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                                .foregroundStyle(Color.accentColor)
+                        } else {
+                            Text(healthIsOK ? "正常" : "需检查")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill((healthIsOK ? Color.green : Color.orange).opacity(0.14)))
+                                .foregroundStyle(healthIsOK ? .green : .orange)
+                        }
                     }
                     .padding(.vertical, 2)
                 }
@@ -511,9 +527,11 @@ struct GeneralAndDiagnosticsView: View {
                 Text("蓝牙协议会根据当前控制面与目标主机自动选择。仅在极少数 BIOS 或严格主机上才需开启极简纯键鼠模式。")
             }
 
-            Section("关于开源版") {
-                LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
-                LabeledContent("许可协议", value: "GPL-3.0 开源纯蓝牙版")
+            AppVersionAndUpdateSection(
+                sectionTitle: "关于与软件更新",
+                appDisplayName: "BT 外设",
+                editionSubtitle: "GPL-3.0 开源纯蓝牙版"
+            ) {
                 if let onOpenProShowcase {
                     Button {
                         HapticFeedback.selection()

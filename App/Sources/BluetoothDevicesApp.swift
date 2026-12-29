@@ -102,6 +102,7 @@ struct BluetoothDevicesApp: App {
     @UIApplicationDelegateAdaptor(AppOrientationDelegate.self) private var orientationDelegate
     @StateObject private var controller: HIDDeviceController
     @StateObject private var hostAliases: HostAliasStore
+    @StateObject private var updateManager = AppUpdateManager()
     @AppStorage(AppSettingsKey.autoAdvertise) private var autoAdvertise = AppSettingsDefault.autoAdvertise
     @Environment(\.scenePhase) private var scenePhase
 
@@ -147,6 +148,7 @@ struct BluetoothDevicesApp: App {
             RemoteWorkspaceView()
                 .environmentObject(controller)
                 .environmentObject(hostAliases)
+                .environmentObject(updateManager)
                 .onAppear {
                     configureBatteryReporting()
                     if autoAdvertise {
@@ -154,6 +156,7 @@ struct BluetoothDevicesApp: App {
                     } else {
                         controller.monitor.start()
                     }
+                    updateManager.checkAutomaticallyIfNeeded()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
@@ -164,6 +167,7 @@ struct BluetoothDevicesApp: App {
                     } else if phase == .active {
                         syncBatteryLevel()
                         controller.handleAppDidBecomeActive(autoAdvertise: autoAdvertise)
+                        updateManager.checkAutomaticallyIfNeeded()
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in

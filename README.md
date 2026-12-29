@@ -32,7 +32,7 @@
 
 其他核心能力：
 - **多主机独占路由与 OS 自动识别**：可同时保持多台主机蓝牙连接，但输入始终仅路由至当前选中的唯一主机，并按 `macOS` / `iPadOS` / `Windows` / `Android 平板` / `Android 电视` 自动适配快捷键与多指手势。
-- **纯前台低权限运行**：仅申请蓝牙权限，不声明后台运行模式，不采集任何个人数据（详见 [隐私政策](./PRIVACY.md)）。
+- **纯前台低权限运行与官方版本检测**：仅申请蓝牙权限，不声明后台运行模式，不采集任何个人数据（详见 [隐私政策](./PRIVACY.md)）；内置基于 Apple App Store Lookup API 的无打扰软件更新检测（24 小时自动节流 + 设置页手动「检查更新」与版本更新日志展示）。
 
 ### 3. Windows 蓝牙保活助手 — 「BT 外设助手」（`WindowsCompanion/`）
 Windows 10/11 原生 `BthLEEnum` 在手机 App 强退、休眠或 iOS 15 分钟蓝牙地址轮换后，容易让 HID 设备节点进入 `CM_PROB_PHANTOM` 幽灵状态或 `Code 10` 驱动异常。开源配套的 `.NET 8` 托盘应用 **「BT 外设助手」** 提供首次引导与实时状态面板、蓝牙开关动态感知、反向 BLE 唤醒信标（`7E57C0DE-1812-4A4B-9C5D-B7D3E1000099`）、连续超时主动重配指引（一键直达 Windows 蓝牙设置）及一键复制诊断报告，支持免装运行时的单文件打包。详情见 [`WindowsCompanion/README.md`](./WindowsCompanion/README.md)。
