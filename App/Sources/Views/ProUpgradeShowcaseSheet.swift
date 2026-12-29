@@ -274,9 +274,9 @@ struct ProUpgradeShowcaseSheet: View {
                         )
                     )
                 VStack(spacing: 10) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 10) {
                         metricBadge(value: "120 Hz", label: "原生触控", color: .cyan)
-                        metricBadge(value: "全语种", label: "输入法/语音", color: .blue)
+                        metricBadge(value: "系统输入法/语音", label: "毫秒直输", color: .blue)
                         metricBadge(value: "双端支持", label: "Mac & Win", color: .indigo)
                     }
                     HStack(spacing: 6) {
@@ -487,9 +487,12 @@ struct ProUpgradeShowcaseSheet: View {
             Text(value)
                 .font(.subheadline.monospacedDigit().weight(.bold))
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
             Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
