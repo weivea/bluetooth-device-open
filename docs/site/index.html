@@ -241,70 +241,55 @@
       </div>
     </section>
 
-    <!-- Optional Windows BLE Helper -->
+    <!-- Optional Unified Free Windows BLE Keep-Alive Companion -->
     <section class="section" id="windows-helper">
       <div class="container">
         <div class="section-header">
           <h2>
-            <span data-lang="zh">可选开源工具：Windows「BT 外设助手」</span>
-            <span data-lang="en">Optional Open-Source Tool: Windows BLE Reconnect Helper</span>
+            <span data-lang="zh">可选免费工具：Windows 蓝牙防断连保活</span>
+            <span data-lang="en">Optional Free Tool: Windows BLE Reconnect Guard</span>
           </h2>
           <p>
-            <span data-lang="zh">日常使用完全不需要安装电脑软件。仅当你在 Windows 10/11 上遇到强退手机 App 或蓝牙休眠后无法自动回连时，可选用此极轻量开源托盘助手。</span>
-            <span data-lang="en">Not required for normal use. Install this lightweight open-source tray helper only if Windows 10/11 struggles to auto-reconnect after force-quitting the iOS app or system sleep.</span>
+            <span data-lang="zh">日常使用完全不需要安装电脑软件。仅当你在 Windows 10/11 上遇到休眠或重开 App 后蓝牙难以自动回连时，可免费安装我们统一的 <strong>BT Devices 伴侣</strong>（纯蓝牙保活功能对开源版永久免费）。</span>
+            <span data-lang="en">Not required for normal use. If Windows 10/11 struggles to auto-reconnect after sleep or relaunching the app, install our unified free <strong>BT Devices Companion</strong> — Windows BLE keep-alive is completely free for BT Devices Open Edition.</span>
           </p>
         </div>
 
         <article class="card">
           <div class="card-head">
-            <img class="app-icon-desktop" src="./assets/helper-icon-win.png" alt="BT Devices Helper Icon" width="56" height="56">
+            <img class="app-icon-ios" src="./assets/app-icon-open.png" alt="BT Devices Windows Keep-Alive" width="52" height="52">
             <div class="card-head-titles">
               <div class="badge-row" style="margin-bottom: 6px;">
                 <span class="badge badge-blue">Windows 10 (2004+) / Windows 11</span>
-                <span class="badge badge-green">GPL-3.0 · .NET 8 Self-Contained</span>
+                <span class="badge badge-green">
+                  <span data-lang="zh">开源版免费保活 · 零运行库</span>
+                  <span data-lang="en">Free BLE Keep-Alive · Zero Runtime</span>
+                </span>
               </div>
               <h3>
-                <span data-lang="zh">BT 外设助手（Windows 蓝牙保活托盘）</span>
-                <span data-lang="en">BT Devices Helper (Windows BLE Tray Utility)</span>
+                <span data-lang="zh">BT Devices 伴侣（统一 Windows 蓝牙保活工具）</span>
+                <span data-lang="en">BT Devices Companion (Unified Windows BLE Guard)</span>
               </h3>
             </div>
           </div>
 
           <p>
-            <span data-lang="zh">自动识别 Windows 幽灵蓝牙 HID 节点，通过反向低功耗蓝牙唤醒信标一键拉起连接；内置中英双语托盘与状态窗口、蓝牙开关感知与一键诊断复制。单文件绿色免装运行库，仅服务于开源版纯蓝牙保活。</span>
-            <span data-lang="en">Detects phantom Windows BLE HID nodes and revives connections via a local reverse-BLE wake beacon. Bilingual ZH/EN tray &amp; status window, single-file self-contained build with zero runtime dependencies.</span>
+            <span data-lang="zh">与 BT 外设 Pro 共用同一款免费 Windows 桌面伴侣：自动识别 Windows 幽灵蓝牙 HID 节点并通过反向 BLE 信标一键拉回连接，支持 Code 10 一键修复与中英双语界面。纯蓝牙保活对开源版完全免费；未来若升级手机端 BT 外设 Pro，电脑端零重装即可直接解锁全部高级增强功能。</span>
+            <span data-lang="en">One unified free Windows companion for both Open and Pro editions: automatically revives phantom Windows BLE HID nodes via reverse-BLE wake beacons, offers 1-click Code 10 node repair, and supports bilingual ZH/EN UI. Free for Open Edition BLE keep-alive — and requires zero reinstall if you later upgrade to BT Devices Pro.</span>
           </p>
 
-          <div class="grid-2" style="margin-top: 14px;">
-            <div class="download-actions" style="margin: 0;">
-              <a class="btn btn-primary" href="https://github.com/weivea/bluetooth-device-open/releases/latest" target="_blank" rel="noopener noreferrer">
-                <span data-lang="zh">前往 GitHub Releases 下载</span>
-                <span data-lang="en">Download from GitHub Releases</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-              <a class="btn btn-secondary" data-config-link="winHelperMirrorUrl" href="#" target="_blank" rel="noopener noreferrer" hidden>
-                <span data-lang="zh">国内高速镜像下载</span>
-                <span data-lang="en">China High-Speed Mirror</span>
-                <span aria-hidden="true">↓</span>
-              </a>
-            </div>
-
-            <div class="code-block" style="margin: 0;">
-              <div class="code-header">
-                <span>Windows SHA-256 (PowerShell)</span>
-                <button type="button" class="copy-btn" data-copy-target="cmd-sha-open-win" data-label-zh="复制命令" data-label-en="Copy">
-                  <span data-lang="zh">复制命令</span>
-                  <span data-lang="en">Copy</span>
-                </button>
-              </div>
-              <pre><code id="cmd-sha-open-win">Get-FileHash .\BTDevicesCompanion-win-x64-standalone.zip -Algorithm SHA256</code></pre>
-            </div>
+          <div class="download-actions" style="margin-top: 14px;">
+            <a class="btn btn-primary" href="https://weivea.github.io/bt-devices-pro/#downloads" target="_blank" rel="noopener noreferrer">
+              <span data-lang="zh">前往下载免费 Windows 伴侣</span>
+              <span data-lang="en">Download Free Windows Companion</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/weivea/bt-devices-pro/releases/latest" target="_blank" rel="noopener noreferrer">
+              <span data-lang="zh">GitHub Releases（含 SHA256SUMS）</span>
+              <span data-lang="en">GitHub Releases (with SHA256SUMS)</span>
+              <span aria-hidden="true">↗</span>
+            </a>
           </div>
-
-          <p class="meta-note" style="margin-top: 14px;">
-            <span data-lang="zh">交付包名：<code>BTDevicesCompanion-win-x64-standalone.zip</code>（解压后运行 <code>BTDevicesCompanion.exe</code>）。首次运行若弹出 Windows SmartScreen 蓝色提示框，核对 <code>SHA256SUMS.txt</code> 一致后点「更多信息 → 仍要运行」即可。</span>
-            <span data-lang="en">Artifact: <code>BTDevicesCompanion-win-x64-standalone.zip</code> (extract and run <code>BTDevicesCompanion.exe</code>). On first run, verify against <code>SHA256SUMS.txt</code>, then choose <strong>More info → Run anyway</strong> if SmartScreen prompts.</span>
-          </p>
         </article>
       </div>
     </section>

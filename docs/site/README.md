@@ -4,9 +4,9 @@
 
 | App Store Connect 字段 | 对应页面 | 说明 |
 | --- | --- | --- |
-| **Marketing / Website URL** | `index.html` | 纯蓝牙 BLE HID 产品主页 + 开源 Windows「BT 外设助手」下载与校验 |
+| **Marketing / Website URL** | `index.html` | 纯蓝牙 BLE HID 产品主页 + 统一免费 Windows 蓝牙保活伴侣指引 |
 | **Privacy Policy URL** | `privacy.html` | 极简纯蓝牙隐私政策（仅前台蓝牙权限、零后台模式、零数据收集、如实披露只读 iTunes Lookup 更新检测） |
-| **Support URL** | `support.html` | 纯蓝牙配对引导、Windows 双端删配对与「BT 外设助手」排错、iPadOS / Android 提示与 GitHub Issues |
+| **Support URL** | `support.html` | 纯蓝牙配对引导、Windows 双端删配对与免费蓝牙保活排错、iPadOS / Android 提示与 GitHub Issues |
 
 ## 本地预览
 
@@ -16,7 +16,7 @@ python3 -m http.server -d docs/site 18766
 
 ## 上线配置（单点修改 `SITE_CONFIG`）
 
-所有外部链接集中在 `docs/site/i18n.js` 顶部的 `SITE_CONFIG`（`appStoreUrl`、`siblingSiteUrl`、`winHelperMirrorUrl`、`supportEmail`）；留空时页面会自动隐藏未启用链接或显示简洁状态徽章，无需修改 HTML。
+所有外部链接集中在 `docs/site/i18n.js` 顶部的 `SITE_CONFIG`（`appStoreUrl`、`siblingSiteUrl`、`supportEmail`）；留空时页面会自动隐藏未启用链接或显示简洁状态徽章，无需修改 HTML。
 
 ## 零 Pipeline 部署方式
 

@@ -839,3 +839,15 @@
 "＋ 新建分组…" = "+ New Group…";
 "🔒 拖拽已锁定" = "🔒 Drag Locked";
 "🔓 已解除拖拽锁定" = "🔓 Drag Unlocked";
+
+"推荐安装免费的「BT Devices 伴侣」Windows 版" = "Install Free BT Devices Companion for Windows";
+"Windows 系统蓝牙在休眠、重开 App 或 iOS 蓝牙地址轮换后容易断开失联；在 %@ 上安装免费的「BT Devices 伴侣」即可为开源版免费提供自动唤醒与防断连保活。" = "Windows Bluetooth can disconnect after sleep, app relaunch, or iOS RPA rotation. Install the free BT Devices Companion on %@ for automatic wake and BLE keep-alive.";
+"%@ 蓝牙驱动可能已缓存旧服务句柄或进入幽灵状态（CM_PROB_PHANTOM / Code 10）。按下方顺序操作即可快速恢复，安装免费的「BT Devices 伴侣」可避免反复重配。" = "%@'s Bluetooth driver may have cached stale handles (CM_PROB_PHANTOM / Code 10). Follow the steps below to recover, and install the free BT Devices Companion to avoid repeated re-pairing.";
+"如果 Windows 已运行「BT Devices 伴侣」，先点下方「搜索并唤醒 Windows」，并在电脑端打开状态窗口或右键托盘点击「立即重新连接」；若提示「HID 驱动异常」，点击「重启异常 HID 驱动节点（需管理员）」。" = "If BT Devices Companion is running on Windows, tap \"Scan & Wake Windows\" below and click \"Reconnect Now\" on PC. If an HID error appears, click \"Restart Unhealthy HID Node (Admin)\".";
+"① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT Devices 伴侣」内一键点击「打开 Windows 蓝牙设置」），删除旧的「%@」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「%@」（不要选带手机图标的系统经典蓝牙）完成配对。" = "1. On Windows, open Settings → Bluetooth & devices (or click \"Open Windows Bluetooth Settings\" in BT Devices Companion) and remove old \"%@\" entries.\n2. On iPhone, open Settings → Bluetooth, tap (i) next to this PC, and choose \"Forget This Device\".\n3. Return to this app, tap \"Start New Host Pairing\" below, and pair with \"%@\" on Windows.";
+"BT Devices 伴侣（Windows 免费保活）" = "BT Devices Companion (Free Windows Keep-Alive)";
+"免费保活" = "Free Guard";
+"开源版免费使用：主动发射反向 BLE 唤醒信标，绕过 iOS 15 分钟随机地址轮换，休眠/重开 App 后自动拉回连接。" = "Free for Open Edition: broadcasts reverse-BLE wake beacons to bypass iOS 15-minute RPA rotation and auto-reconnect after sleep or relaunch.";
+"100% 本地通信、零云端收集；如未来升级 BT 外设 Pro 无需重装电脑端，扫码即可直接解锁高级功能。" = "100% local with zero cloud telemetry. If you upgrade to BT Devices Pro later, no PC reinstall is needed — just scan the QR code to unlock Pro features.";
+"BT Devices 伴侣（Windows 蓝牙保活下载）" = "BT Devices Companion (Free Windows BLE Keep-Alive)";
+"在 Windows 10/11 电脑上安装免费的 BT Devices 伴侣，为 BT 外设提供休眠自动唤醒与蓝牙防断连保活：" = "Install the free BT Devices Companion on Windows 10/11 for automatic sleep-reconnect and BLE keep-alive with BT Devices:";

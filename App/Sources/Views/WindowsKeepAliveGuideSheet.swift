@@ -12,17 +12,18 @@ enum WindowsKeepAliveGuideMode: String, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
-/// Centralized download & documentation links for the open-source Windows BLE HID Keep-Alive Helper.
+/// Centralized download & documentation links for the unified free Windows BLE HID Keep-Alive companion.
 enum WindowsKeepAliveLinks {
-    static let releasesURL = URL(string: "https://github.com/weivea/bluetooth-device-open/releases")!
-    static let sourceGuideURL = URL(string: "https://github.com/weivea/bluetooth-device-open/tree/main/WindowsCompanion")!
+    static let releasesURL = URL(string: "https://weivea.github.io/bt-devices-pro/#downloads")!
+    static let sourceGuideURL = URL(string: "https://weivea.github.io/bt-devices-pro/support.html")!
 }
 
 /// Guided onboarding & troubleshooting sheet for Windows 10/11 BLE HID users in the Open Edition:
 /// 1. One-tap active Reverse-BLE beacon scan to wake a sleeping/phantom Windows `HidBthLE` stack.
 /// 2. Clear 2-sided unpair & re-pair steps (Windows Bluetooth Settings + iPhone Settings → Bluetooth)
 ///    when Windows is stuck disconnected or refuses to re-enumerate `0x1812`.
-/// 3. Download / ShareLink instructions for installing the open-source `WindowsCompanion` tray helper.
+/// 3. Download / ShareLink instructions for installing the unified free `BT Devices 伴侣` Windows app
+///    (provides free BLE keep-alive for Open Edition and requires zero reinstall if upgrading to Pro).
 struct WindowsKeepAliveGuideSheet: View {
     let mode: WindowsKeepAliveGuideMode
     let hostDisplayName: String?
@@ -39,7 +40,7 @@ struct WindowsKeepAliveGuideSheet: View {
     private var headerTitle: String {
         switch mode {
         case .recommended:
-            return AppL10n.tr("推荐安装「BT 外设助手」Windows 版")
+            return AppL10n.tr("推荐安装免费的「BT Devices 伴侣」Windows 版")
         case .recovery:
             return AppL10n.tr("Windows 断开后连不上？两步恢复")
         }
@@ -49,9 +50,9 @@ struct WindowsKeepAliveGuideSheet: View {
         let hostPrefix = hostDisplayName.map { "「\($0)」" } ?? AppL10n.tr("Windows 电脑")
         switch mode {
         case .recommended:
-            return AppL10n.tr("Windows 系统蓝牙在休眠、重开 App 或 iOS 蓝牙地址轮换后容易断开失联；在 %@ 上安装免费开源的「BT 外设助手」后即可自动唤醒并稳定重连。", "\(hostPrefix)")
+            return AppL10n.tr("Windows 系统蓝牙在休眠、重开 App 或 iOS 蓝牙地址轮换后容易断开失联；在 %@ 上安装免费的「BT Devices 伴侣」即可为开源版免费提供自动唤醒与防断连保活。", "\(hostPrefix)")
         case .recovery:
-            return AppL10n.tr("%@ 蓝牙驱动可能已缓存旧服务句柄或进入幽灵状态（CM_PROB_PHANTOM / Code 10）。按下方顺序操作即可快速恢复，安装「BT 外设助手」可避免反复重配。", "\(hostPrefix)")
+            return AppL10n.tr("%@ 蓝牙驱动可能已缓存旧服务句柄或进入幽灵状态（CM_PROB_PHANTOM / Code 10）。按下方顺序操作即可快速恢复，安装免费的「BT Devices 伴侣」可避免反复重配。", "\(hostPrefix)")
         }
     }
 
@@ -147,7 +148,7 @@ struct WindowsKeepAliveGuideSheet: View {
                 index: 1,
                 tint: .blue,
                 title: AppL10n.tr("先尝试保活唤醒（无需删配对）"),
-                detail: AppL10n.tr("如果 Windows 已运行「BT 外设助手」，先点下方「搜索并唤醒 Windows」，并在电脑端左键打开状态窗口或右键托盘点击「立即重新连接」；若提示「HID 驱动异常」，点击「重启异常 HID 驱动节点（需管理员）」。")
+                detail: AppL10n.tr("如果 Windows 已运行「BT Devices 伴侣」，先点下方「搜索并唤醒 Windows」，并在电脑端打开状态窗口或右键托盘点击「立即重新连接」；若提示「HID 驱动异常」，点击「重启异常 HID 驱动节点（需管理员）」。")
             )
 
             Divider()
@@ -156,7 +157,7 @@ struct WindowsKeepAliveGuideSheet: View {
                 index: 2,
                 tint: .orange,
                 title: AppL10n.tr("若仍无法连接，请先双端删除旧配对再重配"),
-                detail: AppL10n.tr("① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT 外设助手」内一键点击「打开 Windows 蓝牙设置」），删除旧的「%@」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「%@」（不要选带手机图标的系统经典蓝牙）完成配对。", "\(advertisedName)", "\(advertisedName)")
+                detail: AppL10n.tr("① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT Devices 伴侣」内一键点击「打开 Windows 蓝牙设置」），删除旧的「%@」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「%@」（不要选带手机图标的系统经典蓝牙）完成配对。", "\(advertisedName)", "\(advertisedName)")
             )
 
             HStack(alignment: .top, spacing: 7) {
@@ -180,16 +181,16 @@ struct WindowsKeepAliveGuideSheet: View {
         )
     }
 
-    // MARK: - Open-Source Windows Keep-Alive Helper Card
+    // MARK: - Unified Free Windows Companion Keep-Alive Card
 
     private var helperInstallCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("开源「BT 外设助手」Windows 版", systemImage: "shield.checkered")
+                Label("BT Devices 伴侣（Windows 免费保活）", systemImage: "shield.checkered")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(.blue)
                 Spacer()
-                Text("GPL-3.0 免费")
+                Text("免费保活")
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -198,9 +199,9 @@ struct WindowsKeepAliveGuideSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 7) {
-                bulletRow("antenna.radiowaves.left.and.right", AppL10n.tr("主动发射反向 BLE 唤醒信标，绕过 iOS 15 分钟随机地址轮换，休眠/重开 App 后自动拉回连接。"))
+                bulletRow("antenna.radiowaves.left.and.right", AppL10n.tr("开源版免费使用：主动发射反向 BLE 唤醒信标，绕过 iOS 15 分钟随机地址轮换，休眠/重开 App 后自动拉回连接。"))
                 bulletRow("cpu", AppL10n.tr("实时监测 Windows 蓝牙 HID 节点，遇幽灵失联自动触发非缓存重枚举，遇 Code 10 提供一键节点修复。"))
-                bulletRow("checkmark.seal.fill", AppL10n.tr("纯本地用户态轻量化托盘程序，无需后台联网，支持开机自动启动。"))
+                bulletRow("checkmark.seal.fill", AppL10n.tr("100% 本地通信、零云端收集；如未来升级 BT 外设 Pro 无需重装电脑端，扫码即可直接解锁高级功能。"))
             }
 
             HStack(spacing: 8) {
@@ -223,8 +224,8 @@ struct WindowsKeepAliveGuideSheet: View {
 
                 ShareLink(
                     item: WindowsKeepAliveLinks.releasesURL,
-                    subject: Text("BT 外设 Windows 蓝牙保活助手"),
-                    message: Text("在 Windows 10/11 电脑上安装 BT 外设开源蓝牙保活助手，防止 iPhone 蓝牙键鼠断开后无法重连：")
+                    subject: Text("BT Devices 伴侣（Windows 蓝牙保活下载）"),
+                    message: Text("在 Windows 10/11 电脑上安装免费的 BT Devices 伴侣，为 BT 外设提供休眠自动唤醒与蓝牙防断连保活：")
                 ) {
                     Label("发给电脑", systemImage: "square.and.arrow.up")
                         .font(.caption.weight(.semibold))

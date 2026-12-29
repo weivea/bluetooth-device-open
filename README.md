@@ -4,7 +4,7 @@
 
 **BT 外设**（Bundle ID: `io.github.weivea.bluetooth-devices-open`）是一款基于标准低功耗蓝牙 **BLE HID over GATT Profile（HOGP）** 的 iOS 17+ 开源无线外设应用。无需在目标主机安装客户端，即可将 iPhone / iPad 直接变成跨平台蓝牙键盘、鼠标/触控板、体感空鼠、媒体/演讲翻页器与游戏手柄，适用于 macOS、iPadOS、Windows、Linux、Android 平板及 Android 电视。
 
-> 本仓库还包含面向 Windows 10/11 的开源轻量蓝牙重连守护程序 [`WindowsCompanion/`](./WindowsCompanion/README.md)（`.NET 8`），用于解决 Windows 原生 `BthLEEnum` / `HidBthLE` 幽灵设备导致重启 App 后无法自动回连的问题。
+> 如在 Windows 10/11 上遇到休眠或重启 App 后系统蓝牙难以自动回连，可选用我们统一的免费桌面工具 [**BT Devices 伴侣**](https://weivea.github.io/bt-devices-pro/#downloads)（纯蓝牙 Windows 休眠保活对开源版永久免费，无需任何额外付费，且升级 Pro 时电脑端免重装）。
 
 ---
 
@@ -32,10 +32,10 @@
 
 其他核心能力：
 - **多主机独占路由与 OS 自动识别**：可同时保持多台主机蓝牙连接，但输入始终仅路由至当前选中的唯一主机，并按 `macOS` / `iPadOS` / `Windows` / `Android 平板` / `Android 电视` 自动适配快捷键与多指手势。
-- **纯前台低权限运行、官方版本检测与中英双语**：仅申请蓝牙权限，不声明后台运行模式，不采集任何个人数据（详见 [隐私政策](./PRIVACY.md)）；内置基于 Apple App Store Lookup API 的无打扰软件更新检测（顶栏圆形角标 + 24 小时节流 + 设置页手动「检查更新」）；iOS App 与 Windows「BT 外设助手」均全面支持 **简体中文 / English 双语**（默认跟随系统语言，并可在设置页或托盘/状态窗口即时切换）。
+- **纯前台低权限运行、官方版本检测与中英双语**：仅申请蓝牙权限，不声明后台运行模式，不采集任何个人数据（详见 [隐私政策](./PRIVACY.md)）；内置基于 Apple App Store Lookup API 的无打扰软件更新检测（顶栏圆形角标 + 24 小时节流 + 设置页手动「检查更新」）；全界面支持 **简体中文 / English 双语**（默认跟随系统语言，并可在设置页即时切换）。
 
-### 3. Windows 蓝牙保活助手 — 「BT 外设助手」（`WindowsCompanion/`）
-Windows 10/11 原生 `BthLEEnum` 在手机 App 强退、休眠或 iOS 15 分钟蓝牙地址轮换后，容易让 HID 设备节点进入 `CM_PROB_PHANTOM` 幽灵状态或 `Code 10` 驱动异常。开源配套的 `.NET 8` 托盘应用 **「BT 外设助手」** 提供首次引导与实时状态面板、蓝牙开关动态感知、反向 BLE 唤醒信标（`7E57C0DE-1812-4A4B-9C5D-B7D3E1000099`）、连续超时主动重配指引（一键直达 Windows 蓝牙设置）及一键复制诊断报告，支持免装运行时的单文件打包。详情见 [`WindowsCompanion/README.md`](./WindowsCompanion/README.md)。
+### 3. 可选 Windows 蓝牙休眠保活（统一免费配套）
+Windows 10/11 原生 `BthLEEnum` 在手机 App 强退、休眠或 iOS 15 分钟蓝牙地址轮换后，容易让 HID 设备节点进入 `CM_PROB_PHANTOM` 幽灵状态或 `Code 10` 驱动异常。日常直连完全不需要安装 PC 软件；如需在 Windows 上获得休眠自动唤醒与一键 Code 10 修复，可免费下载统一的 [**BT Devices 伴侣**](https://weivea.github.io/bt-devices-pro/#downloads)（内置与本应用 100% 兼容的反向 BLE 唤醒信标 `7E57C0DE-1812-4A4B-9C5D-B7D3E1000099`，纯蓝牙保活对开源版完全免费）。
 
 ---
 
@@ -48,10 +48,9 @@ bluetooth-device-open/
 ├── Packages/
 │   └── BLEHIDOpenCore/                     # 纯 Swift BLE HID 协议栈、手势与体感解算引擎（含单元测试）
 ├── App/                                # iOS 17+ SwiftUI 应用（BT 外设 · 纯前台模式）
-├── WindowsCompanion/                   # Windows 10/11 .NET 8 蓝牙重连守护程序（含 xUnit 测试）
 ├── docs/
 │   ├── platform-compatibility.md       # Windows / Android / iPadOS / macOS / CoreBluetooth 实测兼容手册
-│   └── site/                           # 开源版独立中英双语 + 深浅色静态官网（含隐私政策、技术支持与 Windows 助手下载，可直接开 GitHub Pages）
+│   └── site/                           # 开源版独立中英双语 + 深浅色静态官网（GitHub Pages: https://weivea.github.io/bluetooth-device-open/）
 ├── PRIVACY.md                          # 隐私政策（供 App Store 上架使用）
 └── LICENSE                             # GNU General Public License v3.0
 ```
@@ -76,15 +75,9 @@ swift test --package-path Packages/BLEHIDOpenCore
 open BluetoothDevicesOpen.xcodeproj
 ```
 
-或在命令行编译 iOS 模拟器目标：
+### 在命令行编译 iOS 模拟器目标
 ```bash
 xcodebuild -project BluetoothDevicesOpen.xcodeproj -scheme BluetoothDevicesOpen -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-```
-
-### 构建、测试并打包 Windows「BT 外设助手」（Windows + .NET 8 SDK）
-```powershell
-dotnet test WindowsCompanion\BTDevicesCompanion.sln
-.\WindowsCompanion\scripts\publish.ps1
 ```
 
 ---
