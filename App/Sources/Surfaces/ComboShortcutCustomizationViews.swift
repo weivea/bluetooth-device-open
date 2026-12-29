@@ -628,9 +628,9 @@ struct BlueprintCandidatePickerSheet: View {
     private var headerTitle: String {
         switch target {
         case .fillEmptyCell(let r, let c):
-            return "填入第 \(r + 1) 排第 \(c + 1) 列"
+            return AppL10n.tr("填入第 %@ 排第 %@ 列", "\(r + 1)", "\(c + 1)")
         case .replaceButton(_, let title, let size):
-            return "替换「\(title)」（保留 \(size)）"
+            return AppL10n.tr("替换「%@」（保留 %@）", "\(title)", "\(size)")
         }
     }
 
@@ -1141,7 +1141,7 @@ struct SurfaceBlueprintCustomGridView: View {
             HStack(spacing: 3) {
                 Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
                     .font(.caption2.weight(.bold))
-                Text(isCustomizing ? "完成" : "自定义")
+                Text(isCustomizing ? AppL10n.tr("完成") : AppL10n.tr("自定义"))
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -1162,7 +1162,7 @@ struct SurfaceBlueprintCustomGridView: View {
             .foregroundStyle(isCustomizing ? .white : Color.accentColor)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isCustomizing ? "完成布局自定义" : "自定义页面布局与按键")
+        .accessibilityLabel(isCustomizing ? AppL10n.tr("完成布局自定义") : AppL10n.tr("自定义页面布局与按键"))
     }
 }
 
@@ -1299,7 +1299,7 @@ private struct BlueprintEditableTileBody: View {
                         .foregroundStyle(.primary)
                 }
                 if isLarge || isSelected {
-                    Text(isSelected ? "点按换键 · \(button.sizeLabel)" : button.sizeLabel)
+                    Text(isSelected ? AppL10n.tr("点按换键 · %@", "\(button.sizeLabel)") : button.sizeLabel)
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
                         .foregroundStyle(isSelected ? tint : .secondary)
                         .lineLimit(1)
@@ -1409,40 +1409,40 @@ enum ComboSurfaceActionHelper {
             switch direction {
             case .up:
                 controller.pressShortcut(.upArrow, modifiers: .leftControl)
-                return "⌃↑ · 调度中心"
+                return AppL10n.tr("⌃↑ · 调度中心")
             case .down:
                 controller.pressShortcut(.downArrow, modifiers: .leftControl)
-                return "⌃↓ · 应用窗口"
+                return AppL10n.tr("⌃↓ · 应用窗口")
             case .left, .right:
                 let goNextSpace = (direction == .left) == naturalScrolling
                 let arrowKey: HIDKeyCode = goNextSpace ? .rightArrow : .leftArrow
                 controller.pressShortcut(arrowKey, modifiers: .leftControl)
-                return goNextSpace ? "⌃→ · 下一桌面" : "⌃← · 上一桌面"
+                return goNextSpace ? AppL10n.tr("⌃→ · 下一桌面") : AppL10n.tr("⌃← · 上一桌面")
             }
 
         case .iPadOS:
             switch direction {
             case .up:
                 controller.triggerOrStepTaskSwitcher()
-                return "⌘Tab · 多任务列表"
+                return AppL10n.tr("⌘Tab · 多任务列表")
             case .down:
                 if controller.isTaskSwitcherActive {
                     controller.cancelTaskSwitcher()
-                    return "⎋ 已取消多任务"
+                    return AppL10n.tr("⎋ 已取消多任务")
                 } else {
                     controller.pressShortcut(.h, modifiers: .leftGUI)
-                    return "⌘H · 回到主屏"
+                    return AppL10n.tr("⌘H · 回到主屏")
                 }
             case .left, .right:
                 if controller.isTaskSwitcherActive {
                     let goNext = (direction == .left) == naturalScrolling
                     controller.triggerOrStepTaskSwitcher(backward: !goNext)
-                    return goNext ? "⌘Tab · 下一个任务" : "⌘⇧Tab · 上一个任务"
+                    return goNext ? AppL10n.tr("⌘Tab · 下一个任务") : AppL10n.tr("⌘⇧Tab · 上一个任务")
                 } else {
                     let goForward = (direction == .left) == naturalScrolling
                     let key: HIDKeyCode = goForward ? .rightBracket : .leftBracket
                     controller.pressShortcut(key, modifiers: .leftGUI)
-                    return goForward ? "⌘] · 前进" : "⌘[ · 后退"
+                    return goForward ? AppL10n.tr("⌘] · 前进") : AppL10n.tr("⌘[ · 后退")
                 }
             }
 
@@ -1450,42 +1450,42 @@ enum ComboSurfaceActionHelper {
             switch direction {
             case .up:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                return "Win+Tab · 任务视图"
+                return AppL10n.tr("Win+Tab · 任务视图")
             case .down:
                 controller.pressShortcut(.d, modifiers: .leftGUI)
-                return "Win+D · 显示桌面"
+                return AppL10n.tr("Win+D · 显示桌面")
             case .left, .right:
                 let goNextDesktop = (direction == .left) == naturalScrolling
                 let arrowKey: HIDKeyCode = goNextDesktop ? .rightArrow : .leftArrow
                 controller.pressShortcut(arrowKey, modifiers: [.leftControl, .leftGUI])
-                return goNextDesktop ? "Ctrl+Win+→ · 下一桌面" : "Ctrl+Win+← · 上一桌面"
+                return goNextDesktop ? AppL10n.tr("Ctrl+Win+→ · 下一桌面") : AppL10n.tr("Ctrl+Win+← · 上一桌面")
             }
 
         case .androidTablet:
             switch AndroidTabletSwipeAction.action(for: direction, naturalScrolling: naturalScrolling) {
             case .home:
                 controller.tapConsumer(.acHome)
-                return "⌂ · 返回主页"
+                return AppL10n.tr("⌂ · 返回主页")
             case .back:
                 controller.tapConsumer(.acBack)
-                return "← · 返回"
+                return AppL10n.tr("← · 返回")
             case .recentApps:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                return "❖Tab · 多任务"
+                return AppL10n.tr("❖Tab · 多任务")
             }
 
         case .androidTV:
             switch direction {
             case .up:
                 controller.tapConsumer(.acHome)
-                return "⌂ · 返回主页"
+                return AppL10n.tr("⌂ · 返回主页")
             case .down:
                 controller.tapConsumer(.acBack)
-                return "← · 返回"
+                return AppL10n.tr("← · 返回")
             case .left, .right:
                 let goRight = (direction == .left) == naturalScrolling
                 controller.pressKey(goRight ? .rightArrow : .leftArrow)
-                return goRight ? "→ 右切换" : "← 左切换"
+                return goRight ? AppL10n.tr("→ 右切换") : AppL10n.tr("← 左切换")
             }
         }
     }
@@ -1501,10 +1501,10 @@ enum ComboSurfaceActionHelper {
         switch step {
         case .zoomIn:
             controller.pressShortcut(.equal, modifiers: deviceType.primaryModifier)
-            return "\(modLabel)+ · 放大"
+            return AppL10n.tr("%@+ · 放大", "\(modLabel)")
         case .zoomOut:
             controller.pressShortcut(.minus, modifiers: deviceType.primaryModifier)
-            return "\(modLabel)- · 缩小"
+            return AppL10n.tr("%@- · 缩小", "\(modLabel)")
         }
     }
 
@@ -1524,90 +1524,90 @@ enum ComboSurfaceActionHelper {
             switch deviceType {
             case .macOS:
                 controller.pressShortcut(.leftArrow, modifiers: .leftControl)
-                return "⌃← · 上一屏幕"
+                return AppL10n.tr("⌃← · 上一屏幕")
             case .windows:
                 controller.pressShortcut(.leftArrow, modifiers: [.leftControl, .leftGUI])
-                return "Ctrl+Win+← · 上一屏幕"
+                return AppL10n.tr("Ctrl+Win+← · 上一屏幕")
             case .iPadOS:
                 if controller.isTaskSwitcherActive {
                     controller.triggerOrStepTaskSwitcher(backward: true)
-                    return "⌘⇧Tab · 上一个任务"
+                    return AppL10n.tr("⌘⇧Tab · 上一个任务")
                 } else {
                     controller.pressShortcut(.leftBracket, modifiers: .leftGUI)
-                    return "⌘[ · 后退"
+                    return AppL10n.tr("⌘[ · 后退")
                 }
             case .androidTablet, .androidTV:
                 controller.tapConsumer(.acBack)
-                return "← · 返回"
+                return AppL10n.tr("← · 返回")
             }
 
         case .nextSpace:
             switch deviceType {
             case .macOS:
                 controller.pressShortcut(.rightArrow, modifiers: .leftControl)
-                return "⌃→ · 下一屏幕"
+                return AppL10n.tr("⌃→ · 下一屏幕")
             case .windows:
                 controller.pressShortcut(.rightArrow, modifiers: [.leftControl, .leftGUI])
-                return "Ctrl+Win+→ · 下一屏幕"
+                return AppL10n.tr("Ctrl+Win+→ · 下一屏幕")
             case .iPadOS:
                 if controller.isTaskSwitcherActive {
                     controller.triggerOrStepTaskSwitcher(backward: false)
-                    return "⌘Tab · 下一个任务"
+                    return AppL10n.tr("⌘Tab · 下一个任务")
                 } else {
                     controller.pressShortcut(.rightBracket, modifiers: .leftGUI)
-                    return "⌘] · 前进"
+                    return AppL10n.tr("⌘] · 前进")
                 }
             case .androidTablet:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                return "❖Tab · 多任务"
+                return AppL10n.tr("❖Tab · 多任务")
             case .androidTV:
                 controller.pressKey(.rightArrow)
-                return "→ · 右切换"
+                return AppL10n.tr("→ · 右切换")
             }
 
         case .missionControl:
             switch deviceType {
             case .macOS:
                 controller.pressShortcut(.upArrow, modifiers: .leftControl)
-                return "⌃↑ · 调度中心"
+                return AppL10n.tr("⌃↑ · 调度中心")
             case .windows:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                return "Win+Tab · 任务视图"
+                return AppL10n.tr("Win+Tab · 任务视图")
             case .iPadOS:
                 controller.triggerOrStepTaskSwitcher()
-                return "⌘Tab · 多任务"
+                return AppL10n.tr("⌘Tab · 多任务")
             case .androidTablet:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                return "❖Tab · 多任务"
+                return AppL10n.tr("❖Tab · 多任务")
             case .androidTV:
                 controller.pressShortcut(.tab, modifiers: .leftAlt)
-                return "Alt+Tab · 多任务"
+                return AppL10n.tr("Alt+Tab · 多任务")
             }
 
         case .appExpose:
             switch deviceType {
             case .macOS:
                 controller.pressShortcut(.downArrow, modifiers: .leftControl)
-                return "⌃↓ · 应用窗口"
+                return AppL10n.tr("⌃↓ · 应用窗口")
             case .windows:
                 controller.pressShortcut(.d, modifiers: .leftGUI)
-                return "Win+D · 显示桌面"
+                return AppL10n.tr("Win+D · 显示桌面")
             case .iPadOS:
                 if controller.isTaskSwitcherActive {
                     controller.cancelTaskSwitcher()
-                    return "⎋ · 已取消多任务"
+                    return AppL10n.tr("⎋ · 已取消多任务")
                 } else {
                     controller.pressShortcut(.h, modifiers: .leftGUI)
-                    return "⌘H · 主屏幕"
+                    return AppL10n.tr("⌘H · 主屏幕")
                 }
             case .androidTablet, .androidTV:
                 controller.tapConsumer(.acHome)
-                return "⌂ · 主页"
+                return AppL10n.tr("⌂ · 主页")
             }
 
         case .recenterAirMouse:
             onRecenter()
-            return "◎ · 已回中校准"
+            return AppL10n.tr("◎ · 已回中校准")
 
         case .shortcut(let s):
             return executeComboBarItem(

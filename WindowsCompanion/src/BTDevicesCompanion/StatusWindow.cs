@@ -10,6 +10,7 @@ internal sealed class StatusWindow : Form
     private readonly Func<string, Task> onToggleDevice;
     private readonly Func<bool, Task> onSetAutoReconnect;
     private readonly Func<bool, Task> onSetOnboardingCompleted;
+    private readonly Func<string, Task> onSetLanguage;
     private readonly Action<bool> onSetStartupEnabled;
     private readonly Action onCopyDiagnosticReport;
     private readonly Action onOpenLogFile;
@@ -20,6 +21,7 @@ internal sealed class StatusWindow : Form
     private readonly TableLayoutPanel contentStack;
     private readonly Panel warningCard;
     private readonly Label warningLabel;
+    private readonly Button dismissWarningBtn;
 
     private readonly Panel heroCard;
     private readonly Panel heroAccentBar;
@@ -37,15 +39,23 @@ internal sealed class StatusWindow : Form
     private readonly LinkLabel toggleRepairGuideLink;
 
     private readonly Panel devicesCard;
+    private readonly Label devicesHeader;
     private readonly FlowLayoutPanel devicesListPanel;
 
     private readonly Panel guideCard;
+    private readonly Label guideTitle;
     private readonly Label guideBody;
     private readonly CheckBox skipAutoShowCheckBox;
 
     private readonly CheckBox autoReconnectCheckBox;
     private readonly CheckBox startupCheckBox;
     private readonly Label startupHintLabel;
+    private readonly Label languageLabel;
+    private readonly ComboBox languageComboBox;
+    private readonly Button copyDiagBtn;
+    private readonly Button logBtn;
+    private readonly Button folderBtn;
+    private readonly Button exitBtn;
 
     private readonly System.Windows.Forms.Timer feedbackClearTimer = new() { Interval = 5000 };
     private readonly Font boldDeviceFont = new("Microsoft YaHei UI", 9.2F, FontStyle.Bold);
@@ -55,6 +65,8 @@ internal sealed class StatusWindow : Form
     private bool userExpandedRepairGuide;
     private bool allowClose;
     private string? lastDevicesSignature;
+    private AppLanguageMode? lastRenderedPreference;
+    private bool? lastRenderedEnglish;
     private CompanionSnapshot? lastSnapshot;
     private CompanionConfig? lastConfig;
 
@@ -75,6 +87,7 @@ internal sealed class StatusWindow : Form
         Func<string, Task> onToggleDevice,
         Func<bool, Task> onSetAutoReconnect,
         Func<bool, Task> onSetOnboardingCompleted,
+        Func<string, Task> onSetLanguage,
         Action<bool> onSetStartupEnabled,
         Action onCopyDiagnosticReport,
         Action onOpenLogFile,
@@ -87,13 +100,14 @@ internal sealed class StatusWindow : Form
         this.onToggleDevice = onToggleDevice;
         this.onSetAutoReconnect = onSetAutoReconnect;
         this.onSetOnboardingCompleted = onSetOnboardingCompleted;
+        this.onSetLanguage = onSetLanguage;
         this.onSetStartupEnabled = onSetStartupEnabled;
         this.onCopyDiagnosticReport = onCopyDiagnosticReport;
         this.onOpenLogFile = onOpenLogFile;
         this.onOpenDataFolder = onOpenDataFolder;
         this.onRequestExit = onRequestExit;
 
-        Text = $"{CompanionPresentationBuilder.ProductDisplayName} (BT Devices Companion)";
+        Text = L.T("BT 外设助手 (BT Devices Helper)", "BT Devices Helper");
         Icon = appIcon;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
@@ -166,8 +180,34 @@ internal sealed class StatusWindow : Form
             Margin = new Padding(0, 5, 0, 3),
             Visible = false
         };
+        languageLabel = new Label
+        {
+            Text = L.T("语言:", "Language:"),
+            AutoSize = true,
+            ForeColor = SecondaryText,
+            Margin = new Padding(10, 5, 4, 3)
+        };
+        languageComboBox = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Width = 118,
+            Margin = new Padding(0, 1, 0, 2)
+        };
+        languageComboBox.SelectedIndexChanged += (_, _) =>
+        {
+            if (suppressControlEvents) return;
+            string code = languageComboBox.SelectedIndex switch
+            {
+                1 => "zh-Hans",
+                2 => "en",
+                _ => "system"
+            };
+            _ = this.onSetLanguage(code);
+        };
         togglesRow.Controls.Add(autoReconnectCheckBox);
         togglesRow.Controls.Add(startupCheckBox);
+        togglesRow.Controls.Add(languageLabel);
+        togglesRow.Controls.Add(languageComboBox);
         togglesRow.Controls.Add(startupHintLabel);
 
         var actionsBar = new TableLayoutPanel
@@ -188,15 +228,17 @@ internal sealed class StatusWindow : Form
             WrapContents = true,
             Margin = Padding.Empty
         };
-        var copyDiagBtn = CreateSubtleButton("复制诊断报告");
+        copyDiagBtn = CreateSubtleButton(L.T("复制诊断报告", "Copy Report"));
         copyDiagBtn.Click += (_, _) =>
         {
             this.onCopyDiagnosticReport();
-            ShowFeedback("诊断报告已复制到剪贴板，可直接粘贴到 Issue 或发给开发者排查。", isError: false);
+            ShowFeedback(
+                L.T("诊断报告已复制到剪贴板，可直接粘贴到 Issue 或发给开发者排查。", "Diagnostic report copied to clipboard."),
+                isError: false);
         };
-        var logBtn = CreateSubtleButton("查看日志");
+        logBtn = CreateSubtleButton(L.T("查看日志", "View Log"));
         logBtn.Click += (_, _) => this.onOpenLogFile();
-        var folderBtn = CreateSubtleButton("打开日志目录");
+        folderBtn = CreateSubtleButton(L.T("打开日志目录", "Log Folder"));
         folderBtn.Click += (_, _) => this.onOpenDataFolder();
 
         var versionLink = new LinkLabel
@@ -220,7 +262,7 @@ internal sealed class StatusWindow : Form
         toolsFlow.Controls.Add(folderBtn);
         toolsFlow.Controls.Add(versionLink);
 
-        var exitBtn = CreateSubtleButton("退出程序");
+        exitBtn = CreateSubtleButton(L.T("退出程序", "Exit"));
         exitBtn.ForeColor = DangerRed;
         exitBtn.Margin = new Padding(8, 0, 0, 0);
         exitBtn.Click += (_, _) => this.onRequestExit();
@@ -265,7 +307,7 @@ internal sealed class StatusWindow : Form
             ForeColor = Color.FromArgb(154, 52, 18),
             Margin = new Padding(0, 2, 8, 2)
         };
-        var dismissWarningBtn = CreateSubtleButton("知道了");
+        dismissWarningBtn = CreateSubtleButton(L.T("知道了", "Got It"));
         dismissWarningBtn.Click += (_, _) => warningCard.Visible = false;
         warningLayout.Controls.Add(warningLabel, 0, 0);
         warningLayout.Controls.Add(dismissWarningBtn, 1, 0);
@@ -432,9 +474,9 @@ internal sealed class StatusWindow : Form
             Margin = Padding.Empty
         };
         devicesLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        var devicesHeader = new Label
+        devicesHeader = new Label
         {
-            Text = "已配对设备（勾选即开启自动唤醒守护）",
+            Text = L.T("已配对设备（勾选即开启自动唤醒守护）", "Paired Devices (check to enable auto-reconnect guard)"),
             Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold),
             ForeColor = PrimaryText,
             AutoSize = true,
@@ -463,9 +505,9 @@ internal sealed class StatusWindow : Form
             Margin = Padding.Empty
         };
         guideLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        var guideTitle = new Label
+        guideTitle = new Label
         {
-            Text = "首次配对与使用引导（与 iPhone「BT 外设」配套）",
+            Text = L.T("首次配对与使用引导（与 iPhone「BT 外设」配套）", "First-Time Pairing Guide (with iPhone \"BT Devices\")"),
             Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold),
             ForeColor = PrimaryText,
             AutoSize = true,
@@ -510,6 +552,70 @@ internal sealed class StatusWindow : Form
 
         Resize += (_, _) => UpdateWrapWidths();
         Shown += (_, _) => UpdateWrapWidths();
+        ApplyLocalizedChrome();
+    }
+
+    public void ApplyLocalizedChrome()
+    {
+        Text = L.T("BT 外设助手 (BT Devices Helper)", "BT Devices Helper");
+        autoReconnectCheckBox.Text = L.T("自动重连", "Auto-Reconnect");
+        startupCheckBox.Text = L.T("开机自动启动", "Launch at Login");
+        languageLabel.Text = L.T("语言:", "Language:");
+        copyDiagBtn.Text = L.T("复制诊断报告", "Copy Report");
+        logBtn.Text = L.T("查看日志", "View Log");
+        folderBtn.Text = L.T("打开日志目录", "Log Folder");
+        exitBtn.Text = L.T("退出程序", "Exit");
+        dismissWarningBtn.Text = L.T("知道了", "Got It");
+        reconnectButton.Text = L.T("立即重新连接", "Reconnect Now");
+        btSettingsButton.Text = L.T("打开 Windows 蓝牙设置", "Open Windows Bluetooth Settings");
+        restartHidButton.Text = L.T("重启异常 HID 驱动节点（需管理员）", "Restart Unhealthy HID Node (Admin)");
+        repairTitle.Text = L.T(
+            "断开连不上？请按顺序「双端删除旧配对」再重配",
+            "Won't Reconnect? Unpair Both Sides & Pair Again");
+        repairBody.Text = L.T(
+            "1. 点击上方「打开 Windows 蓝牙设置」，找到旧的 BT Devices / iPhone 设备并点击「删除设备」；\r\n" +
+            "2. 同时在 iPhone 系统「设置 → 蓝牙」找到本电脑，点右侧 ⓘ →「忽略此设备」（单边删除会导致 Windows 认证失败无法恢复）；\r\n" +
+            "3. 回到 iPhone「BT 外设」点击「允许新设备配对」（或排错页「删完旧配对？开启新设备配对广播（60 秒）」），再在 Windows 蓝牙中重新添加即可。",
+            "1. Click \"Open Windows Bluetooth Settings\" above, find the old BT Devices / iPhone entry, and choose Remove Device.\r\n" +
+            "2. On your iPhone, open Settings -> Bluetooth, tap (i) next to this PC, and choose Forget This Device (removing on only one side causes key mismatch).\r\n" +
+            "3. Return to \"BT Devices\" on iPhone, tap Allow New Host Pairing (60s), then add it again in Windows Bluetooth Settings.");
+        devicesHeader.Text = L.T("已配对设备（勾选即开启自动唤醒守护）", "Paired Devices (check to enable auto-reconnect guard)");
+        guideTitle.Text = L.T("首次配对与使用引导（与 iPhone「BT 外设」配套）", "First-Time Pairing Guide (with iPhone \"BT Devices\")");
+        guideBody.Text = L.T(
+            "1. 在 iPhone 打开「BT 外设」→ 顶栏点「连接设备」，查看本机蓝牙名（默认 BT Devices）并点「允许新设备配对」（60 秒广播）；\r\n" +
+            "2. 点击上方「打开 Windows 蓝牙设置」→「添加设备」→「蓝牙」，搜索并完成配对；\r\n" +
+            "3. 配对完成后可关闭此窗口，助手将常驻右下角系统托盘自动唤醒重连（建议将托盘图标拖动固定到任务栏；手机端也可点「搜索并唤醒 Windows（保活信标）」主动拉起）。",
+            "1. Open \"BT Devices\" on iPhone -> tap Connect at the top bar -> tap Allow New Host Pairing (60s broadcast, default name BT Devices).\r\n" +
+            "2. Click \"Open Windows Bluetooth Settings\" above -> Add Device -> Bluetooth, then pair with your iPhone.\r\n" +
+            "3. Once paired, you can close this window — the helper stays in the system tray to auto-wake your BLE HID link.");
+        skipAutoShowCheckBox.Text = L.T(
+            "下次启动时不再自动弹出此窗口（可在系统托盘随时点开）",
+            "Don't auto-open this window on next launch (accessible from system tray)");
+
+        bool prev = suppressControlEvents;
+        suppressControlEvents = true;
+        try
+        {
+            string followLabel = L.T("跟随系统", "Follow System");
+            languageComboBox.Items.Clear();
+            languageComboBox.Items.Add(followLabel);
+            languageComboBox.Items.Add("简体中文");
+            languageComboBox.Items.Add("English");
+            languageComboBox.SelectedIndex = AppLocalization.CurrentPreference switch
+            {
+                AppLanguageMode.ZhHans => 1,
+                AppLanguageMode.En => 2,
+                _ => 0
+            };
+        }
+        finally
+        {
+            suppressControlEvents = prev;
+        }
+
+        lastDevicesSignature = null;
+        UpdateRepairCardVisibility();
+        RefreshStartupCheckBox();
     }
 
     public void PrepareForApplicationExit() => allowClose = true;
@@ -534,6 +640,12 @@ internal sealed class StatusWindow : Form
     {
         lastSnapshot = snapshot;
         lastConfig = config;
+        if (lastRenderedPreference != AppLocalization.CurrentPreference || lastRenderedEnglish != AppLocalization.IsEnglish)
+        {
+            lastRenderedPreference = AppLocalization.CurrentPreference;
+            lastRenderedEnglish = AppLocalization.IsEnglish;
+            ApplyLocalizedChrome();
+        }
 
         var presentation = CompanionPresentationBuilder.Build(snapshot, config);
         Color accent = TrayIconRenderer.GetStatusColor(presentation.Severity);
@@ -581,22 +693,32 @@ internal sealed class StatusWindow : Form
             switch (result.Outcome)
             {
                 case ManualReconnectOutcome.Triggered:
-                    ShowFeedback($"已开始唤醒 {result.TargetCount} 台设备，请保持 iPhone「BT 外设」在前台。", isError: false);
+                    ShowFeedback(L.T(
+                        $"已开始唤醒 {result.TargetCount} 台设备，请保持 iPhone「BT 外设」在前台。",
+                        $"Waking {result.TargetCount} device(s). Keep \"BT Devices\" open on iPhone."), isError: false);
                     break;
                 case ManualReconnectOutcome.AlreadyOnline:
-                    ShowFeedback($"已有 {result.TargetCount} 台设备处于在线状态，无需重新连接。", isError: false);
+                    ShowFeedback(L.T(
+                        $"已有 {result.TargetCount} 台设备处于在线状态，无需重新连接。",
+                        $"{result.TargetCount} device(s) already online — no reconnect needed."), isError: false);
                     break;
                 case ManualReconnectOutcome.AlreadyInProgress:
-                    ShowFeedback("正在执行唤醒流程，请稍候...", isError: false);
+                    ShowFeedback(L.T("正在执行唤醒流程，请稍候...", "Wakeup already in progress, please wait..."), isError: false);
                     break;
                 case ManualReconnectOutcome.BluetoothUnavailable:
-                    ShowFeedback("Windows 蓝牙当前不可用，请先点击「打开 Windows 蓝牙设置」开启蓝牙。", isError: true);
+                    ShowFeedback(L.T(
+                        "Windows 蓝牙当前不可用，请先点击「打开 Windows 蓝牙设置」开启蓝牙。",
+                        "Windows Bluetooth is unavailable. Open Windows Bluetooth Settings to enable it."), isError: true);
                     break;
                 case ManualReconnectOutcome.UnhealthyNeedsNodeRestart:
-                    ShowFeedback($"设备「{result.DeviceDisplayName}」存在 HID 驱动异常，请点击「重启异常 HID 驱动节点（需管理员）」。", isError: true);
+                    ShowFeedback(L.T(
+                        $"设备「{result.DeviceDisplayName}」存在 HID 驱动异常，请点击「重启异常 HID 驱动节点（需管理员）」。",
+                        $"\"{result.DeviceDisplayName}\" has an HID driver error. Click \"Restart Unhealthy HID Node (Admin)\"."), isError: true);
                     break;
                 default:
-                    ShowFeedback("暂未发现需要唤醒的已配对设备，请先在下方确认已配对并勾选你的手机。", isError: true);
+                    ShowFeedback(L.T(
+                        "暂未发现需要唤醒的已配对设备，请先在下方确认已配对并勾选你的手机。",
+                        "No paired devices need waking. Make sure your phone is paired and checked below."), isError: true);
                     break;
             }
         }
@@ -629,7 +751,9 @@ internal sealed class StatusWindow : Form
             {
                 devicesListPanel.Controls.Add(new Label
                 {
-                    Text = "暂未检测到已配对的 BT 外设或蓝牙键鼠。完成下方首次配对后，设备会自动显示在这里。",
+                    Text = L.T(
+                        "暂未检测到已配对的 BT 外设或蓝牙键鼠。完成下方首次配对后，设备会自动显示在这里。",
+                        "No paired BT Devices or BLE HID peripherals detected yet. Follow the guide below to pair."),
                     ForeColor = SecondaryText,
                     AutoSize = true,
                     Margin = new Padding(0, 2, 0, 2)
@@ -675,7 +799,9 @@ internal sealed class StatusWindow : Form
                 });
                 leftBox.Controls.Add(new Label
                 {
-                    Text = $"尾号 ····{suffix} · {(trusted ? "自动识别" : "手动固定")}",
+                    Text = L.T(
+                        $"尾号 ····{suffix} · {(trusted ? "自动识别" : "手动固定")}",
+                        $"ID ····{suffix} · {(trusted ? "Auto-Detected" : "Pinned")}"),
                     Font = captionFont,
                     ForeColor = SecondaryText,
                     AutoSize = true,
@@ -701,7 +827,7 @@ internal sealed class StatusWindow : Form
                 string targetAddress = device.Address;
                 var toggle = new CheckBox
                 {
-                    Text = "保活",
+                    Text = L.T("保活", "Guard"),
                     Checked = enabled,
                     AutoSize = true,
                     Anchor = AnchorStyles.Right,
@@ -753,8 +879,8 @@ internal sealed class StatusWindow : Form
         repairCard.Visible = show;
         toggleRepairGuideLink.Visible = !autoNeeded;
         toggleRepairGuideLink.Text = show
-            ? "收起双端删除旧配对重配指引 ▴"
-            : "断连连不上？查看双端删除旧配对重配指引 ▾";
+            ? L.T("收起双端删除旧配对重配指引 ▴", "Hide two-sided re-pairing guide ▴")
+            : L.T("断连连不上？查看双端删除旧配对重配指引 ▾", "Won't reconnect? View two-sided re-pairing guide ▾");
     }
 
     private void RefreshStartupCheckBox()
@@ -767,7 +893,9 @@ internal sealed class StatusWindow : Form
             startupCheckBox.Checked = state == StartupRegistryState.EnabledCurrentPath;
             startupHintLabel.Visible = state == StartupRegistryState.EnabledDifferentPath;
             if (state == StartupRegistryState.EnabledDifferentPath)
-                startupHintLabel.Text = "（旧位置已注册自启动，勾选将更新为当前程序路径）";
+                startupHintLabel.Text = L.T(
+                    "（旧位置已注册自启动，勾选将更新为当前程序路径）",
+                    "(Startup points to an older path; check to update)");
         }
         finally
         {

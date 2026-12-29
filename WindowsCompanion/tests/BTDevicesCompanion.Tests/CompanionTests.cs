@@ -712,6 +712,7 @@ public class CompanionTests
         var config = new CompanionConfig { AutoReconnectEnabled = true };
         var availableWithPeripheral = new BluetoothAdapterStatus(
             BluetoothRadioAvailability.Available, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
+        using var _zhScope = AppLocalization.UseOverride(AppLanguageMode.ZhHans);
         var availableForwardOnly = new BluetoothAdapterStatus(
             BluetoothRadioAvailability.Available, "Generic BT", "AABBCCDDEEFF", true, false);
         var radioOff = new BluetoothAdapterStatus(
@@ -748,6 +749,39 @@ public class CompanionTests
         // Tooltip truncation safety
         string truncated = CompanionPresentationBuilder.TruncateTooltip(new string('A', 100));
         Assert.Equal(CompanionPresentationBuilder.MaxTrayTooltipLength, truncated.Length);
+    }
+
+    [Fact]
+    public void AppLocalizationSwitchesOpenHelperBetweenZhHansAndEnglishCleanly()
+    {
+        Assert.Equal(AppLanguageMode.ZhHans, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.System, "zh-CN"));
+        Assert.Equal(AppLanguageMode.ZhHans, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.System, "zh-Hans-SG"));
+        Assert.Equal(AppLanguageMode.En, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.System, "en-US"));
+        Assert.Equal(AppLanguageMode.En, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.System, "ja-JP"));
+        Assert.Equal(AppLanguageMode.En, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.En, "zh-CN"));
+        Assert.Equal(AppLanguageMode.ZhHans, AppLocalization.ResolveEffectiveLanguage(AppLanguageMode.ZhHans, "en-US"));
+
+        var config = new CompanionConfig();
+        Assert.Equal("system", config.Language);
+
+        var radioOff = new BluetoothAdapterStatus(
+            BluetoothRadioAvailability.RadioOff, "ASUS USB-BT500", "AABBCCDDEEFF", true, true);
+        var snapshot = new CompanionSnapshot(true, false, false, 0, [], radioOff);
+
+        using (AppLocalization.UseOverride(AppLanguageMode.En))
+        {
+            var enPres = CompanionPresentationBuilder.Build(snapshot, config);
+            Assert.Equal("Windows Bluetooth Is Off", enPres.Headline);
+            Assert.Contains("BT Devices Helper", enPres.TrayTooltip);
+            Assert.True(enPres.TrayTooltip.Length <= CompanionPresentationBuilder.MaxTrayTooltipLength);
+        }
+
+        using (AppLocalization.UseOverride(AppLanguageMode.ZhHans))
+        {
+            var zhPres = CompanionPresentationBuilder.Build(snapshot, config);
+            Assert.Equal("Windows 蓝牙已关闭", zhPres.Headline);
+            Assert.Contains("BT 外设助手", zhPres.TrayTooltip);
+        }
     }
 
     [Fact]

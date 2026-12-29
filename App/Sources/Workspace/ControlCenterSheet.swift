@@ -150,15 +150,15 @@ struct ControlCenterSheet: View {
                 Section("连接与面板") {
                     sidebarRow(
                         item: .devices,
-                        title: "我的设备",
+                        title: AppL10n.tr("我的设备"),
                         icon: "laptopcomputer.and.iphone",
                         color: .blue,
-                        badge: connectedDevicesCount > 0 ? "\(connectedDevicesCount) 已连" : nil,
+                        badge: connectedDevicesCount > 0 ? AppL10n.tr("%@ 已连", "\(connectedDevicesCount)") : nil,
                         badgeColor: .green
                     )
                     sidebarRow(
                         item: .panelsLibrary,
-                        title: "面板库",
+                        title: AppL10n.tr("面板库"),
                         icon: "square.grid.2x2.fill",
                         color: .indigo,
                         badge: "\(totalPresetsCount)",
@@ -167,15 +167,15 @@ struct ControlCenterSheet: View {
                 }
 
                 Section("输入引擎与诊断") {
-                    sidebarRow(item: .trackpadKeyboard, title: "触控板与键盘", icon: "hand.draw.fill", color: .blue)
-                    sidebarRow(item: .airMouse, title: "飞行空鼠", icon: "scope", color: .cyan)
-                    sidebarRow(item: .gamepad, title: "游戏手柄", icon: "gamecontroller.fill", color: .green)
+                    sidebarRow(item: .trackpadKeyboard, title: AppL10n.tr("触控板与键盘"), icon: "hand.draw.fill", color: .blue)
+                    sidebarRow(item: .airMouse, title: AppL10n.tr("飞行空鼠"), icon: "scope", color: .cyan)
+                    sidebarRow(item: .gamepad, title: AppL10n.tr("游戏手柄"), icon: "gamecontroller.fill", color: .green)
                     sidebarRow(
                         item: .generalDiagnostics,
-                        title: "通用与诊断",
+                        title: AppL10n.tr("通用与诊断"),
                         icon: "waveform.path.ecg",
                         color: .gray,
-                        badge: updateManager.hasUnignoredUpdate ? "新" : nil,
+                        badge: updateManager.hasUnignoredUpdate ? AppL10n.tr("新") : nil,
                         badgeColor: .accentColor
                     )
                 }

@@ -736,19 +736,21 @@ struct BLEAutoReconnectAndRoutingTests {
 
     @Test("BLEConnectionErrorFormatter localizes Peer removed pairing information with OS-specific guidance")
     func connectionErrorFormatterTranslatesPairingRemoved() {
-        let cbErr = NSError(
-            domain: CBErrorDomain,
-            code: CBError.Code.peerRemovedPairingInformation.rawValue,
-            userInfo: [NSLocalizedDescriptionKey: "Peer removed pairing information"]
-        )
-        let macAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .macOS)
-        #expect(macAssessment.isPairingRemoved)
-        #expect(macAssessment.userMessage.contains("关闭再打开蓝牙"))
-        #expect(macAssessment.userMessage.contains("忽略此设备"))
+        AppLocalization.withOverride(.zhHans) {
+            let cbErr = NSError(
+                domain: CBErrorDomain,
+                code: CBError.Code.peerRemovedPairingInformation.rawValue,
+                userInfo: [NSLocalizedDescriptionKey: "Peer removed pairing information"]
+            )
+            let macAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .macOS)
+            #expect(macAssessment.isPairingRemoved)
+            #expect(macAssessment.userMessage.contains("关闭再打开蓝牙"))
+            #expect(macAssessment.userMessage.contains("忽略此设备"))
 
-        let androidAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .androidTablet)
-        #expect(androidAssessment.isPairingRemoved)
-        #expect(androidAssessment.userMessage.contains("忽略此设备"))
+            let androidAssessment = BLEConnectionErrorFormatter.assess(error: cbErr, hostDeviceType: .androidTablet)
+            #expect(androidAssessment.isPairingRemoved)
+            #expect(androidAssessment.userMessage.contains("忽略此设备"))
+        }
     }
 
     @Test("Turning Bluetooth off or resetting clears connected hosts, service readiness, local inputs, and flags GATT reinstall")

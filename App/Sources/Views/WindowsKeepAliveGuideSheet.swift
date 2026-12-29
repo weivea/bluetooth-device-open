@@ -39,19 +39,19 @@ struct WindowsKeepAliveGuideSheet: View {
     private var headerTitle: String {
         switch mode {
         case .recommended:
-            return "推荐安装「BT 外设助手」Windows 版"
+            return AppL10n.tr("推荐安装「BT 外设助手」Windows 版")
         case .recovery:
-            return "Windows 断开后连不上？两步恢复"
+            return AppL10n.tr("Windows 断开后连不上？两步恢复")
         }
     }
 
     private var headerSubtitle: String {
-        let hostPrefix = hostDisplayName.map { "「\($0)」" } ?? "Windows 电脑"
+        let hostPrefix = hostDisplayName.map { "「\($0)」" } ?? AppL10n.tr("Windows 电脑")
         switch mode {
         case .recommended:
-            return "Windows 系统蓝牙在休眠、重开 App 或 iOS 蓝牙地址轮换后容易断开失联；在 \(hostPrefix) 上安装免费开源的「BT 外设助手」后即可自动唤醒并稳定重连。"
+            return AppL10n.tr("Windows 系统蓝牙在休眠、重开 App 或 iOS 蓝牙地址轮换后容易断开失联；在 %@ 上安装免费开源的「BT 外设助手」后即可自动唤醒并稳定重连。", "\(hostPrefix)")
         case .recovery:
-            return "\(hostPrefix) 蓝牙驱动可能已缓存旧服务句柄或进入幽灵状态（CM_PROB_PHANTOM / Code 10）。按下方顺序操作即可快速恢复，安装「BT 外设助手」可避免反复重配。"
+            return AppL10n.tr("%@ 蓝牙驱动可能已缓存旧服务句柄或进入幽灵状态（CM_PROB_PHANTOM / Code 10）。按下方顺序操作即可快速恢复，安装「BT 外设助手」可避免反复重配。", "\(hostPrefix)")
         }
     }
 
@@ -105,7 +105,7 @@ struct WindowsKeepAliveGuideSheet: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(mode == .recovery ? "断连排查指南" : "Windows 专属保活增强")
+                    Text(mode == .recovery ? AppL10n.tr("断连排查指南") : AppL10n.tr("Windows 专属保活增强"))
                         .font(.caption2.weight(.bold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -146,8 +146,8 @@ struct WindowsKeepAliveGuideSheet: View {
             stepBlock(
                 index: 1,
                 tint: .blue,
-                title: "先尝试保活唤醒（无需删配对）",
-                detail: "如果 Windows 已运行「BT 外设助手」，先点下方「搜索并唤醒 Windows」，并在电脑端左键打开状态窗口或右键托盘点击「立即重新连接」；若提示「HID 驱动异常」，点击「重启异常 HID 驱动节点（需管理员）」。"
+                title: AppL10n.tr("先尝试保活唤醒（无需删配对）"),
+                detail: AppL10n.tr("如果 Windows 已运行「BT 外设助手」，先点下方「搜索并唤醒 Windows」，并在电脑端左键打开状态窗口或右键托盘点击「立即重新连接」；若提示「HID 驱动异常」，点击「重启异常 HID 驱动节点（需管理员）」。")
             )
 
             Divider()
@@ -155,8 +155,8 @@ struct WindowsKeepAliveGuideSheet: View {
             stepBlock(
                 index: 2,
                 tint: .orange,
-                title: "若仍无法连接，请先双端删除旧配对再重配",
-                detail: "① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT 外设助手」内一键点击「打开 Windows 蓝牙设置」），删除旧的「\(advertisedName)」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「\(advertisedName)」（不要选带手机图标的系统经典蓝牙）完成配对。"
+                title: AppL10n.tr("若仍无法连接，请先双端删除旧配对再重配"),
+                detail: AppL10n.tr("① 在 Windows 打开「设置 → 蓝牙和其他设备」（可在「BT 外设助手」内一键点击「打开 Windows 蓝牙设置」），删除旧的「%@」或本机蓝牙设备；\n② 同时在 iPhone 打开系统「设置 → 蓝牙」，找到这台 Windows 电脑点右侧 ⓘ →「忽略此设备」；\n③ 切回本 App 并保持在前台，点下方「开启新设备配对广播」，在 Windows 中选择「%@」（不要选带手机图标的系统经典蓝牙）完成配对。", "\(advertisedName)", "\(advertisedName)")
             )
 
             HStack(alignment: .top, spacing: 7) {
@@ -198,9 +198,9 @@ struct WindowsKeepAliveGuideSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 7) {
-                bulletRow("antenna.radiowaves.left.and.right", "主动发射反向 BLE 唤醒信标，绕过 iOS 15 分钟随机地址轮换，休眠/重开 App 后自动拉回连接。")
-                bulletRow("cpu", "实时监测 Windows 蓝牙 HID 节点，遇幽灵失联自动触发非缓存重枚举，遇 Code 10 提供一键节点修复。")
-                bulletRow("checkmark.seal.fill", "纯本地用户态轻量化托盘程序，无需后台联网，支持开机自动启动。")
+                bulletRow("antenna.radiowaves.left.and.right", AppL10n.tr("主动发射反向 BLE 唤醒信标，绕过 iOS 15 分钟随机地址轮换，休眠/重开 App 后自动拉回连接。"))
+                bulletRow("cpu", AppL10n.tr("实时监测 Windows 蓝牙 HID 节点，遇幽灵失联自动触发非缓存重枚举，遇 Code 10 提供一键节点修复。"))
+                bulletRow("checkmark.seal.fill", AppL10n.tr("纯本地用户态轻量化托盘程序，无需后台联网，支持开机自动启动。"))
             }
 
             HStack(spacing: 8) {
@@ -212,7 +212,7 @@ struct WindowsKeepAliveGuideSheet: View {
                         copiedLink = false
                     }
                 } label: {
-                    Label(copiedLink ? "已复制下载页链接" : "复制电脑端下载链接", systemImage: copiedLink ? "checkmark" : "doc.on.doc")
+                    Label(copiedLink ? AppL10n.tr("已复制下载页链接") : AppL10n.tr("复制电脑端下载链接"), systemImage: copiedLink ? "checkmark" : "doc.on.doc")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -265,7 +265,7 @@ struct WindowsKeepAliveGuideSheet: View {
                     } else {
                         Image(systemName: "bolt.horizontal.circle.fill")
                     }
-                    Text(isScanningBeacon ? "正在搜索 Windows 保活信标..." : "搜索并唤醒 Windows（保活信标）")
+                    Text(isScanningBeacon ? AppL10n.tr("正在搜索 Windows 保活信标...") : AppL10n.tr("搜索并唤醒 Windows（保活信标）"))
                         .font(.subheadline.weight(.bold))
                 }
                 .frame(maxWidth: .infinity)
@@ -288,7 +288,7 @@ struct WindowsKeepAliveGuideSheet: View {
                 }
             } label: {
                 Label(
-                    isDiscoverable ? "正在对外配对广播（点此停止）" : "删完旧配对？开启新设备配对广播（60 秒）",
+                    isDiscoverable ? AppL10n.tr("正在对外配对广播（点此停止）") : AppL10n.tr("删完旧配对？开启新设备配对广播（60 秒）"),
                     systemImage: isDiscoverable ? "stop.circle.fill" : "antenna.radiowaves.left.and.right"
                 )
                 .font(.caption.weight(.semibold))

@@ -103,6 +103,7 @@ struct BluetoothDevicesApp: App {
     @StateObject private var controller: HIDDeviceController
     @StateObject private var hostAliases: HostAliasStore
     @StateObject private var updateManager = AppUpdateManager()
+    @StateObject private var languageManager = AppLanguageManager()
     @AppStorage(AppSettingsKey.autoAdvertise) private var autoAdvertise = AppSettingsDefault.autoAdvertise
     @Environment(\.scenePhase) private var scenePhase
 
@@ -149,6 +150,8 @@ struct BluetoothDevicesApp: App {
                 .environmentObject(controller)
                 .environmentObject(hostAliases)
                 .environmentObject(updateManager)
+                .environmentObject(languageManager)
+                .environment(\.locale, languageManager.effectiveLocale)
                 .onAppear {
                     configureBatteryReporting()
                     if autoAdvertise {

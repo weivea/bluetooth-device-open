@@ -108,7 +108,7 @@ struct HostDetailView: View {
                         .font(.headline)
                         .lineLimit(1)
                     HStack(spacing: 6) {
-                        statusPill(isBLEFocused ? "当前控制中" : (isBLEOnline ? "蓝牙已连" : "蓝牙离线"), color: tone)
+                        statusPill(isBLEFocused ? AppL10n.tr("当前控制中") : (isBLEOnline ? AppL10n.tr("蓝牙已连") : AppL10n.tr("蓝牙离线")), color: tone)
                         statusPill(selectedDeviceType.shortName, color: .secondary)
                     }
                 }

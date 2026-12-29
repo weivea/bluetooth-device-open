@@ -35,7 +35,7 @@ struct HostLinkControlSheet: View {
                 fallbackName: controller.suggestedHostName(for: focusedID)
             )
         }
-        return "未连接主机"
+        return AppL10n.tr("未连接主机")
     }
 
     private var currentHostSystemImage: String {
@@ -54,18 +54,18 @@ struct HostLinkControlSheet: View {
     private var heroSummarySubtitle: String {
         if controller.hasActiveHost {
             let profileTitle = controller.activeProfile.kind.displayName
-            return "纯蓝牙 BLE HID 控制中 · \(profileTitle)"
+            return AppL10n.tr("纯蓝牙 BLE HID 控制中 · %@", "\(profileTitle)")
         }
         if controller.focusedHostID != nil {
-            return "目标主机暂离线，等待前台自动回连"
+            return AppL10n.tr("目标主机暂离线，等待前台自动回连")
         }
         if controller.bluetoothState != .poweredOn {
-            return "请先在系统设置中开启蓝牙并授予权限"
+            return AppL10n.tr("请先在系统设置中开启蓝牙并授予权限")
         }
         if controller.isDiscoverableForNewHost {
-            return "正在对外广播 · 请在目标设备蓝牙列表配对"
+            return AppL10n.tr("正在对外广播 · 请在目标设备蓝牙列表配对")
         }
-        return "请选择已配对设备，或前往「管理设备」添加新主机"
+        return AppL10n.tr("请选择已配对设备，或前往「管理设备」添加新主机")
     }
 
     var body: some View {
@@ -235,7 +235,7 @@ struct HostLinkControlSheet: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(controller.bluetoothState == .poweredOn ? "蓝牙已开启" : "蓝牙未就绪")
+                Text(controller.bluetoothState == .poweredOn ? AppL10n.tr("蓝牙已开启") : AppL10n.tr("蓝牙未就绪"))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(controller.bluetoothState == .poweredOn ? .green : .red)
             }
@@ -260,7 +260,7 @@ struct HostLinkControlSheet: View {
                             controller.startDiscoverableForNewHost()
                         }
                     } label: {
-                        Text(controller.isDiscoverableForNewHost ? "停止广播" : "开始广播")
+                        Text(controller.isDiscoverableForNewHost ? AppL10n.tr("停止广播") : AppL10n.tr("开始广播"))
                             .font(.caption.weight(.bold))
                             .padding(.horizontal, 11)
                             .padding(.vertical, 6)

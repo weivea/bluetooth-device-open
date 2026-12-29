@@ -74,7 +74,7 @@ struct ComboSurfaceView: View {
                         topRightClearance: 50,
                         onCopyFromOtherSurface: {
                             blueprintStore.copyButtons(from: .airMouse, to: .combo, deviceType: deviceType)
-                            showShortcutFeedback("已同步「飞行键鼠」自定义按键")
+                            showShortcutFeedback(AppL10n.tr("已同步「飞行键鼠」自定义按键"))
                         },
                         onResetDefaults: {
                             blueprintStore.resetToDefault(for: .combo, deviceType: deviceType)
@@ -176,7 +176,7 @@ struct ComboSurfaceView: View {
                     .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                 if isCustomizingShortcuts {
                     BlueprintHeightResizeOverlay(
-                        title: "触控板",
+                        title: AppL10n.tr("触控板"),
                         rows: bp.canvasRows,
                         minRows: bp.kind.minCanvasRows,
                         maxRows: bp.totalRows - bp.kind.minCustomRows - bp.kind.minMouseRows,
@@ -198,7 +198,7 @@ struct ComboSurfaceView: View {
                     .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                 if isCustomizingShortcuts {
                     BlueprintHeightResizeOverlay(
-                        title: "鼠标按键",
+                        title: AppL10n.tr("鼠标按键"),
                         rows: bp.mouseRows,
                         minRows: bp.kind.minMouseRows,
                         maxRows: bp.kind.maxMouseRows,
@@ -236,7 +236,7 @@ struct ComboSurfaceView: View {
                         .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                     if isCustomizingShortcuts {
                         BlueprintHeightResizeOverlay(
-                            title: "触控板",
+                            title: AppL10n.tr("触控板"),
                             rows: bp.canvasRows,
                             minRows: bp.kind.minCanvasRows,
                             maxRows: bp.totalRows - bp.kind.minCustomRows - bp.kind.minMouseRows,
@@ -258,7 +258,7 @@ struct ComboSurfaceView: View {
                         .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                     if isCustomizingShortcuts {
                         BlueprintHeightResizeOverlay(
-                            title: "鼠标按键",
+                            title: AppL10n.tr("鼠标按键"),
                             rows: bp.mouseRows,
                             minRows: bp.kind.minMouseRows,
                             maxRows: bp.kind.maxMouseRows,
@@ -356,8 +356,8 @@ struct ComboSurfaceView: View {
 
                 Text(
                     controller.isTaskSwitcherActive
-                        ? "← 左滑上一个 · 右滑下一个 →"
-                        : String(format: "灵敏度 %.1fx", cursorSensitivity)
+                        ? AppL10n.tr("← 左滑上一个 · 右滑下一个 →")
+                        : String(format: AppL10n.tr("灵敏度 %.1fx"), cursorSensitivity)
                 )
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(controller.isTaskSwitcherActive ? AnyShapeStyle(Color.accentColor.opacity(0.85)) : AnyShapeStyle(.tertiary))
@@ -384,7 +384,7 @@ struct ComboSurfaceView: View {
                     HapticFeedback.light()
                     if controller.isTaskSwitcherActive {
                         controller.confirmTaskSwitcher()
-                        showShortcutFeedback("✓ 已进入选中应用")
+                        showShortcutFeedback(AppL10n.tr("✓ 已进入选中应用"))
                     } else {
                         routeClickMouse(.left)
                     }
@@ -418,7 +418,7 @@ struct ComboSurfaceView: View {
                         HapticFeedback.selection()
                         controller.triggerOrStepTaskSwitcher(backward: backward)
                     }
-                    showShortcutFeedback(backward ? "← 上一个应用" : "→ 下一个应用")
+                    showShortcutFeedback(backward ? AppL10n.tr("← 上一个应用") : AppL10n.tr("→ 下一个应用"))
                 },
                 onGestureEnd: {
                     controller.resetPointerAccumulators()
@@ -478,7 +478,7 @@ struct ComboSurfaceView: View {
             Button {
                 HapticFeedback.light()
                 controller.triggerOrStepTaskSwitcher(backward: true)
-                showShortcutFeedback("\(switcherPrefix)⇧Tab · 上一个")
+                showShortcutFeedback(AppL10n.tr("%@⇧Tab · 上一个", "\(switcherPrefix)"))
             } label: {
                 Label("上一个", systemImage: "chevron.left")
                     .font(.caption.weight(.semibold))
@@ -491,7 +491,7 @@ struct ComboSurfaceView: View {
             Button {
                 HapticFeedback.light()
                 controller.triggerOrStepTaskSwitcher(backward: false)
-                showShortcutFeedback("\(switcherPrefix)Tab · 下一个")
+                showShortcutFeedback(AppL10n.tr("%@Tab · 下一个", "\(switcherPrefix)"))
             } label: {
                 Label("下一个", systemImage: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -504,7 +504,7 @@ struct ComboSurfaceView: View {
             Button {
                 HapticFeedback.medium()
                 controller.confirmTaskSwitcher()
-                showShortcutFeedback("✓ 已进入选中应用")
+                showShortcutFeedback(AppL10n.tr("✓ 已进入选中应用"))
             } label: {
                 Label("进入", systemImage: "checkmark.circle.fill")
                     .font(.caption.weight(.bold))
@@ -518,7 +518,7 @@ struct ComboSurfaceView: View {
             Button {
                 HapticFeedback.light()
                 controller.cancelTaskSwitcher()
-                showShortcutFeedback("⎋ 已取消")
+                showShortcutFeedback(AppL10n.tr("⎋ 已取消"))
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
@@ -546,40 +546,40 @@ struct ComboSurfaceView: View {
             switch direction {
             case .up:
                 controller.pressShortcut(.upArrow, modifiers: .leftControl)
-                showShortcutFeedback("⌃↑ · 调度中心")
+                showShortcutFeedback(AppL10n.tr("⌃↑ · 调度中心"))
             case .down:
                 controller.pressShortcut(.downArrow, modifiers: .leftControl)
-                showShortcutFeedback("⌃↓ · 应用窗口")
+                showShortcutFeedback(AppL10n.tr("⌃↓ · 应用窗口"))
             case .left, .right:
                 let goNextSpace = (direction == .left) == naturalScrolling
                 let arrowKey: HIDKeyCode = goNextSpace ? .rightArrow : .leftArrow
                 controller.pressShortcut(arrowKey, modifiers: .leftControl)
-                showShortcutFeedback(goNextSpace ? "⌃→ · 下一桌面" : "⌃← · 上一桌面")
+                showShortcutFeedback(goNextSpace ? AppL10n.tr("⌃→ · 下一桌面") : AppL10n.tr("⌃← · 上一桌面"))
             }
 
         case .iPadOS:
             switch direction {
             case .up:
                 controller.triggerOrStepTaskSwitcher()
-                showShortcutFeedback("⌘Tab · 多任务列表")
+                showShortcutFeedback(AppL10n.tr("⌘Tab · 多任务列表"))
             case .down:
                 if controller.isTaskSwitcherActive {
                     controller.cancelTaskSwitcher()
-                    showShortcutFeedback("⎋ 已取消多任务")
+                    showShortcutFeedback(AppL10n.tr("⎋ 已取消多任务"))
                 } else {
                     controller.pressShortcut(.h, modifiers: .leftGUI)
-                    showShortcutFeedback("⌘H · 回到主屏")
+                    showShortcutFeedback(AppL10n.tr("⌘H · 回到主屏"))
                 }
             case .left, .right:
                 if controller.isTaskSwitcherActive {
                     let goNext = (direction == .left) == naturalScrolling
                     controller.triggerOrStepTaskSwitcher(backward: !goNext)
-                    showShortcutFeedback(goNext ? "⌘Tab · 下一个任务" : "⌘⇧Tab · 上一个任务")
+                    showShortcutFeedback(goNext ? AppL10n.tr("⌘Tab · 下一个任务") : AppL10n.tr("⌘⇧Tab · 上一个任务"))
                 } else {
                     let goForward = (direction == .left) == naturalScrolling
                     let key: HIDKeyCode = goForward ? .rightBracket : .leftBracket
                     controller.pressShortcut(key, modifiers: .leftGUI)
-                    showShortcutFeedback(goForward ? "⌘] · 前进" : "⌘[ · 后退")
+                    showShortcutFeedback(goForward ? AppL10n.tr("⌘] · 前进") : AppL10n.tr("⌘[ · 后退"))
                 }
             }
 
@@ -587,42 +587,42 @@ struct ComboSurfaceView: View {
             switch direction {
             case .up:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                showShortcutFeedback("Win+Tab · 任务视图")
+                showShortcutFeedback(AppL10n.tr("Win+Tab · 任务视图"))
             case .down:
                 controller.pressShortcut(.d, modifiers: .leftGUI)
-                showShortcutFeedback("Win+D · 显示桌面")
+                showShortcutFeedback(AppL10n.tr("Win+D · 显示桌面"))
             case .left, .right:
                 let goNextDesktop = (direction == .left) == naturalScrolling
                 let arrowKey: HIDKeyCode = goNextDesktop ? .rightArrow : .leftArrow
                 controller.pressShortcut(arrowKey, modifiers: [.leftControl, .leftGUI])
-                showShortcutFeedback(goNextDesktop ? "Ctrl+Win+→ · 下一桌面" : "Ctrl+Win+← · 上一桌面")
+                showShortcutFeedback(goNextDesktop ? AppL10n.tr("Ctrl+Win+→ · 下一桌面") : AppL10n.tr("Ctrl+Win+← · 上一桌面"))
             }
 
         case .androidTablet:
             switch AndroidTabletSwipeAction.action(for: direction, naturalScrolling: naturalScrolling) {
             case .home:
                 controller.tapConsumer(.acHome)
-                showShortcutFeedback("⌂ · 返回主页")
+                showShortcutFeedback(AppL10n.tr("⌂ · 返回主页"))
             case .back:
                 controller.tapConsumer(.acBack)
-                showShortcutFeedback("← · 返回")
+                showShortcutFeedback(AppL10n.tr("← · 返回"))
             case .recentApps:
                 controller.pressShortcut(.tab, modifiers: .leftGUI)
-                showShortcutFeedback("❖Tab · 多任务")
+                showShortcutFeedback(AppL10n.tr("❖Tab · 多任务"))
             }
 
         case .androidTV:
             switch direction {
             case .up:
                 controller.tapConsumer(.acHome)
-                showShortcutFeedback("⌂ · 返回主页")
+                showShortcutFeedback(AppL10n.tr("⌂ · 返回主页"))
             case .down:
                 controller.tapConsumer(.acBack)
-                showShortcutFeedback("← · 返回")
+                showShortcutFeedback(AppL10n.tr("← · 返回"))
             case .left, .right:
                 let goRight = (direction == .left) == naturalScrolling
                 controller.pressKey(goRight ? .rightArrow : .leftArrow)
-                showShortcutFeedback(goRight ? "→ 右切换" : "← 左切换")
+                showShortcutFeedback(goRight ? AppL10n.tr("→ 右切换") : AppL10n.tr("← 左切换"))
             }
         }
     }
@@ -634,41 +634,41 @@ struct ComboSurfaceView: View {
         switch step {
         case .zoomIn:
             controller.pressShortcut(.equal, modifiers: deviceType.primaryModifier)
-            showShortcutFeedback("\(modLabel)+ · 放大")
+            showShortcutFeedback(AppL10n.tr("%@+ · 放大", "\(modLabel)"))
         case .zoomOut:
             controller.pressShortcut(.minus, modifiers: deviceType.primaryModifier)
-            showShortcutFeedback("\(modLabel)- · 缩小")
+            showShortcutFeedback(AppL10n.tr("%@- · 缩小", "\(modLabel)"))
         }
     }
 
     private var trackpadHintText: String {
         if controller.isTaskSwitcherActive {
-            return "多任务选择中 · 触控板暂停光标，左右滑动选应用，轻点进入"
+            return AppL10n.tr("多任务选择中 · 触控板暂停光标，左右滑动选应用，轻点进入")
         }
         if isThreeFingerDragging {
-            return "三指拖放中 · 移动三指拖动，松手即放（短时内可续拖）"
+            return AppL10n.tr("三指拖放中 · 移动三指拖动，松手即放（短时内可续拖）")
         }
         if isDragLockedActive {
-            return "拖拽锁定中 · 移动手指拖拽，轻点触控板或左键释放"
+            return AppL10n.tr("拖拽锁定中 · 移动手指拖拽，轻点触控板或左键释放")
         }
         let allowZoom = pinchToZoomEnabled && deviceType.supportsPinchZoom
-        var parts = [deviceType.shortName, allowZoom ? "双指滚动/缩放" : "双指滚动"]
+        var parts = [deviceType.shortName, allowZoom ? AppL10n.tr("双指滚动/缩放") : AppL10n.tr("双指滚动")]
         if threeFingerDragEnabled {
-            parts.append("三指拖放")
+            parts.append(AppL10n.tr("三指拖放"))
         }
         if fourFingerGesturesEnabled {
-            let prefix = threeFingerDragEnabled ? "四指" : "三指"
+            let prefix = threeFingerDragEnabled ? AppL10n.tr("四指") : AppL10n.tr("三指")
             switch deviceType {
             case .macOS:
-                parts.append("\(prefix)切空间/调度中心")
+                parts.append(AppL10n.tr("%@切空间/调度中心", "\(prefix)"))
             case .iPadOS:
-                parts.append("\(prefix)多任务/主屏/前进后退")
+                parts.append(AppL10n.tr("%@多任务/主屏/前进后退", "\(prefix)"))
             case .windows:
-                parts.append("\(prefix)切桌面/任务视图")
+                parts.append(AppL10n.tr("%@切桌面/任务视图", "\(prefix)"))
             case .androidTablet:
-                parts.append("\(prefix)主页/返回/多任务")
+                parts.append(AppL10n.tr("%@主页/返回/多任务", "\(prefix)"))
             case .androidTV:
-                parts.append("\(prefix)主页/返回/左右切换")
+                parts.append(AppL10n.tr("%@主页/返回/左右切换", "\(prefix)"))
             }
         }
         return parts.joined(separator: " · ")
@@ -725,7 +725,7 @@ struct ComboSurfaceView: View {
                     if controller.isTaskSwitcherActive {
                         if !pressed {
                             controller.confirmTaskSwitcher()
-                            showShortcutFeedback("✓ 已切换应用")
+                            showShortcutFeedback(AppL10n.tr("✓ 已切换应用"))
                         }
                     } else {
                         routeSetMouseButton(.left, pressed: pressed)
@@ -734,19 +734,19 @@ struct ComboSurfaceView: View {
                 onLockDrag: {
                     HapticFeedback.medium()
                     controller.setDragLock(true)
-                    showShortcutFeedback("🔒 拖拽已锁定")
+                    showShortcutFeedback(AppL10n.tr("🔒 拖拽已锁定"))
                 },
                 onUnlockDrag: {
                     HapticFeedback.selection()
                     if controller.isDragLocked {
                         controller.setDragLock(false)
                     }
-                    showShortcutFeedback("🔓 已解除拖拽锁定")
+                    showShortcutFeedback(AppL10n.tr("🔓 已解除拖拽锁定"))
                 }
             )
 
             HoldableMouseButton(
-                title: "中键",
+                title: AppL10n.tr("中键"),
                 isActive: isMiddleMouseActive,
                 compact: true
             ) { pressed in
@@ -755,7 +755,7 @@ struct ComboSurfaceView: View {
             }
 
             HoldableMouseButton(
-                title: "右键",
+                title: AppL10n.tr("右键"),
                 isActive: isRightMouseActive
             ) { pressed in
                 HapticFeedback.light()
@@ -796,7 +796,7 @@ struct LeftMouseDragLockButton: View {
             } else {
                 Text("左键")
                     .font(.subheadline.weight(.semibold))
-                Text(swipeProgress > 0.2 ? "← 继续左滑锁定" : "← 左滑锁拖拽")
+                Text(swipeProgress > 0.2 ? AppL10n.tr("← 继续左滑锁定") : AppL10n.tr("← 左滑锁拖拽"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(isHighlighted ? .white.opacity(0.85) : .secondary.opacity(0.75))
             }

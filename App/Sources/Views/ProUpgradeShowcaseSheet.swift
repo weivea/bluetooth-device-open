@@ -177,14 +177,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var whiteboardAndOverlaySlide: some View {
         showcaseCard(
-            badge: "灵感白板 · 单窗口抓屏 · 激光批注",
-            title: "手绘白板与电脑实时批注工作室",
-            subtitle: "专为汇报演示、远程协作与 AI Agent 视觉沟通打造：抓电脑指定 App 窗口或手绘草图，16 工具精准标注后一键自动粘贴至电脑。",
+            badge: AppL10n.tr("灵感白板 · 单窗口抓屏 · 激光批注"),
+            title: AppL10n.tr("手绘白板与电脑实时批注工作室"),
+            subtitle: AppL10n.tr("专为汇报演示、远程协作与 AI Agent 视觉沟通打造：抓电脑指定 App 窗口或手绘草图，16 工具精准标注后一键自动粘贴至电脑。"),
             accent: .indigo,
             bullets: [
-                ("scribble.variable", "灵感白板支持 5 种底图（空白/点阵/横线/黑板、电脑整屏、指定 App 窗口、相册、拍照）与裁剪旋转"),
-                ("number.circle.fill", "升级版共享矢量画板：双向箭头、①②③ 编号图钉、气泡备注、马赛克、高亮聚光框与一键自动粘贴"),
-                ("flashlight.on.fill", "全屏 120Hz 演示激光笔、聚光灯与 10× 实时桌面镜像矢量批注（Mac & Windows 均支持）")
+                ("scribble.variable", AppL10n.tr("灵感白板支持 5 种底图（空白/点阵/横线/黑板、电脑整屏、指定 App 窗口、相册、拍照）与裁剪旋转")),
+                ("number.circle.fill", AppL10n.tr("升级版共享矢量画板：双向箭头、①②③ 编号图钉、气泡备注、马赛克、高亮聚光框与一键自动粘贴")),
+                ("flashlight.on.fill", AppL10n.tr("全屏 120Hz 演示激光笔、聚光灯与 10× 实时桌面镜像矢量批注（Mac & Windows 均支持）"))
             ]
         ) {
             ZStack {
@@ -197,10 +197,10 @@ struct ProUpgradeShowcaseSheet: View {
                         )
                     )
                 HStack(spacing: 10) {
-                    miniFeaturePill(icon: "scribble.variable", label: "灵感白板", color: .indigo)
-                    miniFeaturePill(icon: "macwindow.on.rectangle", label: "单窗口抓屏", color: .blue)
-                    miniFeaturePill(icon: "number.circle.fill", label: "编号批注", color: .orange)
-                    miniFeaturePill(icon: "flashlight.on.fill", label: "激光笔", color: .red)
+                    miniFeaturePill(icon: "scribble.variable", label: AppL10n.tr("灵感白板"), color: .indigo)
+                    miniFeaturePill(icon: "macwindow.on.rectangle", label: AppL10n.tr("单窗口抓屏"), color: .blue)
+                    miniFeaturePill(icon: "number.circle.fill", label: AppL10n.tr("编号批注"), color: .orange)
+                    miniFeaturePill(icon: "flashlight.on.fill", label: AppL10n.tr("激光笔"), color: .red)
                 }
                 .padding(.horizontal, 12)
             }
@@ -212,14 +212,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var agentCustomPanelsSlide: some View {
         showcaseCard(
-            badge: "本地 HTTP API · 1:1 视觉预览 · 零云端存储",
-            title: "让 AI Agent 帮你定制专属主题面板",
-            subtitle: "一句话让 Cursor / Copilot / Claude 为你的 iPhone / iPad 生成 IP 主题壁纸、微质感按钮、透明图标与多步宏，并随电脑前台应用自动切换。",
+            badge: AppL10n.tr("本地 HTTP API · 1:1 视觉预览 · 零云端存储"),
+            title: AppL10n.tr("让 AI Agent 帮你定制专属主题面板"),
+            subtitle: AppL10n.tr("一句话让 Cursor / Copilot / Claude 为你的 iPhone / iPad 生成 IP 主题壁纸、微质感按钮、透明图标与多步宏，并随电脑前台应用自动切换。"),
             accent: .purple,
             bullets: [
-                ("wand.and.stars", "Mac & Windows 伴侣内置默认关闭的本地网关（127.0.0.1），手机端可一键遥控开关"),
-                ("photo.artframe", "支持主题壁纸、6 种微质感按钮、透明 PNG 图标与 1:1 PNG 视觉预渲染自检"),
-                ("app.badge.checkmark.fill", "应用感知自动切换控制面，配合电脑前台软件瞬切专属布局；删改强制手机授权确认")
+                ("wand.and.stars", AppL10n.tr("Mac & Windows 伴侣内置默认关闭的本地网关（127.0.0.1），手机端可一键遥控开关")),
+                ("photo.artframe", AppL10n.tr("支持主题壁纸、6 种微质感按钮、透明 PNG 图标与 1:1 PNG 视觉预渲染自检")),
+                ("app.badge.checkmark.fill", AppL10n.tr("应用感知自动切换控制面，配合电脑前台软件瞬切专属布局；删改强制手机授权确认"))
             ]
         ) {
             ZStack {
@@ -233,9 +233,9 @@ struct ProUpgradeShowcaseSheet: View {
                     )
                 VStack(spacing: 10) {
                     HStack(spacing: 12) {
-                        metricBadge(value: "IP 换肤", label: "壁纸与微质感", color: .purple)
-                        metricBadge(value: "1:1 PNG", label: "Agent 预览", color: .indigo)
-                        metricBadge(value: "应用联动", label: "自动切面板", color: .pink)
+                        metricBadge(value: AppL10n.tr("IP 换肤"), label: AppL10n.tr("壁纸与微质感"), color: .purple)
+                        metricBadge(value: "1:1 PNG", label: AppL10n.tr("Agent 预览"), color: .indigo)
+                        metricBadge(value: AppL10n.tr("应用联动"), label: AppL10n.tr("自动切面板"), color: .pink)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: "lock.shield.fill")
@@ -254,14 +254,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var smoothTrackpadSlide: some View {
         showcaseCard(
-            badge: "Mac & Windows 双伴侣 · USB / Wi-Fi / AWDL",
-            title: "120Hz 原生触控与全语种语音直输",
-            subtitle: "突破标准蓝牙 HID 的英文键位与轮询率限制，Mac 与 Windows 伴侣通过端到端加密通道带来原生触控板手感与完整系统输入法直输。",
+            badge: AppL10n.tr("Mac & Windows 双伴侣 · USB / Wi-Fi / AWDL"),
+            title: AppL10n.tr("120Hz 原生触控与全语种语音直输"),
+            subtitle: AppL10n.tr("突破标准蓝牙 HID 的英文键位与轮询率限制，Mac 与 Windows 伴侣通过端到端加密通道带来原生触控板手感与完整系统输入法直输。"),
             accent: .cyan,
             bullets: [
-                ("character.bubble.fill", "直接用 iPhone 多语言系统输入法、手写、Emoji 与语音听写实时打字到 Mac / Windows 光标处"),
-                ("hand.draw.fill", "120Hz 原生惯性滚动、连续双指捏合与飞鼠屏幕边缘校准，支持 USB / Wi-Fi / AWDL 三波优选"),
-                ("person.2.wave.2.fill", "支持 iPhone + iPad 多设备并发会话隔离与密码框安全兜底，断网秒切纯蓝牙零卡键")
+                ("character.bubble.fill", AppL10n.tr("直接用 iPhone 多语言系统输入法、手写、Emoji 与语音听写实时打字到 Mac / Windows 光标处")),
+                ("hand.draw.fill", AppL10n.tr("120Hz 原生惯性滚动、连续双指捏合与飞鼠屏幕边缘校准，支持 USB / Wi-Fi / AWDL 三波优选")),
+                ("person.2.wave.2.fill", AppL10n.tr("支持 iPhone + iPad 多设备并发会话隔离与密码框安全兜底，断网秒切纯蓝牙零卡键"))
             ]
         ) {
             ZStack {
@@ -275,9 +275,9 @@ struct ProUpgradeShowcaseSheet: View {
                     )
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
-                        metricBadge(value: "120 Hz", label: "原生触控", color: .cyan)
-                        metricBadge(value: "系统输入法/语音", label: "毫秒直输", color: .blue)
-                        metricBadge(value: "双端支持", label: "Mac & Win", color: .indigo)
+                        metricBadge(value: "120 Hz", label: AppL10n.tr("原生触控"), color: .cyan)
+                        metricBadge(value: AppL10n.tr("系统输入法/语音"), label: AppL10n.tr("毫秒直输"), color: .blue)
+                        metricBadge(value: AppL10n.tr("双端支持"), label: "Mac & Win", color: .indigo)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: "cable.connector")
@@ -298,14 +298,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var audioBridgeSlide: some View {
         showcaseCard(
-            badge: "桌面统一授权 · Opus 160k · 灵动岛",
-            title: "手机与 AirPods 变身电脑无线耳麦",
-            subtitle: "桌面端一键开启「允许手机端接管麦克风与音频输出」，手机按需开关无线听音与无线麦克风，多设备独占防冲突。",
+            badge: AppL10n.tr("桌面统一授权 · Opus 160k · 灵动岛"),
+            title: AppL10n.tr("手机与 AirPods 变身电脑无线耳麦"),
+            subtitle: AppL10n.tr("桌面端一键开启「允许手机端接管麦克风与音频输出」，手机按需开关无线听音与无线麦克风，多设备独占防冲突。"),
             accent: .teal,
             bullets: [
-                ("headphones", "支持 Mac 免驱 Process Tap / 虚拟耳麦驱动，以及 Windows 免驱 WASAPI Loopback 与单应用混音台"),
-                ("waveform.circle.fill", "Opus 48kHz 160kbps 抗抖动与 PCM16 无损双编码，支持后台保活与灵动岛实时状态指示"),
-                ("arrow.counterclockwise.circle.fill", "断线 7 秒自动恢复桌面原默认声卡，关闭桌面总开关立即停流还原，零音频残留")
+                ("headphones", AppL10n.tr("支持 Mac 免驱 Process Tap / 虚拟耳麦驱动，以及 Windows 免驱 WASAPI Loopback 与单应用混音台")),
+                ("waveform.circle.fill", AppL10n.tr("Opus 48kHz 160kbps 抗抖动与 PCM16 无损双编码，支持后台保活与灵动岛实时状态指示")),
+                ("arrow.counterclockwise.circle.fill", AppL10n.tr("断线 7 秒自动恢复桌面原默认声卡，关闭桌面总开关立即停流还原，零音频残留"))
             ]
         ) {
             ZStack {
@@ -345,14 +345,14 @@ struct ProUpgradeShowcaseSheet: View {
 
     private var clipboardAndMediaSlide: some View {
         showcaseCard(
-            badge: "局域网高速直传 · 零压缩",
-            title: "双向剪贴板 · 拍照 OCR · 拖拽秒传文件",
-            subtitle: "手机拍完照或扫完文档自动贴进电脑输入框，电脑拖文件到顶部菜单栏伴侣图标即可秒传手机收件箱。",
+            badge: AppL10n.tr("局域网高速直传 · 零压缩"),
+            title: AppL10n.tr("双向剪贴板 · 拍照 OCR · 拖拽秒传文件"),
+            subtitle: AppL10n.tr("手机拍完照或扫完文档自动贴进电脑输入框，电脑拖文件到顶部菜单栏伴侣图标即可秒传手机收件箱。"),
             accent: .orange,
             bullets: [
-                ("doc.on.clipboard.fill", "按需双向手动收发剪贴板文字与高清图片，不后台偷读隐私剪贴板"),
-                ("text.viewfinder", "手机拍照、录像、录音（.m4a）与端侧扫描 OCR 识字直传并自动粘贴到电脑"),
-                ("tray.and.arrow.down.fill", "Mac 菜单栏图标与 Windows 伴侣主窗口支持拖拽文件直传至手机/iPad 收件箱")
+                ("doc.on.clipboard.fill", AppL10n.tr("按需双向手动收发剪贴板文字与高清图片，不后台偷读隐私剪贴板")),
+                ("text.viewfinder", AppL10n.tr("手机拍照、录像、录音（.m4a）与端侧扫描 OCR 识字直传并自动粘贴到电脑")),
+                ("tray.and.arrow.down.fill", AppL10n.tr("Mac 菜单栏图标与 Windows 伴侣主窗口支持拖拽文件直传至手机/iPad 收件箱"))
             ]
         ) {
             ZStack {
@@ -365,10 +365,10 @@ struct ProUpgradeShowcaseSheet: View {
                         )
                     )
                 HStack(spacing: 10) {
-                    miniFeaturePill(icon: "doc.on.clipboard.fill", label: "双向剪贴板", color: .blue)
-                    miniFeaturePill(icon: "camera.fill", label: "拍照直贴", color: .orange)
-                    miniFeaturePill(icon: "text.viewfinder", label: "扫描 OCR", color: .indigo)
-                    miniFeaturePill(icon: "tray.and.arrow.down.fill", label: "拖拽快传", color: .purple)
+                    miniFeaturePill(icon: "doc.on.clipboard.fill", label: AppL10n.tr("双向剪贴板"), color: .blue)
+                    miniFeaturePill(icon: "camera.fill", label: AppL10n.tr("拍照直贴"), color: .orange)
+                    miniFeaturePill(icon: "text.viewfinder", label: AppL10n.tr("扫描 OCR"), color: .indigo)
+                    miniFeaturePill(icon: "tray.and.arrow.down.fill", label: AppL10n.tr("拖拽快传"), color: .purple)
                 }
                 .padding(.horizontal, 12)
             }
@@ -400,23 +400,23 @@ struct ProUpgradeShowcaseSheet: View {
                 }
 
                 VStack(spacing: 0) {
-                    comparisonRow("核心功能", open: "BT 外设", pro: "BT 外设 Pro", isHeader: true)
+                    comparisonRow(AppL10n.tr("核心功能"), open: AppL10n.tr("BT 外设"), pro: AppL10n.tr("BT 外设 Pro"), isHeader: true)
                     Divider()
-                    comparisonRow("纯蓝牙键鼠 / 飞鼠 / 影音演示 / 5 套游戏手柄", open: "✓", pro: "✓")
+                    comparisonRow(AppL10n.tr("纯蓝牙键鼠 / 飞鼠 / 影音演示 / 5 套游戏手柄"), open: "✓", pro: "✓")
                     Divider()
-                    comparisonRow("自定义面板 / 子面板 / 跨系统分组 / 深浅色适配", open: "✓", pro: "✓")
+                    comparisonRow(AppL10n.tr("自定义面板 / 子面板 / 跨系统分组 / 深浅色适配"), open: "✓", pro: "✓")
                     Divider()
-                    comparisonRow("灵感白板 + 电脑整屏/单窗口抓取与 16 工具批注", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("灵感白板 + 电脑整屏/单窗口抓取与 16 工具批注"), open: "—", pro: AppL10n.tr("★ 专属"))
                     Divider()
-                    comparisonRow("AI Agent 定制 IP 主题壁纸面板 & 应用自动切换", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("AI Agent 定制 IP 主题壁纸面板 & 应用自动切换"), open: "—", pro: AppL10n.tr("★ 专属"))
                     Divider()
-                    comparisonRow("Mac & Win 120Hz 伴侣 / 全语种语音直输 / 飞鼠校准", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("Mac & Win 120Hz 伴侣 / 全语种语音直输 / 飞鼠校准"), open: "—", pro: AppL10n.tr("★ 专属"))
                     Divider()
-                    comparisonRow("120Hz 演示激光笔 / 聚光灯 / 实时桌面屏幕批注", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("120Hz 演示激光笔 / 聚光灯 / 实时桌面屏幕批注"), open: "—", pro: AppL10n.tr("★ 专属"))
                     Divider()
-                    comparisonRow("全双工无线耳麦（Opus / 免驱听音）+ 灵动岛", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("全双工无线耳麦（Opus / 免驱听音）+ 灵动岛"), open: "—", pro: AppL10n.tr("★ 专属"))
                     Divider()
-                    comparisonRow("双向剪贴板 / 拍照 OCR / 菜单栏拖拽传文件", open: "—", pro: "★ 专属")
+                    comparisonRow(AppL10n.tr("双向剪贴板 / 拍照 OCR / 菜单栏拖拽传文件"), open: "—", pro: AppL10n.tr("★ 专属"))
                 }
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Self.proGold.opacity(0.32), lineWidth: 1))
@@ -548,7 +548,7 @@ struct ProUpgradeShowcaseSheet: View {
                 HStack(spacing: 6) {
                     Image(systemName: isProInstalled ? "arrow.up.forward.app.fill" : "crown.fill")
                         .font(.subheadline.weight(.bold))
-                    Text(isProInstalled ? "打开已安装的 BT 外设 Pro" : "获取 BT 外设 Pro")
+                    Text(isProInstalled ? AppL10n.tr("打开已安装的 BT 外设 Pro") : AppL10n.tr("获取 BT 外设 Pro"))
                         .font(.subheadline.weight(.bold))
                 }
                 .frame(maxWidth: .infinity)

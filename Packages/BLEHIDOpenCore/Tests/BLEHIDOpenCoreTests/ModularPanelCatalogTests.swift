@@ -65,7 +65,9 @@ struct ModularPanelCatalogTests {
 
         store.setCompatibleDeviceTypes([.macOS], forPresetID: legacyCustom.id, for: .windows, screenClass: .expanded)
         let macTagged = store.preset(id: legacyCustom.id, for: .windows, screenClass: .expanded)
-        #expect(macTagged.compatibilityBadgeTitle == "Mac 专用")
+        AppLocalization.withOverride(.zhHans) {
+            #expect(macTagged.compatibilityBadgeTitle == "Mac 专用")
+        }
         #expect(macTagged.isCompatible(with: .macOS) == true)
         #expect(macTagged.isCompatible(with: .windows) == false)
 

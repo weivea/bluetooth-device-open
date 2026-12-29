@@ -47,39 +47,39 @@ enum ControlSurfaceKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .combo: return "键鼠一体"
-        case .comboLandscape: return "键鼠横屏"
-        case .airMouse: return "飞行键鼠"
-        case .airMouseLandscape: return "飞鼠横屏"
-        case .mediaPresenter: return "影音演示"
-        case .creativeDial: return "创意旋钮"
-        case .iPadWorkspace: return "iPad 随行台"
-        case .androidTabletWorkspace: return "Android 平板"
+        case .combo: return AppL10n.tr("键鼠一体")
+        case .comboLandscape: return AppL10n.tr("键鼠横屏")
+        case .airMouse: return AppL10n.tr("飞行键鼠")
+        case .airMouseLandscape: return AppL10n.tr("飞鼠横屏")
+        case .mediaPresenter: return AppL10n.tr("影音演示")
+        case .creativeDial: return AppL10n.tr("创意旋钮")
+        case .iPadWorkspace: return AppL10n.tr("iPad 随行台")
+        case .androidTabletWorkspace: return AppL10n.tr("Android 平板")
         case .androidTVRemote: return "Android TV"
-        case .gamepadXbox: return "Xbox 手柄"
-        case .gamepadSwitch: return "Switch 手柄"
+        case .gamepadXbox: return AppL10n.tr("Xbox 手柄")
+        case .gamepadSwitch: return AppL10n.tr("Switch 手柄")
         case .gamepadJoyConLeft: return "Joy-Con L"
         case .gamepadJoyConRight: return "Joy-Con R"
-        case .gamepadPSP: return "PSP 手柄"
+        case .gamepadPSP: return AppL10n.tr("PSP 手柄")
         }
     }
 
     var shortSubtitle: String {
         switch self {
-        case .combo: return "竖屏 · 触控板"
-        case .comboLandscape: return "横屏 · 宽屏触控"
-        case .airMouse: return "竖屏 · 体感空鼠"
-        case .airMouseLandscape: return "横屏 · 横握空鼠"
-        case .mediaPresenter: return "PPT · 影音 · 旋钮"
-        case .creativeDial: return "Taptic 旋钮 · 剪辑缩放"
-        case .iPadWorkspace: return "聚焦 · 主屏 · 触控"
-        case .androidTabletWorkspace: return "三大金刚键 · 触控"
-        case .androidTVRemote: return "客厅大十字 · 音量"
-        case .gamepadXbox: return "Series X|S · 横屏"
-        case .gamepadSwitch: return "双 Joy-Con · 横屏"
-        case .gamepadJoyConLeft: return "左单柄蓝 · 横竖"
-        case .gamepadJoyConRight: return "右单柄红 · 横竖"
-        case .gamepadPSP: return "PSP-3000 · 横屏"
+        case .combo: return AppL10n.tr("竖屏 · 触控板")
+        case .comboLandscape: return AppL10n.tr("横屏 · 宽屏触控")
+        case .airMouse: return AppL10n.tr("竖屏 · 体感空鼠")
+        case .airMouseLandscape: return AppL10n.tr("横屏 · 横握空鼠")
+        case .mediaPresenter: return AppL10n.tr("PPT · 影音 · 旋钮")
+        case .creativeDial: return AppL10n.tr("Taptic 旋钮 · 剪辑缩放")
+        case .iPadWorkspace: return AppL10n.tr("聚焦 · 主屏 · 触控")
+        case .androidTabletWorkspace: return AppL10n.tr("三大金刚键 · 触控")
+        case .androidTVRemote: return AppL10n.tr("客厅大十字 · 音量")
+        case .gamepadXbox: return AppL10n.tr("Series X|S · 横屏")
+        case .gamepadSwitch: return AppL10n.tr("双 Joy-Con · 横屏")
+        case .gamepadJoyConLeft: return AppL10n.tr("左单柄蓝 · 横竖")
+        case .gamepadJoyConRight: return AppL10n.tr("右单柄红 · 横竖")
+        case .gamepadPSP: return AppL10n.tr("PSP-3000 · 横屏")
         }
     }
 

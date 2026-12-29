@@ -88,7 +88,7 @@ struct AirMouseSurfaceView: View {
                         topRightClearance: 50,
                         onCopyFromOtherSurface: {
                             blueprintStore.copyButtons(from: .combo, to: .airMouse, deviceType: deviceType)
-                            showGestureFeedback("已同步「键鼠一体」自定义按键")
+                            showGestureFeedback(AppL10n.tr("已同步「键鼠一体」自定义按键"))
                         },
                         onResetDefaults: {
                             blueprintStore.resetToDefault(for: .airMouse, deviceType: deviceType)
@@ -128,7 +128,7 @@ struct AirMouseSurfaceView: View {
             if isKeyboardPresented {
                 FullKeyboardOverlayView(
                     isPresented: $isKeyboardPresented,
-                    subtitleNotice: "全功能键盘已弹出 · 空鼠光标已自动冻结"
+                    subtitleNotice: AppL10n.tr("全功能键盘已弹出 · 空鼠光标已自动冻结")
                 )
                 .zIndex(5)
             }
@@ -246,7 +246,7 @@ struct AirMouseSurfaceView: View {
                     .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                 if isCustomizingShortcuts {
                     BlueprintHeightResizeOverlay(
-                        title: "雷达四向滑板",
+                        title: AppL10n.tr("雷达四向滑板"),
                         rows: bp.canvasRows,
                         minRows: bp.kind.minCanvasRows,
                         maxRows: bp.totalRows - bp.kind.minCustomRows - bp.kind.minMouseRows,
@@ -281,7 +281,7 @@ struct AirMouseSurfaceView: View {
                     .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                 if isCustomizingShortcuts {
                     BlueprintHeightResizeOverlay(
-                        title: "鼠标与滚轮",
+                        title: AppL10n.tr("鼠标与滚轮"),
                         rows: bp.mouseRows,
                         minRows: bp.kind.minMouseRows,
                         maxRows: bp.kind.maxMouseRows,
@@ -322,7 +322,7 @@ struct AirMouseSurfaceView: View {
                         .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                     if isCustomizingShortcuts {
                         BlueprintHeightResizeOverlay(
-                            title: "雷达四向滑板",
+                            title: AppL10n.tr("雷达四向滑板"),
                             rows: bp.canvasRows,
                             minRows: bp.kind.minCanvasRows,
                             maxRows: bp.totalRows - bp.kind.minCustomRows - bp.kind.minMouseRows,
@@ -357,7 +357,7 @@ struct AirMouseSurfaceView: View {
                         .opacity(isCustomizingShortcuts ? 0.55 : 1.0)
                     if isCustomizingShortcuts {
                         BlueprintHeightResizeOverlay(
-                            title: "鼠标与滚轮",
+                            title: AppL10n.tr("鼠标与滚轮"),
                             rows: bp.mouseRows,
                             minRows: bp.kind.minMouseRows,
                             maxRows: bp.kind.maxMouseRows,
@@ -547,7 +547,7 @@ struct AirMouseSurfaceView: View {
                 HapticFeedback.light()
                 if button == .left && controller.isTaskSwitcherActive {
                     controller.confirmTaskSwitcher()
-                    showGestureFeedback("✓ 已切换应用")
+                    showGestureFeedback(AppL10n.tr("✓ 已切换应用"))
                 } else {
                     motion.clickButton(button)
                 }
@@ -579,7 +579,7 @@ struct AirMouseSurfaceView: View {
     private func airMouseQuickStrip(height: CGFloat, compactIconsOnly: Bool = false) -> some View {
         HStack(spacing: 7) {
             toggleChip(
-                title: compactIconsOnly ? (isUserPaused ? "停" : "追") : (isUserPaused ? "已暂停" : "追踪开"),
+                title: compactIconsOnly ? (isUserPaused ? AppL10n.tr("停") : AppL10n.tr("追")) : (isUserPaused ? AppL10n.tr("已暂停") : AppL10n.tr("追踪开")),
                 icon: isUserPaused ? "pause.fill" : "play.fill",
                 height: height,
                 isActive: !isUserPaused,
@@ -592,8 +592,8 @@ struct AirMouseSurfaceView: View {
 
             AirMouseHoldChip(
                 title: holdToAim
-                    ? (compactIconsOnly ? "瞄准" : (isHoldAimPressed ? "瞄准中..." : "按住移动"))
-                    : (compactIconsOnly ? "离合" : (isClutchHeld ? "已暂停手姿" : "按住暂停 · 离合")),
+                    ? (compactIconsOnly ? AppL10n.tr("瞄准") : (isHoldAimPressed ? AppL10n.tr("瞄准中...") : AppL10n.tr("按住移动")))
+                    : (compactIconsOnly ? AppL10n.tr("离合") : (isClutchHeld ? AppL10n.tr("已暂停手姿") : AppL10n.tr("按住暂停 · 离合"))),
                 icon: holdToAim ? "hand.point.up.left.fill" : "hand.raised.fill",
                 height: height,
                 isActive: holdToAim ? isHoldAimPressed : isClutchHeld,
@@ -610,7 +610,7 @@ struct AirMouseSurfaceView: View {
             }
 
             toggleChip(
-                title: compactIconsOnly ? "参" : "调参",
+                title: compactIconsOnly ? AppL10n.tr("参") : AppL10n.tr("调参"),
                 icon: "slider.horizontal.3",
                 height: height,
                 isActive: isTuningExpanded,
@@ -627,7 +627,7 @@ struct AirMouseSurfaceView: View {
     private func mouseButtonsBar(expanded: Bool) -> some View {
         HStack(spacing: 10) {
             AirMousePhysicalButton(
-                title: "左键",
+                title: AppL10n.tr("左键"),
                 icon: expanded ? "cursorarrow.click" : nil,
                 isActive: isLeftMouseActive
             ) { pressed in
@@ -635,7 +635,7 @@ struct AirMouseSurfaceView: View {
                 if controller.isTaskSwitcherActive {
                     if !pressed {
                         controller.confirmTaskSwitcher()
-                        showGestureFeedback("✓ 已切换应用")
+                        showGestureFeedback(AppL10n.tr("✓ 已切换应用"))
                     }
                 } else {
                     motion.setButton(.left, pressed: pressed)
@@ -665,7 +665,7 @@ struct AirMouseSurfaceView: View {
             )
 
             AirMousePhysicalButton(
-                title: "右键",
+                title: AppL10n.tr("右键"),
                 icon: expanded ? "cursorarrow.click.2" : nil,
                 isActive: isRightMouseActive
             ) { pressed in
@@ -800,14 +800,14 @@ struct AirMouseSurfaceView: View {
 
     private var statusText: String {
         switch motion.status {
-        case .active: return "追踪中"
-        case .recenteredFlash: return "已回中 ✓"
-        case .settlingShake: return "校准锁定中..."
-        case .shakeSuppressed: return "防甩飞抑制"
-        case .stabilizingClick: return "点击稳像"
-        case .paused: return "已暂停"
-        case .holdToAimWaiting: return "按住启用"
-        case .sensorUnavailable: return "手势就绪"
+        case .active: return AppL10n.tr("追踪中")
+        case .recenteredFlash: return AppL10n.tr("已回中 ✓")
+        case .settlingShake: return AppL10n.tr("校准锁定中...")
+        case .shakeSuppressed: return AppL10n.tr("防甩飞抑制")
+        case .stabilizingClick: return AppL10n.tr("点击稳像")
+        case .paused: return AppL10n.tr("已暂停")
+        case .holdToAimWaiting: return AppL10n.tr("按住启用")
+        case .sensorUnavailable: return AppL10n.tr("手势就绪")
         }
     }
 
@@ -842,13 +842,13 @@ struct AirMouseSurfaceView: View {
     private var radarFooterHint: String {
         switch motion.status {
         case .recenteredFlash:
-            return motion.lastRecenterReason == .shake ? "晃动校准完成 · 已回中" : "参考系已回中"
+            return motion.lastRecenterReason == .shake ? AppL10n.tr("晃动校准完成 · 已回中") : AppL10n.tr("参考系已回中")
         case .settlingShake:
-            return "请对准屏幕中央稳住手部..."
+            return AppL10n.tr("请对准屏幕中央稳住手部...")
         case .shakeSuppressed:
-            return "检测到剧烈晃动 · 冻结光标防甩飞"
+            return AppL10n.tr("检测到剧烈晃动 · 冻结光标防甩飞")
         default:
-            return "单指左键 · 双指右键 · 四向轻扫"
+            return AppL10n.tr("单指左键 · 双指右键 · 四向轻扫")
         }
     }
 
@@ -861,10 +861,10 @@ struct AirMouseSurfaceView: View {
     }
 
     private var smoothingLabel: String {
-        if smoothing < 0.25 { return "极速跟手" }
-        if smoothing < 0.85 { return "轻度平滑" }
-        if smoothing <= 1.35 { return "均衡（推荐）" }
-        return "超稳抗抖"
+        if smoothing < 0.25 { return AppL10n.tr("极速跟手") }
+        if smoothing < 0.85 { return AppL10n.tr("轻度平滑") }
+        if smoothing <= 1.35 { return AppL10n.tr("均衡（推荐）") }
+        return AppL10n.tr("超稳抗抖")
     }
 }
 
@@ -995,8 +995,8 @@ struct AirMouseRadarCard: View {
                         HStack(spacing: 8) {
                             Label(
                                 trackingMode == .absoluteRaycast
-                                    ? "指哪打哪 · FOV ±\(Int((horizontalFOV * 0.5).rounded()))°"
-                                    : String(format: "相对空鼠 · %.1fx", relativeSensitivity),
+                                    ? AppL10n.tr("指哪打哪 · FOV ±%@°", "\(Int((horizontalFOV * 0.5).rounded()))")
+                                    : String(format: AppL10n.tr("相对空鼠 · %.1fx"), relativeSensitivity),
                                 systemImage: trackingMode == .absoluteRaycast ? "scope" : "arrow.up.and.down.and.arrow.left.and.right"
                             )
                             .font(.caption2.weight(.semibold))

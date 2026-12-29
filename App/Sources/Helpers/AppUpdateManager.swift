@@ -57,10 +57,10 @@ final class AppUpdateManager: ObservableObject {
             if let previewURL = URL(string: "https://apps.apple.com/app/id0000000000") {
                 let info = AppStoreReleaseInfo(
                     version: previewVersion,
-                    releaseNotes: "1. 新增 App Store 版本更新检测与更新日志展示\n2. 全面适配深色/浅色系统外观与跨系统面板分组\n3. 优化纯蓝牙 BLE HID 跨平台重连稳定性",
+                    releaseNotes: AppL10n.tr("1. 新增 App Store 版本更新检测与更新日志展示\n2. 全面适配深色/浅色系统外观与跨系统面板分组\n3. 优化纯蓝牙 BLE HID 跨平台重连稳定性"),
                     storeURL: previewURL,
                     minimumOsVersion: "17.0",
-                    trackName: "BT 外设"
+                    trackName: AppL10n.tr("BT 外设")
                 )
                 self.availableUpdate = info
                 self.phase = .updateAvailable(info)
@@ -151,7 +151,7 @@ final class AppUpdateManager: ObservableObject {
         let urls = AppStoreLookupURLBuilder.candidateURLs(bundleId: bundleId, countryCode: regionCode)
         guard !urls.isEmpty else {
             if userInitiated {
-                phase = .failed("无法读取应用 Bundle ID")
+                phase = .failed(AppL10n.tr("无法读取应用 Bundle ID"))
             }
             return
         }
@@ -232,13 +232,13 @@ final class AppUpdateManager: ObservableObject {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-                return "当前无网络连接，请联网后重试"
+                return AppL10n.tr("当前无网络连接，请联网后重试")
             case .timedOut:
-                return "连接 App Store 超时，请稍后重试"
+                return AppL10n.tr("连接 App Store 超时，请稍后重试")
             default:
                 break
             }
         }
-        return "暂时无法连接 App Store，请稍后重试"
+        return AppL10n.tr("暂时无法连接 App Store，请稍后重试")
     }
 }

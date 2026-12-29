@@ -344,88 +344,88 @@ public extension ComboShortcutAction {
         let apple = (deviceType == .macOS || deviceType == .iPadOS)
         let modLabel = apple ? "⌘" : "Ctrl+"
         switch self {
-        case .selectAll: return "\(modLabel)A · 全选"
-        case .copy: return "\(modLabel)C · 复制"
-        case .paste: return "\(modLabel)V · 粘贴"
-        case .pastePlainText: return apple ? "⌘⌥⇧V · 无格式粘贴" : "Ctrl+⇧V · 无格式粘贴"
-        case .cut: return "\(modLabel)X · 剪切"
-        case .undo: return "\(modLabel)Z · 撤销"
-        case .redo: return apple ? "⌘⇧Z · 重做" : "Ctrl+Y · 重做"
-        case .save: return "\(modLabel)S · 保存"
-        case .find: return "\(modLabel)F · 查找"
-        case .zoomIn: return apple ? "⌘+ · 放大" : "Ctrl++ · 放大"
-        case .zoomOut: return apple ? "⌘- · 缩小" : "Ctrl+- · 缩小"
-        case .zoomReset: return "\(modLabel)0 · 重置缩放"
-        case .newTab: return "\(modLabel)T · 新标签"
-        case .closeTab: return "\(modLabel)W · 关闭标签"
-        case .reopenClosedTab: return apple ? "⌘⇧T · 恢复标签" : "Ctrl+⇧T · 恢复标签"
-        case .previousTab: return apple ? "⌃⇧Tab · 上个标签" : "Ctrl+⇧Tab · 上个标签"
-        case .nextTab: return apple ? "⌃Tab · 下个标签" : "Ctrl+Tab · 下个标签"
-        case .refresh: return "\(modLabel)R · 刷新"
-        case .addressBar: return "\(modLabel)L · 地址栏"
+        case .selectAll: return CoreL10n.tr("%@A · 全选", modLabel)
+        case .copy: return CoreL10n.tr("%@C · 复制", modLabel)
+        case .paste: return CoreL10n.tr("%@V · 粘贴", modLabel)
+        case .pastePlainText: return apple ? CoreL10n.tr("⌘⌥⇧V · 无格式粘贴") : CoreL10n.tr("Ctrl+⇧V · 无格式粘贴")
+        case .cut: return CoreL10n.tr("%@X · 剪切", modLabel)
+        case .undo: return CoreL10n.tr("%@Z · 撤销", modLabel)
+        case .redo: return apple ? CoreL10n.tr("⌘⇧Z · 重做") : CoreL10n.tr("Ctrl+Y · 重做")
+        case .save: return CoreL10n.tr("%@S · 保存", modLabel)
+        case .find: return CoreL10n.tr("%@F · 查找", modLabel)
+        case .zoomIn: return apple ? CoreL10n.tr("⌘+ · 放大") : CoreL10n.tr("Ctrl++ · 放大")
+        case .zoomOut: return apple ? CoreL10n.tr("⌘- · 缩小") : CoreL10n.tr("Ctrl+- · 缩小")
+        case .zoomReset: return CoreL10n.tr("%@0 · 重置缩放", modLabel)
+        case .newTab: return CoreL10n.tr("%@T · 新标签", modLabel)
+        case .closeTab: return CoreL10n.tr("%@W · 关闭标签", modLabel)
+        case .reopenClosedTab: return apple ? CoreL10n.tr("⌘⇧T · 恢复标签") : CoreL10n.tr("Ctrl+⇧T · 恢复标签")
+        case .previousTab: return apple ? CoreL10n.tr("⌃⇧Tab · 上个标签") : CoreL10n.tr("Ctrl+⇧Tab · 上个标签")
+        case .nextTab: return apple ? CoreL10n.tr("⌃Tab · 下个标签") : CoreL10n.tr("Ctrl+Tab · 下个标签")
+        case .refresh: return CoreL10n.tr("%@R · 刷新", modLabel)
+        case .addressBar: return CoreL10n.tr("%@L · 地址栏", modLabel)
         case .navigateBack:
-            if deviceType == .androidTablet || deviceType == .androidTV { return "← 返回" }
-            return apple ? "⌘[ · 后退" : "Alt+← · 后退"
+            if deviceType == .androidTablet || deviceType == .androidTV { return CoreL10n.tr("← 返回") }
+            return apple ? CoreL10n.tr("⌘[ · 后退") : CoreL10n.tr("Alt+← · 后退")
         case .navigateForward:
-            return apple ? "⌘] · 前进" : "Alt+→ · 前进"
-        case .newWindow: return "\(modLabel)N · 新窗口"
+            return apple ? CoreL10n.tr("⌘] · 前进") : CoreL10n.tr("Alt+→ · 前进")
+        case .newWindow: return CoreL10n.tr("%@N · 新窗口", modLabel)
         case .appSwitch:
             switch deviceType {
-            case .iPadOS: return "⌘Tab · 多任务列表"
-            case .androidTablet: return "❖Tab · 多任务"
-            case .androidTV: return "Alt+Tab · 切应用"
-            case .macOS: return "⌘Tab · 切应用"
-            case .windows: return "Alt+Tab · 切应用"
+            case .iPadOS: return CoreL10n.tr("⌘Tab · 多任务列表")
+            case .androidTablet: return CoreL10n.tr("❖Tab · 多任务")
+            case .androidTV: return CoreL10n.tr("Alt+Tab · 切应用")
+            case .macOS: return CoreL10n.tr("⌘Tab · 切应用")
+            case .windows: return CoreL10n.tr("Alt+Tab · 切应用")
             }
         case .missionControl:
             switch deviceType {
-            case .macOS: return "⌃↑ · 调度中心"
-            case .windows: return "Win+Tab · 任务视图"
-            case .iPadOS: return "⌘Tab · 总览"
-            case .androidTablet: return "❖Tab · 多任务"
-            case .androidTV: return "Alt+Tab · 多任务"
+            case .macOS: return CoreL10n.tr("⌃↑ · 调度中心")
+            case .windows: return CoreL10n.tr("Win+Tab · 任务视图")
+            case .iPadOS: return CoreL10n.tr("⌘Tab · 总览")
+            case .androidTablet: return CoreL10n.tr("❖Tab · 多任务")
+            case .androidTV: return CoreL10n.tr("Alt+Tab · 多任务")
             }
         case .previousSpace:
             switch deviceType {
-            case .macOS: return "⌃← · 上一桌面"
-            case .windows: return "Ctrl+Win+← · 上一桌面"
-            case .iPadOS: return "⌘[ · 上一页"
-            case .androidTablet, .androidTV: return "Alt+← · 上一桌面"
+            case .macOS: return CoreL10n.tr("⌃← · 上一桌面")
+            case .windows: return CoreL10n.tr("Ctrl+Win+← · 上一桌面")
+            case .iPadOS: return CoreL10n.tr("⌘[ · 上一页")
+            case .androidTablet, .androidTV: return CoreL10n.tr("Alt+← · 上一桌面")
             }
         case .nextSpace:
             switch deviceType {
-            case .macOS: return "⌃→ · 下一桌面"
-            case .windows: return "Ctrl+Win+→ · 下一桌面"
-            case .iPadOS: return "⌘] · 下一页"
-            case .androidTablet, .androidTV: return "Alt+→ · 下一桌面"
+            case .macOS: return CoreL10n.tr("⌃→ · 下一桌面")
+            case .windows: return CoreL10n.tr("Ctrl+Win+→ · 下一桌面")
+            case .iPadOS: return CoreL10n.tr("⌘] · 下一页")
+            case .androidTablet, .androidTV: return CoreL10n.tr("Alt+→ · 下一桌面")
             }
         case .showDesktop:
             switch deviceType {
-            case .macOS: return "F11 · 显示桌面"
-            case .iPadOS: return "⌘H · 主屏幕"
-            case .windows: return "Win+D · 显示桌面"
-            case .androidTablet, .androidTV: return "⌂ · 主页"
+            case .macOS: return CoreL10n.tr("F11 · 显示桌面")
+            case .iPadOS: return CoreL10n.tr("⌘H · 主屏幕")
+            case .windows: return CoreL10n.tr("Win+D · 显示桌面")
+            case .androidTablet, .androidTV: return CoreL10n.tr("⌂ · 主页")
             }
         case .home:
-            if deviceType == .androidTablet || deviceType == .androidTV { return "⌂ 主页" }
-            return "⌘H · 主页"
-        case .spotlight: return apple ? "⌘Space · 聚焦搜索" : "Win+S · 搜索"
+            if deviceType == .androidTablet || deviceType == .androidTV { return CoreL10n.tr("⌂ 主页") }
+            return CoreL10n.tr("⌘H · 主页")
+        case .spotlight: return apple ? CoreL10n.tr("⌘Space · 聚焦搜索") : CoreL10n.tr("Win+S · 搜索")
         case .switchInputMethod:
-            return apple ? "⌃Space · 切换输入法" : "Win+Space · 切换输入法"
+            return apple ? CoreL10n.tr("⌃Space · 切换输入法") : CoreL10n.tr("Win+Space · 切换输入法")
         case .emojiPicker:
-            return apple ? "⌃⌘Space · 表情面板" : "Win+. · 表情面板"
-        case .screenshot: return apple ? "⌘⇧4 · 截屏" : "Win+⇧S · 截屏"
-        case .screenshotToClipboard: return apple ? "⌃⌘⇧4 · 截图到剪贴板" : "Win+⇧S · 截图到剪贴板"
-        case .toggleFullscreen: return apple ? "⌃⌘F · 全屏切换" : "F11 · 全屏切换"
-        case .minimizeWindow: return apple ? "⌘M · 最小化" : "Win+↓ · 最小化"
-        case .quitApp: return apple ? "⌘Q · 退出应用" : "Alt+F4 · 关闭窗口"
-        case .taskManager: return apple ? "⌘⌥Esc · 强制退出" : "Ctrl+⇧Esc · 任务管理器"
-        case .openSettings: return apple ? "⌘, · 系统设置" : "Win+I · 系统设置"
+            return apple ? CoreL10n.tr("⌃⌘Space · 表情面板") : CoreL10n.tr("Win+. · 表情面板")
+        case .screenshot: return apple ? CoreL10n.tr("⌘⇧4 · 截屏") : CoreL10n.tr("Win+⇧S · 截屏")
+        case .screenshotToClipboard: return apple ? CoreL10n.tr("⌃⌘⇧4 · 截图到剪贴板") : CoreL10n.tr("Win+⇧S · 截图到剪贴板")
+        case .toggleFullscreen: return apple ? CoreL10n.tr("⌃⌘F · 全屏切换") : CoreL10n.tr("F11 · 全屏切换")
+        case .minimizeWindow: return apple ? CoreL10n.tr("⌘M · 最小化") : CoreL10n.tr("Win+↓ · 最小化")
+        case .quitApp: return apple ? CoreL10n.tr("⌘Q · 退出应用") : CoreL10n.tr("Alt+F4 · 关闭窗口")
+        case .taskManager: return apple ? CoreL10n.tr("⌘⌥Esc · 强制退出") : CoreL10n.tr("Ctrl+⇧Esc · 任务管理器")
+        case .openSettings: return apple ? CoreL10n.tr("⌘, · 系统设置") : CoreL10n.tr("Win+I · 系统设置")
         case .lockScreen:
             switch deviceType {
-            case .macOS: return "⌃⌘Q · 锁定 Mac"
-            case .iPadOS: return "⌃⌘Q · 锁屏"
-            case .windows, .androidTablet, .androidTV: return "Win+L · 锁屏"
+            case .macOS: return CoreL10n.tr("⌃⌘Q · 锁定 Mac")
+            case .iPadOS: return CoreL10n.tr("⌃⌘Q · 锁屏")
+            case .windows, .androidTablet, .androidTV: return CoreL10n.tr("Win+L · 锁屏")
             }
         }
     }
@@ -479,11 +479,11 @@ public extension ModularPresenterAction {
     func feedbackLabel(for deviceType: HostDeviceType) -> String {
         let apple = (deviceType == .macOS || deviceType == .iPadOS)
         switch self {
-        case .previousSlide: return "← 上一页"
-        case .nextSlide: return "→ 下一页"
-        case .startPresentation: return apple ? "⌘⌥P · 开始放映" : "F5 · 开始放映"
-        case .blackScreen: return "B · 黑屏/恢复"
-        case .exitPresentation: return "Esc · 退出放映"
+        case .previousSlide: return CoreL10n.tr("← 上一页")
+        case .nextSlide: return CoreL10n.tr("→ 下一页")
+        case .startPresentation: return apple ? CoreL10n.tr("⌘⌥P · 开始放映") : CoreL10n.tr("F5 · 开始放映")
+        case .blackScreen: return CoreL10n.tr("B · 黑屏/恢复")
+        case .exitPresentation: return CoreL10n.tr("Esc · 退出放映")
         }
     }
 }

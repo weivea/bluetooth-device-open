@@ -14,25 +14,25 @@ public enum TapticDialMode: UInt8, CaseIterable, Identifiable, Codable, Hashable
 
     public var title: String {
         switch self {
-        case .scroll: return "页面滚动"
-        case .volume: return "系统音量"
-        case .zoom: return "快捷缩放"
-        case .timeline: return "时间轴"
-        case .tabSwitch: return "切标签页"
-        case .undoRedo: return "撤销重做"
-        case .brightness: return "屏幕亮度"
+        case .scroll: return CoreL10n.tr("页面滚动")
+        case .volume: return CoreL10n.tr("系统音量")
+        case .zoom: return CoreL10n.tr("快捷缩放")
+        case .timeline: return CoreL10n.tr("时间轴")
+        case .tabSwitch: return CoreL10n.tr("切标签页")
+        case .undoRedo: return CoreL10n.tr("撤销重做")
+        case .brightness: return CoreL10n.tr("屏幕亮度")
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .scroll: return "滚动"
-        case .volume: return "音量"
-        case .zoom: return "缩放"
-        case .timeline: return "帧进"
-        case .tabSwitch: return "标签"
-        case .undoRedo: return "撤回"
-        case .brightness: return "亮度"
+        case .scroll: return CoreL10n.tr("滚动")
+        case .volume: return CoreL10n.tr("音量")
+        case .zoom: return CoreL10n.tr("缩放")
+        case .timeline: return CoreL10n.tr("帧进")
+        case .tabSwitch: return CoreL10n.tr("标签")
+        case .undoRedo: return CoreL10n.tr("撤回")
+        case .brightness: return CoreL10n.tr("亮度")
         }
     }
 

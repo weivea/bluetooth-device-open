@@ -46,24 +46,24 @@ struct MediaPresenterSurfaceView: View {
 
             // Primary playback cluster
             HStack(spacing: 10) {
-                mediaTile("上一曲", icon: "backward.fill", height: 74, action: .consumer(.scanPreviousTrack))
-                mediaTile("播放 / 暂停", icon: "playpause.fill", prominent: true, height: 74, action: .consumer(.playPause))
-                mediaTile("下一曲", icon: "forward.fill", height: 74, action: .consumer(.scanNextTrack))
+                mediaTile(AppL10n.tr("上一曲"), icon: "backward.fill", height: 74, action: .consumer(.scanPreviousTrack))
+                mediaTile(AppL10n.tr("播放 / 暂停"), icon: "playpause.fill", prominent: true, height: 74, action: .consumer(.playPause))
+                mediaTile(AppL10n.tr("下一曲"), icon: "forward.fill", height: 74, action: .consumer(.scanNextTrack))
             }
 
             // Volume cluster
             HStack(spacing: 10) {
-                mediaTile("音量 -", icon: "speaker.wave.1.fill", height: 64, action: .consumer(.volumeDown))
-                mediaTile("静音", icon: "speaker.slash.fill", height: 64, action: .consumer(.mute))
-                mediaTile("音量 +", icon: "speaker.wave.3.fill", height: 64, action: .consumer(.volumeUp))
+                mediaTile(AppL10n.tr("音量 -"), icon: "speaker.wave.1.fill", height: 64, action: .consumer(.volumeDown))
+                mediaTile(AppL10n.tr("静音"), icon: "speaker.slash.fill", height: 64, action: .consumer(.mute))
+                mediaTile(AppL10n.tr("音量 +"), icon: "speaker.wave.3.fill", height: 64, action: .consumer(.volumeUp))
             }
 
             // Brightness & navigation cluster
             HStack(spacing: 10) {
-                mediaTile("亮度 -", icon: "sun.min.fill", height: 54, action: .consumer(.brightnessDown))
-                mediaTile("亮度 +", icon: "sun.max.fill", height: 54, action: .consumer(.brightnessUp))
-                mediaTile("返回", icon: "chevron.backward.circle.fill", height: 54, action: .consumer(.acBack))
-                mediaTile("主页", icon: "house.fill", height: 54, action: .consumer(.acHome))
+                mediaTile(AppL10n.tr("亮度 -"), icon: "sun.min.fill", height: 54, action: .consumer(.brightnessDown))
+                mediaTile(AppL10n.tr("亮度 +"), icon: "sun.max.fill", height: 54, action: .consumer(.brightnessUp))
+                mediaTile(AppL10n.tr("返回"), icon: "chevron.backward.circle.fill", height: 54, action: .consumer(.acBack))
+                mediaTile(AppL10n.tr("主页"), icon: "house.fill", height: 54, action: .consumer(.acHome))
             }
         }
         .padding(14)
@@ -125,13 +125,13 @@ struct MediaPresenterSurfaceView: View {
 
             HStack(spacing: 10) {
                 mediaTile(
-                    "开始放映",
+                    AppL10n.tr("开始放映"),
                     icon: "play.rectangle.fill",
                     height: 54,
                     action: ModularPresenterAction.startPresentation.holdAction(for: platform)
                 )
-                mediaTile("黑屏 (B)", icon: "moon.fill", height: 54, action: .key(.b))
-                mediaTile("退出 (Esc)", icon: "xmark.rectangle.fill", height: 54, action: .key(.escape))
+                mediaTile(AppL10n.tr("黑屏 (B)"), icon: "moon.fill", height: 54, action: .key(.b))
+                mediaTile(AppL10n.tr("退出 (Esc)"), icon: "xmark.rectangle.fill", height: 54, action: .key(.escape))
             }
         }
         .padding(14)

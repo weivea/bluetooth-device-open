@@ -25,6 +25,7 @@ static class Program
             }
             var logger = new RollingFileLogger();
             var configResult = CompanionConfig.LoadSafe(log: logger.Write);
+            AppLocalization.SetPreference(configResult.Config.Language);
             ApplicationConfiguration.Initialize();
             Application.ThreadException += (_, e) =>
             {

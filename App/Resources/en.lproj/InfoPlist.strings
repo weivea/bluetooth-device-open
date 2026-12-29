@@ -1,0 +1,2 @@
+"CFBundleDisplayName" = "BT Devices";
+"NSBluetoothAlwaysUsageDescription" = "BT Devices uses Bluetooth Low Energy (BLE HID) to turn your iPhone or iPad into a wireless keyboard, trackpad, media remote, and gamepad.";

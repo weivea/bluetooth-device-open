@@ -280,6 +280,23 @@ public sealed class CompanionOrchestrator : IDisposable
         return Task.CompletedTask;
     }
 
+    public Task SetLanguageAsync(string language)
+    {
+        if (IsDisposed()) return Task.CompletedTask;
+        string normalized = AppLocalization.ToConfigCode(AppLocalization.ParsePreference(language));
+        bool changed;
+        lock (stateGate)
+        {
+            changed = !string.Equals(config.Language, normalized, StringComparison.OrdinalIgnoreCase);
+            config.Language = normalized;
+        }
+        AppLocalization.SetPreference(normalized);
+        if (changed)
+            PersistConfig();
+        PublishState();
+        return Task.CompletedTask;
+    }
+
     public async Task ToggleDeviceOverrideAsync(string address)
     {
         if (IsDisposed()) return;
@@ -885,7 +902,7 @@ public sealed class CompanionOrchestrator : IDisposable
         catch (Exception ex)
         {
             log($"Cannot save configuration: {ex}");
-            UserError?.Invoke($"无法保存配置：{ex.Message}");
+            UserError?.Invoke(L.T($"无法保存配置：{ex.Message}", $"Failed to save config: {ex.Message}"));
         }
     }
 

@@ -16,6 +16,10 @@ public struct ModularSubpanelDefinition: Codable, Hashable, Sendable {
     public var gridColumns: Int
     public var gridRows: Int
     public var autoDismiss: Bool
+
+    public var localizedTitle: String {
+        CoreL10n.tr(title)
+    }
     public var widgets: [ModularWidgetPlacement]
 
     public init(
@@ -434,6 +438,11 @@ public struct ModularPanelGroup: Identifiable, Codable, Hashable, Sendable {
 
 /// Data-driven two-level group & pinning catalog driving `PanelsHubView`.
 public enum ModularPanelCatalog {
+    /// Localizes built-in group, subgroup, and filter names while returning user-created custom group names unchanged.
+    public static func localizedGroupName(_ raw: String) -> String {
+        CoreL10n.tr(raw)
+    }
+
     private static let preferredBuiltInOrder: [String] = [
         ModularPanelPreset.defaultCategoryKeyboardMouse,
         ModularPanelPreset.defaultCategoryTabletTV,

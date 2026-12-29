@@ -487,7 +487,7 @@ struct GamepadSurfaceView: View {
                             // Bottom-inner Square Capture Button
                             HStack {
                                 Spacer()
-                                shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
+                                shareIconCircle("camera.metering.center.weighted", label: AppL10n.tr("截图"), activeColor: .white, size: 28, square: true)
                             }
                             .padding(.horizontal, 14)
                             .padding(.bottom, 14)
@@ -518,7 +518,7 @@ struct GamepadSurfaceView: View {
                                 switchNativeAB.toggle()
                             } label: {
                                 Label(
-                                    switchNativeAB ? "键位：任天堂原生（右 A 确认）" : "键位：PC 通用（下 B 位确认）",
+                                    switchNativeAB ? AppL10n.tr("键位：任天堂原生（右 A 确认）") : AppL10n.tr("键位：PC 通用（下 B 位确认）"),
                                     systemImage: "arrow.left.arrow.right"
                                 )
                                 .font(.caption2.weight(.semibold))
@@ -658,7 +658,7 @@ struct GamepadSurfaceView: View {
 
                             HStack {
                                 Spacer()
-                                shareIconCircle("camera.metering.center.weighted", label: "截图", activeColor: .white, size: 28, square: true)
+                                shareIconCircle("camera.metering.center.weighted", label: AppL10n.tr("截图"), activeColor: .white, size: 28, square: true)
                             }
                         }
                         .padding(12)
@@ -1356,7 +1356,7 @@ struct GamepadSurfaceView: View {
                             }
                         }
                     } label: {
-                        Text(usesRightStick ? "输出:RS" : "输出:LS")
+                        Text(usesRightStick ? AppL10n.tr("输出:RS") : AppL10n.tr("输出:LS"))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -1411,7 +1411,7 @@ struct GamepadSurfaceView: View {
                         controller.resetGamepad()
                         switchNativeAB.toggle()
                     } label: {
-                        Text(switchNativeAB ? "右确认" : "下确认")
+                        Text(switchNativeAB ? AppL10n.tr("右确认") : AppL10n.tr("下确认"))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -2045,7 +2045,7 @@ struct GamepadSurfaceView: View {
                         .foregroundStyle(rumbleEnabled ? (isDark ? .white : Self.xboxGreen) : hardwareSecondaryInk)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(rumbleEnabled ? "关闭震动反馈" : "开启震动反馈")
+                .accessibilityLabel(rumbleEnabled ? AppL10n.tr("关闭震动反馈") : AppL10n.tr("开启震动反馈"))
             }
 
             if motionMode != .off {
@@ -2076,7 +2076,7 @@ struct GamepadSurfaceView: View {
                         .foregroundStyle(.white)
                         .buttonStyle(.plain)
                     } else {
-                        Button(gyroOnlyWhenAiming ? "按LT瞄准" : "常开陀螺") {
+                        Button(gyroOnlyWhenAiming ? AppL10n.tr("按LT瞄准") : AppL10n.tr("常开陀螺")) {
                             HapticFeedback.selection()
                             gyroOnlyWhenAiming.toggle()
                         }

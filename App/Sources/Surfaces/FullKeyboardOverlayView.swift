@@ -119,7 +119,7 @@ struct FullKeyboardOverlayView: View {
         .sheet(isPresented: $showProChineseHook) {
             ProUpgradeShowcaseSheet(
                 initialSlide: .smoothTrackpad,
-                triggeredFeatureName: "全语种系统输入法与语音直输"
+                triggeredFeatureName: AppL10n.tr("全语种系统输入法与语音直输")
             )
         }
     }
@@ -183,8 +183,8 @@ struct FullKeyboardOverlayView: View {
                     DirectTypingControlBar(
                         isKeyboardActive: $isDirectKeyboardActive,
                         echo: keystrokeEcho,
-                        idlePrompt: isLandscape ? "轻点唤起系统键盘" : "轻点唤起系统键盘直输",
-                        activePrompt: "系统键盘直输中 · 敲击即同步",
+                        idlePrompt: isLandscape ? AppL10n.tr("轻点唤起系统键盘") : AppL10n.tr("轻点唤起系统键盘直输"),
+                        activePrompt: AppL10n.tr("系统键盘直输中 · 敲击即同步"),
                         compact: isLandscape,
                         showClipboardButton: false
                     )
@@ -289,7 +289,7 @@ struct FullKeyboardOverlayView: View {
                 HStack(spacing: 4) {
                     Image(systemName: inputStyle == .physicalBoard ? "keyboard" : "textformat.abc")
                         .font(.caption2.weight(.semibold))
-                    Text(inputStyle == .physicalBoard ? "切换系统键盘" : "切换实体键盘")
+                    Text(inputStyle == .physicalBoard ? AppL10n.tr("切换系统键盘") : AppL10n.tr("切换实体键盘"))
                         .font(.caption.weight(.semibold))
                 }
                 .padding(.horizontal, 10)
@@ -349,16 +349,16 @@ struct FullKeyboardOverlayView: View {
         let appSwitchAction: HIDHoldAction = platform == .androidTablet
             ? .shortcut(keyCode: .tab, modifiers: .leftGUI)
             : .shortcut(keyCode: .tab, modifiers: platform.appSwitchModifier)
-        let appSwitchTitle = platform == .androidTablet ? "多任务" : "切应用"
+        let appSwitchTitle = platform == .androidTablet ? AppL10n.tr("多任务") : AppL10n.tr("切应用")
 
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 platformToggleChip
 
-                shortcutChip("复制", icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
-                shortcutChip("粘贴", icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
-                shortcutChip("撤销", icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
-                shortcutChip("全选", icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("复制"), icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("粘贴"), icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("撤销"), icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("全选"), icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
                 shortcutChip(appSwitchTitle, icon: "rectangle.stack", action: appSwitchAction)
 
                 Divider()
@@ -375,18 +375,18 @@ struct FullKeyboardOverlayView: View {
         let appSwitchAction: HIDHoldAction = platform == .androidTablet
             ? .shortcut(keyCode: .tab, modifiers: .leftGUI)
             : .shortcut(keyCode: .tab, modifiers: platform.appSwitchModifier)
-        let appSwitchTitle = platform == .androidTablet ? "多任务" : "切应用"
+        let appSwitchTitle = platform == .androidTablet ? AppL10n.tr("多任务") : AppL10n.tr("切应用")
 
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 platformToggleChip
 
-                shortcutChip("复制", icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
-                shortcutChip("粘贴", icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
-                shortcutChip("剪切", icon: "scissors", action: .shortcut(keyCode: .x, modifiers: platform.primaryModifier))
-                shortcutChip("撤销", icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
-                shortcutChip("全选", icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
-                shortcutChip("查找", icon: "magnifyingglass", action: .shortcut(keyCode: .f, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("复制"), icon: "doc.on.doc", action: .shortcut(keyCode: .c, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("粘贴"), icon: "doc.on.clipboard", action: .shortcut(keyCode: .v, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("剪切"), icon: "scissors", action: .shortcut(keyCode: .x, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("撤销"), icon: "arrow.uturn.backward", action: .shortcut(keyCode: .z, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("全选"), icon: "selection.pin.in.out", action: .shortcut(keyCode: .a, modifiers: platform.primaryModifier))
+                shortcutChip(AppL10n.tr("查找"), icon: "magnifyingglass", action: .shortcut(keyCode: .f, modifiers: platform.primaryModifier))
                 shortcutChip(appSwitchTitle, icon: "rectangle.stack", action: appSwitchAction)
                 if !controller.effectiveModifiers.isEmpty {
                     Button("重置修饰") {
@@ -574,18 +574,18 @@ struct FullKeyboardOverlayView: View {
     private func sendClipboardDirect() {
         guard let raw = UIPasteboard.general.string, !raw.isEmpty else {
             HapticFeedback.selection()
-            keystrokeEcho.recordBadge("剪贴板空")
+            keystrokeEcho.recordBadge(AppL10n.tr("剪贴板空"))
             return
         }
         let sendable = raw.filter { USKeyboardLayout.keyStroke(for: $0) != nil }
         guard !sendable.isEmpty else {
             HapticFeedback.selection()
-            keystrokeEcho.recordBadge("无ASCII")
+            keystrokeEcho.recordBadge(AppL10n.tr("无ASCII"))
             return
         }
         HapticFeedback.light()
         controller.typeText(sendable)
-        keystrokeEcho.recordBadge("发\(sendable.count)字")
+        keystrokeEcho.recordBadge(AppL10n.tr("发%@字", "\(sendable.count)"))
     }
 
     private func dismissKeyboard() {

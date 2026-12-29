@@ -62,7 +62,8 @@ dotnet WindowsCompanion\src\BTDevicesCompanion\bin\Release\net8.0-windows10.0.19
 dotnet WindowsCompanion\src\BTDevicesCompanion\bin\Release\net8.0-windows10.0.19041.0\BTDevicesCompanion.dll --revive-id "<paired AEP id>"
 ```
 
-- 配置文件位于 `%LocalAppData%\BTDevicesCompanion\config.json`（含 `AutoReconnectEnabled`、`DisabledDeviceAddresses`、`PinnedDeviceAddresses`、`UseActiveScanning`、`OnboardingCompleted`）；若 JSON 损坏，启动时会自动备份为 `config.json.corrupt.*` 并回退默认配置。
+- **多语言界面**：默认跟随 Windows 系统语言（中文系统自动显示简体中文，非中文系统默认显示英文），并可在状态窗口底部下拉框或系统托盘右键「语言 (Language)」菜单随时在「跟随系统 / 简体中文 / English」间即时切换，无需重启。
+- 配置文件位于 `%LocalAppData%\BTDevicesCompanion\config.json`（含 `AutoReconnectEnabled`、`DisabledDeviceAddresses`、`PinnedDeviceAddresses`、`UseActiveScanning`、`OnboardingCompleted`、`Language`）；若 JSON 损坏，启动时会自动备份为 `config.json.corrupt.*` 并回退默认配置。
 - 日志文件位于 `%LocalAppData%\BTDevicesCompanion\companion.log`（约 1 MB 自动轮转，父子进程通过命名 Mutex 互斥写入）。
 
 ---

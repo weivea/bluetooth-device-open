@@ -74,7 +74,9 @@ struct ComboShortcutBarTests {
         #expect(!ComboBarItem.customModule(.openDevices).isPlainPhysicalKey)
 
         // Custom Feature Modules category ("功能模块") includes Full Keyboard and BLE app modules.
-        #expect(ComboBarCategory.customModules.title == "功能模块")
+        AppLocalization.withOverride(.zhHans) {
+            #expect(ComboBarCategory.customModules.title == "功能模块")
+        }
         let moduleItems = ComboBarCatalog.items(in: .customModules)
         #expect(moduleItems.first == .openKeyboard)
         #expect(moduleItems.contains(.customModule(.openDevices)))

@@ -112,7 +112,7 @@ struct DevicesView: View {
                                 .font(.subheadline.weight(.bold))
                                 .lineLimit(1)
                             if controller.hasActiveHost {
-                                pill("控制中", color: .green)
+                                pill(AppL10n.tr("控制中"), color: .green)
                             }
                         }
 
@@ -198,8 +198,8 @@ struct DevicesView: View {
 
             Text(
                 isMac
-                    ? "1. 先在 Mac「系统设置 → 蓝牙」关闭再打开蓝牙；\n2. 若仍无法重连，请在 Mac 与本机蓝牙设置中各自「忽略此设备」后重新配对。"
-                    : "请在「\(hostName)」与本机「系统设置 → 蓝牙」中各自「忽略/删除此设备」，再开启重新配对。"
+                    ? AppL10n.tr("1. 先在 Mac「系统设置 → 蓝牙」关闭再打开蓝牙；\n2. 若仍无法重连，请在 Mac 与本机蓝牙设置中各自「忽略此设备」后重新配对。")
+                    : AppL10n.tr("请在「%@」与本机「系统设置 → 蓝牙」中各自「忽略/删除此设备」，再开启重新配对。", "\(hostName)")
             )
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -375,7 +375,7 @@ struct DevicesView: View {
                         .font(.title3)
                         .foregroundStyle(isRecovery ? .orange : .blue)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isRecovery ? "Windows 蓝牙回连卡住？查看一键恢复" : "Windows 蓝牙自动唤醒助手（开源免费）")
+                        Text(isRecovery ? AppL10n.tr("Windows 蓝牙回连卡住？查看一键恢复") : AppL10n.tr("Windows 蓝牙自动唤醒助手（开源免费）"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text("配合 Windows 托盘程序检测幽灵节点并秒级唤醒重连")
@@ -460,55 +460,55 @@ struct DevicesView: View {
 
     private var heroHeadline: String {
         switch controller.bluetoothState {
-        case .poweredOff: return "手机蓝牙未开启"
-        case .unauthorized: return "未授予蓝牙权限"
+        case .poweredOff: return AppL10n.tr("手机蓝牙未开启")
+        case .unauthorized: return AppL10n.tr("未授予蓝牙权限")
         default: break
         }
         if let active = controller.activeHost {
             return hostAliases.displayName(for: active.id, fallbackName: controller.suggestedHostName(for: active.id))
         }
         if let focusedID = controller.focusedHostID {
-            return "等待回连：\(hostAliases.displayName(for: focusedID, fallbackName: controller.suggestedHostName(for: focusedID)))"
+            return AppL10n.tr("等待回连：%@", "\(hostAliases.displayName(for: focusedID, fallbackName: controller.suggestedHostName(for: focusedID)))")
         }
         if !controller.connectedHosts.isEmpty {
-            return "已暂停（\(controller.connectedHosts.count) 台设备已连）"
+            return AppL10n.tr("已暂停（%@ 台设备已连）", "\(controller.connectedHosts.count)")
         }
-        return controller.isDiscoverableForNewHost ? "等待新设备配对（60s）" : "未连接蓝牙主机"
+        return controller.isDiscoverableForNewHost ? AppL10n.tr("等待新设备配对（60s）") : AppL10n.tr("未连接蓝牙主机")
     }
 
     private var heroDetail: String {
         if controller.hasActiveHost {
             let count = controller.connectedHosts.filter(\.isSubscribedToHID).count
             let osName = controller.resolvedDeviceType(fallbackRaw: shortcutPlatformRaw).shortName
-            return count > 1 ? "\(osName) 模式 · 共 \(count) 台已连 · 仅控制当前设备" : "\(osName) 模式 · 纯蓝牙 HID 已就绪"
+            return count > 1 ? AppL10n.tr("%@ 模式 · 共 %@ 台已连 · 仅控制当前设备", "\(osName)", "\(count)") : AppL10n.tr("%@ 模式 · 纯蓝牙 HID 已就绪", "\(osName)")
         }
         if controller.isDiscoverableForNewHost {
-            return "请在目标电脑蓝牙列表中搜索「\(controller.peripheral.effectiveAdvertisedName)」"
+            return AppL10n.tr("请在目标电脑蓝牙列表中搜索「%@」", "\(controller.peripheral.effectiveAdvertisedName)")
         }
-        return "点击「添加新设备」配对 Mac / Windows / iPad / Android"
+        return AppL10n.tr("点击「添加新设备」配对 Mac / Windows / iPad / Android")
     }
 
     private func hostStateBadge(_ state: UnifiedHostState) -> (String, Color) {
         switch state {
         case .active: return ("控制中", .green)
-        case .connectedStandby: return ("已连接", .blue)
-        case .connecting: return ("连接中", .blue)
-        case .bleConnectedWaitingHID: return ("等待键鼠服务", .orange)
-        case .offlineFocused: return ("等待回连", .orange)
-        case .offlineKnown: return ("离线", .secondary)
-        case .nearbyDiscovered: return ("附近发现", .indigo)
+        case .connectedStandby: return (AppL10n.tr("已连接"), .blue)
+        case .connecting: return (AppL10n.tr("连接中"), .blue)
+        case .bleConnectedWaitingHID: return (AppL10n.tr("等待键鼠服务"), .orange)
+        case .offlineFocused: return (AppL10n.tr("等待回连"), .orange)
+        case .offlineKnown: return (AppL10n.tr("离线"), .secondary)
+        case .nearbyDiscovered: return (AppL10n.tr("附近发现"), .indigo)
         }
     }
 
     private func hostStateSubtitle(_ state: UnifiedHostState) -> String {
         switch state {
-        case .active: return "当前独占接收键鼠输入"
-        case .connectedStandby: return "后台保持连接，点「切换」接管"
-        case .connecting: return "正在建立 BLE 连接…"
-        case .bleConnectedWaitingHID: return "已连蓝牙但未订阅 HID，点入同步或重配"
-        case .offlineFocused: return "目标暂时离线，未自动跳切"
-        case .offlineKnown: return "已记住配对，靠近或点「回连」"
-        case .nearbyDiscovered: return "同账号附近可直连设备"
+        case .active: return AppL10n.tr("当前独占接收键鼠输入")
+        case .connectedStandby: return AppL10n.tr("后台保持连接，点「切换」接管")
+        case .connecting: return AppL10n.tr("正在建立 BLE 连接…")
+        case .bleConnectedWaitingHID: return AppL10n.tr("已连蓝牙但未订阅 HID，点入同步或重配")
+        case .offlineFocused: return AppL10n.tr("目标暂时离线，未自动跳切")
+        case .offlineKnown: return AppL10n.tr("已记住配对，靠近或点「回连」")
+        case .nearbyDiscovered: return AppL10n.tr("同账号附近可直连设备")
         }
     }
 

@@ -54,9 +54,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             pendingBalloonOpensRepairGuide = true;
             string reason = health.ConsecutiveTimeouts >= 2
-                ? $"「{device.DisplayName}」连续 {health.ConsecutiveTimeouts} 次唤醒超时"
-                : $"「{device.DisplayName}」连续 {health.ConsecutiveFailures} 次唤醒失败";
-            ShowBalloon($"{reason}，请点击此处查看「双端删除旧配对」重配指引。", ToolTipIcon.Warning);
+                ? L.T($"「{device.DisplayName}」连续 {health.ConsecutiveTimeouts} 次唤醒超时", $"\"{device.DisplayName}\" wake timed out {health.ConsecutiveTimeouts} times")
+                : L.T($"「{device.DisplayName}」连续 {health.ConsecutiveFailures} 次唤醒失败", $"\"{device.DisplayName}\" wake failed {health.ConsecutiveFailures} times");
+            ShowBalloon(
+                L.T($"{reason}，请点击此处查看「双端删除旧配对」重配指引。", $"{reason}. Click here to view the two-sided re-pairing guide."),
+                ToolTipIcon.Warning);
         });
 
         dispatcher.CreateControl();
@@ -120,7 +122,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (exiting) return;
         try
         {
-            tray.ShowBalloonTip(5000, CompanionPresentationBuilder.ProductDisplayName, message, iconKind);
+            tray.ShowBalloonTip(5000, CompanionPresentationBuilder.LocalizedProductDisplayName, message, iconKind);
         }
         catch (Exception ex)
         {
@@ -142,6 +144,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 onToggleDevice: address => orchestrator.ToggleDeviceOverrideAsync(address),
                 onSetAutoReconnect: enabled => orchestrator.SetAutoReconnectAsync(enabled),
                 onSetOnboardingCompleted: completed => orchestrator.SetOnboardingCompletedAsync(completed),
+                onSetLanguage: language => orchestrator.SetLanguageAsync(language),
                 onSetStartupEnabled: SetStartupEnabledSafe,
                 onCopyDiagnosticReport: CopyDiagnosticReportSafe,
                 onOpenLogFile: OpenLogFileSafe,
@@ -154,7 +157,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 {
                     showedMinimizeHint = true;
                     pendingBalloonOpensRepairGuide = false;
-                    ShowBalloon("已最小化到系统托盘，后台持续守护蓝牙连接；点击托盘图标可随时打开状态窗口。", ToolTipIcon.Info);
+                    ShowBalloon(
+                        L.T(
+                            "已最小化到系统托盘，后台持续守护蓝牙连接；点击托盘图标可随时打开状态窗口。",
+                            "Minimized to system tray. Click the tray icon anytime to reopen the status window."),
+                        ToolTipIcon.Info);
                 }
             };
         }
@@ -196,26 +203,26 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         menu.Items.Add(new ToolStripMenuItem(presentation.Headline) { Enabled = false });
 
-        var openWindowItem = new ToolStripMenuItem("打开状态与引导窗口", null, (_, _) => OpenStatusWindow())
+        var openWindowItem = new ToolStripMenuItem(L.T("打开状态与引导窗口", "Open Status & Guide Window"), null, (_, _) => OpenStatusWindow())
         {
             Font = boldMenuFont
         };
         menu.Items.Add(openWindowItem);
 
-        menu.Items.Add("立即重新连接", null, (_, _) =>
+        menu.Items.Add(L.T("立即重新连接", "Reconnect Now"), null, (_, _) =>
             _ = RunUiActionAsync(TriggerManualReconnectFromMenuAsync));
 
         var unhealthyHidNodes = GetUnhealthyHidTargets(snapshot);
         if (unhealthyHidNodes.Length > 0)
         {
-            menu.Items.Add("重启异常 HID 驱动节点（需管理员）", null, (_, _) =>
+            menu.Items.Add(L.T("重启异常 HID 驱动节点（需管理员）", "Restart Unhealthy HID Node (Admin)"), null, (_, _) =>
                 _ = RunUiActionAsync(() => RestartUnhealthyHidNodesAsync(unhealthyHidNodes)));
         }
 
-        menu.Items.Add("打开 Windows 蓝牙设置", null, (_, _) => OpenWindowsBluetoothSettingsSafe());
+        menu.Items.Add(L.T("打开 Windows 蓝牙设置", "Open Windows Bluetooth Settings"), null, (_, _) => OpenWindowsBluetoothSettingsSafe());
         menu.Items.Add(new ToolStripSeparator());
 
-        var pairedMenu = new ToolStripMenuItem("已配对设备");
+        var pairedMenu = new ToolStripMenuItem(L.T("已配对设备", "Paired Devices"));
         var relevant = CompanionPresentationBuilder.GetRelevantDevices(snapshot.Devices, orchestrator.Config);
         foreach (var device in relevant)
         {
@@ -231,21 +238,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         if (pairedMenu.DropDownItems.Count == 0)
         {
-            pairedMenu.DropDownItems.Add(new ToolStripMenuItem("未检测到已配对的 BT 外设") { Enabled = false });
-            pairedMenu.DropDownItems.Add("查看首次配对指引...", null, (_, _) => OpenStatusWindow());
+            pairedMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("未检测到已配对的 BT 外设", "No Paired BT Devices Found")) { Enabled = false });
+            pairedMenu.DropDownItems.Add(L.T("查看首次配对指引...", "View Pairing Guide..."), null, (_, _) => OpenStatusWindow());
         }
         menu.Items.Add(pairedMenu);
         menu.Items.Add(new ToolStripSeparator());
 
-        var auto = new ToolStripMenuItem("自动重连") { Checked = snapshot.AutoReconnectEnabled };
+        var auto = new ToolStripMenuItem(L.T("自动重连", "Auto-Reconnect")) { Checked = snapshot.AutoReconnectEnabled };
         auto.Click += (_, _) =>
             _ = RunUiActionAsync(() => orchestrator.SetAutoReconnectAsync(!snapshot.AutoReconnectEnabled));
         menu.Items.Add(auto);
 
         var startupState = AppPathsAndStartup.GetStartupState(out _);
         string startupLabel = startupState == StartupRegistryState.EnabledDifferentPath
-            ? "开机自动启动（点击更新为当前路径）"
-            : "开机自动启动";
+            ? L.T("开机自动启动（点击更新为当前路径）", "Launch at Login (Update Path)")
+            : L.T("开机自动启动", "Launch at Login");
         var startup = new ToolStripMenuItem(startupLabel)
         {
             Checked = startupState == StartupRegistryState.EnabledCurrentPath
@@ -256,24 +263,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SetStartupEnabledSafe(enable);
         };
         menu.Items.Add(startup);
+
+        var langMenu = new ToolStripMenuItem(L.T("语言 (Language)", "Language"));
+        var langSystem = new ToolStripMenuItem(L.T("跟随系统", "Follow System")) { Checked = AppLocalization.CurrentPreference == AppLanguageMode.System };
+        langSystem.Click += (_, _) => _ = RunUiActionAsync(() => orchestrator.SetLanguageAsync("system"));
+        var langZh = new ToolStripMenuItem("简体中文") { Checked = AppLocalization.CurrentPreference == AppLanguageMode.ZhHans };
+        langZh.Click += (_, _) => _ = RunUiActionAsync(() => orchestrator.SetLanguageAsync("zh-Hans"));
+        var langEn = new ToolStripMenuItem("English") { Checked = AppLocalization.CurrentPreference == AppLanguageMode.En };
+        langEn.Click += (_, _) => _ = RunUiActionAsync(() => orchestrator.SetLanguageAsync("en"));
+        langMenu.DropDownItems.Add(langSystem);
+        langMenu.DropDownItems.Add(langZh);
+        langMenu.DropDownItems.Add(langEn);
+        menu.Items.Add(langMenu);
         menu.Items.Add(new ToolStripSeparator());
 
-        var helpMenu = new ToolStripMenuItem("诊断与帮助");
-        helpMenu.DropDownItems.Add("断连双端重配指引...", null, (_, _) => OpenStatusWindow(expandRepairGuide: true));
-        helpMenu.DropDownItems.Add("复制诊断报告", null, (_, _) =>
+        var helpMenu = new ToolStripMenuItem(L.T("诊断与帮助", "Diagnostics & Help"));
+        helpMenu.DropDownItems.Add(L.T("断连双端重配指引...", "Two-Sided Re-Pairing Guide..."), null, (_, _) => OpenStatusWindow(expandRepairGuide: true));
+        helpMenu.DropDownItems.Add(L.T("复制诊断报告", "Copy Diagnostic Report"), null, (_, _) =>
         {
             CopyDiagnosticReportSafe();
             pendingBalloonOpensRepairGuide = false;
-            ShowBalloon("诊断报告已复制到剪贴板。", ToolTipIcon.Info);
+            ShowBalloon(L.T("诊断报告已复制到剪贴板。", "Diagnostic report copied to clipboard."), ToolTipIcon.Info);
         });
-        helpMenu.DropDownItems.Add("查看日志", null, (_, _) => OpenLogFileSafe());
-        helpMenu.DropDownItems.Add("打开配置与日志目录", null, (_, _) => OpenDataFolderSafe());
+        helpMenu.DropDownItems.Add(L.T("查看日志", "View Log"), null, (_, _) => OpenLogFileSafe());
+        helpMenu.DropDownItems.Add(L.T("打开配置与日志目录", "Open Config & Log Folder"), null, (_, _) => OpenDataFolderSafe());
         helpMenu.DropDownItems.Add(new ToolStripSeparator());
-        helpMenu.DropDownItems.Add($"开源主页 · v{AppPathsAndStartup.GetAppVersion()}", null, (_, _) => OpenRepositorySafe());
+        helpMenu.DropDownItems.Add(L.T($"开源主页 · v{AppPathsAndStartup.GetAppVersion()}", $"GitHub · v{AppPathsAndStartup.GetAppVersion()}"), null, (_, _) => OpenRepositorySafe());
         menu.Items.Add(helpMenu);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => ExitThread());
+        menu.Items.Add(L.T("退出", "Exit"), null, (_, _) => ExitThread());
     }
 
     private async Task TriggerManualReconnectFromMenuAsync()
@@ -285,22 +304,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
             switch (result.Outcome)
             {
                 case ManualReconnectOutcome.Triggered:
-                    ShowBalloon($"已触发唤醒 {result.TargetCount} 台设备，请保持 iPhone「BT 外设」在前台。", ToolTipIcon.Info);
+                    ShowBalloon(L.T($"已触发唤醒 {result.TargetCount} 台设备，请保持 iPhone「BT 外设」在前台。", $"Waking {result.TargetCount} device(s). Keep \"BT Devices\" open on iPhone."), ToolTipIcon.Info);
                     break;
                 case ManualReconnectOutcome.AlreadyOnline:
-                    ShowBalloon($"当前已有 {result.TargetCount} 台设备在线，无需重连。", ToolTipIcon.Info);
+                    ShowBalloon(L.T($"当前已有 {result.TargetCount} 台设备在线，无需重连。", $"{result.TargetCount} device(s) already online."), ToolTipIcon.Info);
                     break;
                 case ManualReconnectOutcome.AlreadyInProgress:
-                    ShowBalloon("正在唤醒蓝牙连接，请稍候...", ToolTipIcon.Info);
+                    ShowBalloon(L.T("正在唤醒蓝牙连接，请稍候...", "Waking Bluetooth connection, please wait..."), ToolTipIcon.Info);
                     break;
                 case ManualReconnectOutcome.BluetoothUnavailable:
-                    ShowBalloon("Windows 蓝牙当前未开启或不可用，请先打开 Windows 蓝牙设置。", ToolTipIcon.Warning);
+                    ShowBalloon(L.T("Windows 蓝牙当前未开启或不可用，请先打开 Windows 蓝牙设置。", "Windows Bluetooth is off or unavailable. Open Windows Bluetooth Settings."), ToolTipIcon.Warning);
                     break;
                 case ManualReconnectOutcome.UnhealthyNeedsNodeRestart:
-                    ShowBalloon($"「{result.DeviceDisplayName}」存在 HID 驱动异常，请点击「重启异常 HID 驱动节点（需管理员）」。", ToolTipIcon.Warning);
+                    ShowBalloon(L.T($"「{result.DeviceDisplayName}」存在 HID 驱动异常，请点击「重启异常 HID 驱动节点（需管理员）」。", $"\"{result.DeviceDisplayName}\" has an HID error. Click \"Restart Unhealthy HID Node (Admin)\"."), ToolTipIcon.Warning);
                     break;
                 default:
-                    ShowBalloon("未发现需要唤醒的已配对设备，点击托盘图标可查看配对指引。", ToolTipIcon.Info);
+                    ShowBalloon(L.T("未发现需要唤醒的已配对设备，点击托盘图标可查看配对指引。", "No paired devices need waking. Click the tray icon to view pairing guide."), ToolTipIcon.Info);
                     break;
             }
         });
@@ -318,7 +337,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var targets = GetUnhealthyHidTargets(orchestrator.GetSnapshot());
         if (targets.Length == 0)
         {
-            ShowBalloon("当前未检测到需要重启的异常 HID 驱动节点。", ToolTipIcon.Info);
+            ShowBalloon(L.T("当前未检测到需要重启的异常 HID 驱动节点。", "No unhealthy HID driver nodes need restarting."), ToolTipIcon.Info);
             return Task.CompletedTask;
         }
         return RestartUnhealthyHidNodesAsync(targets);
@@ -326,10 +345,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task RestartUnhealthyHidNodesAsync((PairedDevice Device, DeviceNode Node)[] targets)
     {
-        string deviceNames = string.Join("、", targets.Select(t => t.Device.DisplayName).Distinct());
+        string sep = L.T("、", ", ");
+        string deviceNames = string.Join(sep, targets.Select(t => t.Device.DisplayName).Distinct());
         var confirm = MessageBox.Show(
-            $"即将仅针对异常的蓝牙 HID 驱动节点（{deviceNames}，共 {targets.Length} 个节点）执行单节点重启（pnputil /restart-device），不会影响其他蓝牙或键鼠设备。\n\n接下来 Windows 会弹出管理员权限（UAC）确认窗口，是否继续？",
-            $"{CompanionPresentationBuilder.ProductDisplayName} - 重启异常 HID 驱动节点",
+            L.T(
+                $"即将仅针对异常的蓝牙 HID 驱动节点（{deviceNames}，共 {targets.Length} 个节点）执行单节点重启（pnputil /restart-device），不会影响其他蓝牙或键鼠设备。\n\n接下来 Windows 会弹出管理员权限（UAC）确认窗口，是否继续？",
+                $"This will restart only the unhealthy Bluetooth HID node(s) ({deviceNames}, {targets.Length} node(s)) using pnputil /restart-device without affecting other peripherals.\n\nWindows will prompt for Administrator approval (UAC). Continue?"),
+            L.T($"{CompanionPresentationBuilder.LocalizedProductDisplayName} - 重启异常 HID 驱动节点", $"{CompanionPresentationBuilder.LocalizedProductDisplayName} - Restart Unhealthy HID Node"),
             MessageBoxButtons.OKCancel,
             MessageBoxIcon.Question);
         if (confirm != DialogResult.OK)
@@ -370,7 +392,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             catch (Exception ex)
             {
                 logger.Write($"Manual HID node restart failed: address={device.Address} error={ex.Message}");
-                Dispatch(() => ShowBalloon($"重启 HID 驱动节点失败：{ex.Message}", ToolTipIcon.Error));
+                Dispatch(() => ShowBalloon(L.T($"重启 HID 驱动节点失败：{ex.Message}", $"Failed to restart HID node: {ex.Message}"), ToolTipIcon.Error));
             }
         }
 
@@ -388,7 +410,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             logger.Write($"Failed to update startup registry: {ex}");
-            ShowBalloon($"设置开机自动启动失败：{ex.Message}", ToolTipIcon.Error);
+            ShowBalloon(L.T($"设置开机自动启动失败：{ex.Message}", $"Failed to update Launch at Login: {ex.Message}"), ToolTipIcon.Error);
         }
     }
 
@@ -402,7 +424,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             logger.Write($"Failed to open Windows Bluetooth Settings: {ex}");
-            ShowBalloon($"无法打开 Windows 蓝牙设置：{ex.Message}", ToolTipIcon.Error);
+            ShowBalloon(L.T($"无法打开 Windows 蓝牙设置：{ex.Message}", $"Unable to open Windows Bluetooth Settings: {ex.Message}"), ToolTipIcon.Error);
         }
     }
 
@@ -422,7 +444,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             logger.Write($"Failed to copy diagnostic report: {ex}");
-            ShowBalloon($"复制诊断报告失败：{ex.Message}", ToolTipIcon.Error);
+            ShowBalloon(L.T($"复制诊断报告失败：{ex.Message}", $"Failed to copy diagnostic report: {ex.Message}"), ToolTipIcon.Error);
         }
     }
 
@@ -436,7 +458,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             logger.Write($"Failed to open log file: {ex}");
-            ShowBalloon($"无法打开日志文件：{ex.Message}", ToolTipIcon.Error);
+            ShowBalloon(L.T($"无法打开日志文件：{ex.Message}", $"Unable to open log file: {ex.Message}"), ToolTipIcon.Error);
         }
     }
 
@@ -449,7 +471,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             logger.Write($"Failed to open data folder: {ex}");
-            ShowBalloon($"无法打开日志目录：{ex.Message}", ToolTipIcon.Error);
+            ShowBalloon(L.T($"无法打开日志目录：{ex.Message}", $"Unable to open log folder: {ex.Message}"), ToolTipIcon.Error);
         }
     }
 

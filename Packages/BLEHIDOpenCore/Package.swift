@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "BLEHIDOpenCore",
+    defaultLocalization: "zh-Hans",
     platforms: [
         .iOS(.v16),
         .macOS(.v13)
@@ -15,7 +16,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "BLEHIDOpenCore"
+            name: "BLEHIDOpenCore",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "BLEHIDOpenCoreTests",

@@ -10,9 +10,9 @@ public enum ComboShortcutGroup: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .editing: return "编辑缩放"
-        case .browser: return "浏览标签"
-        case .system: return "系统窗口"
+        case .editing: return CoreL10n.tr("编辑缩放")
+        case .browser: return CoreL10n.tr("浏览标签")
+        case .system: return CoreL10n.tr("系统窗口")
         }
     }
 }
@@ -133,13 +133,13 @@ public enum ComboBarCategory: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .customModules: return "功能模块"
-        case .editingShortcuts: return "编辑缩放"
-        case .browserShortcuts: return "浏览标签"
-        case .systemShortcuts: return "系统窗口"
-        case .mediaControls: return "媒体控制"
-        case .controlAndFunctionKeys: return "控制与F键"
-        case .lettersAndSymbols: return "字母符号"
+        case .customModules: return CoreL10n.tr("功能模块")
+        case .editingShortcuts: return CoreL10n.tr("编辑缩放")
+        case .browserShortcuts: return CoreL10n.tr("浏览标签")
+        case .systemShortcuts: return CoreL10n.tr("系统窗口")
+        case .mediaControls: return CoreL10n.tr("媒体控制")
+        case .controlAndFunctionKeys: return CoreL10n.tr("控制与F键")
+        case .lettersAndSymbols: return CoreL10n.tr("字母符号")
         }
     }
 }
@@ -258,61 +258,61 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
         switch self {
         case .shortcut(let action):
             switch action {
-            case .selectAll: return "全选"
-            case .copy: return "复制"
-            case .paste: return "粘贴"
-            case .pastePlainText: return "无格式贴"
-            case .cut: return "剪切"
-            case .undo: return "撤销"
-            case .redo: return "重做"
-            case .save: return "保存"
-            case .find: return "查找"
-            case .zoomIn: return "放大"
-            case .zoomOut: return "缩小"
-            case .zoomReset: return "重置缩放"
-            case .newTab: return "新标签"
-            case .closeTab: return "关标签"
-            case .reopenClosedTab: return "恢复标签"
-            case .previousTab: return "上个标签"
-            case .nextTab: return "下个标签"
-            case .refresh: return "刷新"
-            case .addressBar: return "地址栏"
-            case .navigateBack: return "返回"
-            case .navigateForward: return "前进"
-            case .newWindow: return "新窗口"
+            case .selectAll: return CoreL10n.tr("全选")
+            case .copy: return CoreL10n.tr("复制")
+            case .paste: return CoreL10n.tr("粘贴")
+            case .pastePlainText: return CoreL10n.tr("无格式贴")
+            case .cut: return CoreL10n.tr("剪切")
+            case .undo: return CoreL10n.tr("撤销")
+            case .redo: return CoreL10n.tr("重做")
+            case .save: return CoreL10n.tr("保存")
+            case .find: return CoreL10n.tr("查找")
+            case .zoomIn: return CoreL10n.tr("放大")
+            case .zoomOut: return CoreL10n.tr("缩小")
+            case .zoomReset: return CoreL10n.tr("重置缩放")
+            case .newTab: return CoreL10n.tr("新标签")
+            case .closeTab: return CoreL10n.tr("关标签")
+            case .reopenClosedTab: return CoreL10n.tr("恢复标签")
+            case .previousTab: return CoreL10n.tr("上个标签")
+            case .nextTab: return CoreL10n.tr("下个标签")
+            case .refresh: return CoreL10n.tr("刷新")
+            case .addressBar: return CoreL10n.tr("地址栏")
+            case .navigateBack: return CoreL10n.tr("返回")
+            case .navigateForward: return CoreL10n.tr("前进")
+            case .newWindow: return CoreL10n.tr("新窗口")
             case .appSwitch:
-                return (deviceType == .iPadOS || deviceType == .androidTablet) ? "多任务" : "切应用"
+                return (deviceType == .iPadOS || deviceType == .androidTablet) ? CoreL10n.tr("多任务") : CoreL10n.tr("切应用")
             case .missionControl:
-                return deviceType == .macOS ? "调度中心" : (deviceType == .windows ? "任务视图" : "总览")
-            case .previousSpace: return "上一桌面"
-            case .nextSpace: return "下一桌面"
-            case .showDesktop: return "桌面"
-            case .home: return "主页"
-            case .spotlight: return apple ? "聚焦" : "搜索"
-            case .switchInputMethod: return "输入法"
-            case .emojiPicker: return "表情面板"
-            case .screenshot: return "截屏"
-            case .screenshotToClipboard: return "截图剪贴"
-            case .toggleFullscreen: return "全屏切换"
-            case .minimizeWindow: return "最小化"
-            case .quitApp: return "退出应用"
-            case .taskManager: return apple ? "强制退出" : "任务管理"
-            case .openSettings: return "系统设置"
-            case .lockScreen: return "锁屏"
+                return deviceType == .macOS ? CoreL10n.tr("调度中心") : (deviceType == .windows ? CoreL10n.tr("任务视图") : CoreL10n.tr("总览"))
+            case .previousSpace: return CoreL10n.tr("上一桌面")
+            case .nextSpace: return CoreL10n.tr("下一桌面")
+            case .showDesktop: return CoreL10n.tr("桌面")
+            case .home: return CoreL10n.tr("主页")
+            case .spotlight: return apple ? CoreL10n.tr("聚焦") : CoreL10n.tr("搜索")
+            case .switchInputMethod: return CoreL10n.tr("输入法")
+            case .emojiPicker: return CoreL10n.tr("表情面板")
+            case .screenshot: return CoreL10n.tr("截屏")
+            case .screenshotToClipboard: return CoreL10n.tr("截图剪贴")
+            case .toggleFullscreen: return CoreL10n.tr("全屏切换")
+            case .minimizeWindow: return CoreL10n.tr("最小化")
+            case .quitApp: return CoreL10n.tr("退出应用")
+            case .taskManager: return apple ? CoreL10n.tr("强制退出") : CoreL10n.tr("任务管理")
+            case .openSettings: return CoreL10n.tr("系统设置")
+            case .lockScreen: return CoreL10n.tr("锁屏")
             }
 
         case .media(let action):
             switch action {
-            case .playPause: return "播放"
-            case .previousTrack: return "上一曲"
-            case .nextTrack: return "下一曲"
-            case .rewind: return "快退"
-            case .fastForward: return "快进"
-            case .mute: return "静音"
-            case .volumeDown: return "音量-"
-            case .volumeUp: return "音量+"
-            case .brightnessDown: return "亮度-"
-            case .brightnessUp: return "亮度+"
+            case .playPause: return CoreL10n.tr("播放")
+            case .previousTrack: return CoreL10n.tr("上一曲")
+            case .nextTrack: return CoreL10n.tr("下一曲")
+            case .rewind: return CoreL10n.tr("快退")
+            case .fastForward: return CoreL10n.tr("快进")
+            case .mute: return CoreL10n.tr("静音")
+            case .volumeDown: return CoreL10n.tr("音量-")
+            case .volumeUp: return CoreL10n.tr("音量+")
+            case .brightnessDown: return CoreL10n.tr("亮度-")
+            case .brightnessUp: return CoreL10n.tr("亮度+")
             }
 
         case .plainModifier(let raw):
@@ -331,11 +331,11 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             return "Fn"
 
         case .openKeyboard:
-            return "全功能键盘"
+            return CoreL10n.tr("全功能键盘")
 
         case .customModule(let module):
             switch module {
-            case .openDevices: return "设备连接"
+            case .openDevices: return CoreL10n.tr("设备连接")
             }
         }
     }
@@ -418,17 +418,17 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
             }
 
         case .media:
-            return "媒体键"
+            return CoreL10n.tr("媒体键")
 
         case .plainKey, .plainModifier, .plainFn:
-            return "普通键"
+            return CoreL10n.tr("普通键")
 
         case .openKeyboard:
-            return "功能模块"
+            return CoreL10n.tr("功能模块")
 
         case .customModule(let module):
             switch module {
-            case .openDevices: return "管理主机"
+            case .openDevices: return CoreL10n.tr("管理主机")
             }
         }
     }
@@ -569,11 +569,11 @@ public enum ComboBarItem: Codable, Hashable, Identifiable, Sendable {
         case .digit8: return "8"
         case .digit9: return "9"
         case .digit0: return "0"
-        case .return: return "回车"
+        case .return: return CoreL10n.tr("回车")
         case .escape: return "Esc"
-        case .backspace: return "回删"
+        case .backspace: return CoreL10n.tr("回删")
         case .tab: return "Tab"
-        case .space: return "空格"
+        case .space: return CoreL10n.tr("空格")
         case .minus: return "-"
         case .equal: return "="
         case .leftBracket: return "["
@@ -675,7 +675,7 @@ public enum ComboBarCatalog {
             return [
                 ComboBarSection(
                     id: "modules",
-                    title: "功能模块",
+                    title: CoreL10n.tr("功能模块"),
                     items: [.openKeyboard] + ComboCustomModule.allCases.map { .customModule($0) }
                 )
             ]
@@ -684,7 +684,7 @@ public enum ComboBarCatalog {
             return [
                 ComboBarSection(
                     id: "editing",
-                    title: "编辑与缩放",
+                    title: CoreL10n.tr("编辑与缩放"),
                     items: ComboShortcutAction.actions(in: .editing).map { .shortcut($0) }
                 )
             ]
@@ -693,7 +693,7 @@ public enum ComboBarCatalog {
             return [
                 ComboBarSection(
                     id: "browser",
-                    title: "浏览与标签",
+                    title: CoreL10n.tr("浏览与标签"),
                     items: ComboShortcutAction.actions(in: .browser).map { .shortcut($0) }
                 )
             ]
@@ -702,7 +702,7 @@ public enum ComboBarCatalog {
             return [
                 ComboBarSection(
                     id: "system",
-                    title: "系统与窗口",
+                    title: CoreL10n.tr("系统与窗口"),
                     items: ComboShortcutAction.actions(in: .system).map { .shortcut($0) }
                 )
             ]
@@ -711,23 +711,23 @@ public enum ComboBarCatalog {
             return [
                 ComboBarSection(
                     id: "media",
-                    title: "影音与亮度控制",
+                    title: CoreL10n.tr("影音与亮度控制"),
                     items: ComboMediaAction.allCases.map { .media($0) }
                 )
             ]
 
         case .controlAndFunctionKeys:
             return [
-                ComboBarSection(id: "modifiers", title: "修饰键（支持长按组合）", items: modifierKeys),
-                ComboBarSection(id: "controlNav", title: "常用控制与导航键", items: editingAndNavigationKeys),
-                ComboBarSection(id: "fkeys", title: "F 功能键（F1 – F12）", items: functionKeys)
+                ComboBarSection(id: "modifiers", title: CoreL10n.tr("修饰键（支持长按组合）"), items: modifierKeys),
+                ComboBarSection(id: "controlNav", title: CoreL10n.tr("常用控制与导航键"), items: editingAndNavigationKeys),
+                ComboBarSection(id: "fkeys", title: CoreL10n.tr("F 功能键（F1 – F12）"), items: functionKeys)
             ]
 
         case .lettersAndSymbols:
             return [
-                ComboBarSection(id: "letters", title: "字母 A – Z", items: letterKeys),
-                ComboBarSection(id: "digits", title: "数字 1 – 0", items: digitKeys),
-                ComboBarSection(id: "symbols", title: "常用符号", items: symbolKeys)
+                ComboBarSection(id: "letters", title: CoreL10n.tr("字母 A – Z"), items: letterKeys),
+                ComboBarSection(id: "digits", title: CoreL10n.tr("数字 1 – 0"), items: digitKeys),
+                ComboBarSection(id: "symbols", title: CoreL10n.tr("常用符号"), items: symbolKeys)
             ]
         }
     }
@@ -1266,8 +1266,8 @@ public enum SurfaceBlueprintKind: String, CaseIterable, Codable, Hashable, Senda
 
     public var displayName: String {
         switch self {
-        case .combo: return "键鼠一体"
-        case .airMouse: return "飞行键鼠"
+        case .combo: return CoreL10n.tr("键鼠一体")
+        case .airMouse: return CoreL10n.tr("飞行键鼠")
         }
     }
 
@@ -1329,10 +1329,10 @@ public enum RadarSwipeDirection: String, CaseIterable, Codable, Hashable, Identi
 
     public var label: String {
         switch self {
-        case .up: return "向上滑"
-        case .down: return "向下滑"
-        case .left: return "向左滑"
-        case .right: return "向右滑"
+        case .up: return CoreL10n.tr("向上滑")
+        case .down: return CoreL10n.tr("向下滑")
+        case .left: return CoreL10n.tr("向左滑")
+        case .right: return CoreL10n.tr("向右滑")
         }
     }
 
@@ -1446,46 +1446,46 @@ public enum RadarSwipeAction: Codable, Hashable, Identifiable, Sendable {
     public func title(for deviceType: HostDeviceType) -> String {
         switch self {
         case .none:
-            return "无"
+            return CoreL10n.tr("无")
         case .previousSpace:
             switch deviceType {
-            case .macOS, .windows: return "上一屏幕"
-            case .iPadOS: return "后退"
-            case .androidTablet, .androidTV: return "返回"
+            case .macOS, .windows: return CoreL10n.tr("上一屏幕")
+            case .iPadOS: return CoreL10n.tr("后退")
+            case .androidTablet, .androidTV: return CoreL10n.tr("返回")
             }
         case .nextSpace:
             switch deviceType {
-            case .macOS, .windows: return "下一屏幕"
-            case .iPadOS: return "前进"
-            case .androidTablet: return "多任务"
-            case .androidTV: return "右切换"
+            case .macOS, .windows: return CoreL10n.tr("下一屏幕")
+            case .iPadOS: return CoreL10n.tr("前进")
+            case .androidTablet: return CoreL10n.tr("多任务")
+            case .androidTV: return CoreL10n.tr("右切换")
             }
         case .missionControl:
             switch deviceType {
-            case .macOS: return "调度中心"
-            case .windows: return "任务视图"
-            case .iPadOS, .androidTablet, .androidTV: return "多任务"
+            case .macOS: return CoreL10n.tr("调度中心")
+            case .windows: return CoreL10n.tr("任务视图")
+            case .iPadOS, .androidTablet, .androidTV: return CoreL10n.tr("多任务")
             }
         case .appExpose:
             switch deviceType {
-            case .macOS: return "应用窗口"
-            case .windows: return "显示桌面"
-            case .iPadOS, .androidTablet, .androidTV: return "主屏幕"
+            case .macOS: return CoreL10n.tr("应用窗口")
+            case .windows: return CoreL10n.tr("显示桌面")
+            case .iPadOS, .androidTablet, .androidTV: return CoreL10n.tr("主屏幕")
             }
         case .recenterAirMouse:
-            return "回中校准"
+            return CoreL10n.tr("回中校准")
         case .shortcut(let s):
             return ComboBarItem.shortcut(s).title(for: deviceType)
         case .media(let m):
             return ComboBarItem.media(m).title(for: deviceType)
         case .openKeyboard:
-            return "全功能键盘"
+            return CoreL10n.tr("全功能键盘")
         }
     }
 
     public func subtitle(for deviceType: HostDeviceType) -> String {
         switch self {
-        case .none: return "禁用"
+        case .none: return CoreL10n.tr("禁用")
         case .previousSpace:
             switch deviceType {
             case .macOS: return "⌃←"
@@ -1516,10 +1516,10 @@ public enum RadarSwipeAction: Codable, Hashable, Identifiable, Sendable {
             case .iPadOS: return "⌘H"
             case .androidTablet, .androidTV: return "Home"
             }
-        case .recenterAirMouse: return "校准空鼠"
+        case .recenterAirMouse: return CoreL10n.tr("校准空鼠")
         case .shortcut(let s): return ComboBarItem.shortcut(s).subtitle(for: deviceType)
-        case .media: return "媒体控制"
-        case .openKeyboard: return "弹出键盘"
+        case .media: return CoreL10n.tr("媒体控制")
+        case .openKeyboard: return CoreL10n.tr("弹出键盘")
         }
     }
 

@@ -18,17 +18,17 @@ public enum JoyConStickChannel: String, CaseIterable, Codable, Hashable, Sendabl
 
     public var title: String {
         switch self {
-        case .auto: return "自动（横握左轴 / 竖握右轴）"
-        case .leftStick: return "固定输出左摇杆（LS / L3）"
-        case .rightStick: return "固定输出右摇杆（RS / R3）"
+        case .auto: return CoreL10n.tr("自动（横握左轴 / 竖握右轴）")
+        case .leftStick: return CoreL10n.tr("固定输出左摇杆（LS / L3）")
+        case .rightStick: return CoreL10n.tr("固定输出右摇杆（RS / R3）")
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .auto: return "自动轴"
-        case .leftStick: return "左摇杆"
-        case .rightStick: return "右摇杆"
+        case .auto: return CoreL10n.tr("自动轴")
+        case .leftStick: return CoreL10n.tr("左摇杆")
+        case .rightStick: return CoreL10n.tr("右摇杆")
         }
     }
 
@@ -105,19 +105,19 @@ public enum JoyConStickAxisMode: String, CaseIterable, Codable, Hashable, Sendab
 
     public var title: String {
         switch self {
-        case .screenAligned: return "屏幕直出（标准 / Pro 模式）"
-        case .switchSideways: return "Switch 单柄横握 90° 补偿"
-        case .invertY: return "仅反转上下（反 Y）"
-        case .invertXY: return "上下左右全反转（180°）"
+        case .screenAligned: return CoreL10n.tr("屏幕直出（标准 / Pro 模式）")
+        case .switchSideways: return CoreL10n.tr("Switch 单柄横握 90° 补偿")
+        case .invertY: return CoreL10n.tr("仅反转上下（反 Y）")
+        case .invertXY: return CoreL10n.tr("上下左右全反转（180°）")
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .screenAligned: return "轴:标准"
-        case .switchSideways: return "轴:横握90°"
-        case .invertY: return "轴:反Y"
-        case .invertXY: return "轴:全反"
+        case .screenAligned: return CoreL10n.tr("轴:标准")
+        case .switchSideways: return CoreL10n.tr("轴:横握90°")
+        case .invertY: return CoreL10n.tr("轴:反Y")
+        case .invertXY: return CoreL10n.tr("轴:全反")
         }
     }
 

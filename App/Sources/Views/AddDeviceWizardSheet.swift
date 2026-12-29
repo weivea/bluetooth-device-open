@@ -103,7 +103,7 @@ struct AddDeviceWizardSheet: View {
                     } else {
                         Image(systemName: "antenna.radiowaves.left.and.right")
                     }
-                    Text(isDiscoverable ? "正在广播中…（点击停止）" : "开启 60 秒对外蓝牙广播")
+                    Text(isDiscoverable ? AppL10n.tr("正在广播中…（点击停止）") : AppL10n.tr("开启 60 秒对外蓝牙广播"))
                         .font(.subheadline.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -169,7 +169,7 @@ struct AddDeviceWizardSheet: View {
                     } else {
                         Image(systemName: "magnifyingglass")
                     }
-                    Text(isScanning ? "正在扫描附近设备…（点击停止）" : "扫描附近 Mac / iPad")
+                    Text(isScanning ? AppL10n.tr("正在扫描附近设备…（点击停止）") : AppL10n.tr("扫描附近 Mac / iPad"))
                         .font(.subheadline.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -257,10 +257,10 @@ struct PairingTroubleshootingDisclosureCard: View {
                     .padding(.horizontal, 14)
 
                 VStack(alignment: .leading, spacing: 9) {
-                    tipRow("1. 同 Apple 账号搜不到本机", "请直接点击「同 Apple 账号设备直连 → 扫描附近 Mac / iPad」，由本机主动发起连接即可。")
-                    tipRow("2. 电脑显示已连接但光标不动", "单边删配对或重装 App 会导致主机 GATT 句柄缓存失效：请在电脑与手机「系统设置 → 蓝牙」两端同时忽略此设备后重新配对。")
-                    tipRow("3. Windows 重连卡死 / 幽灵设备", "Windows 的 HidBthLE 驱动会强缓存旧句柄，推荐配合本仓库开源的 Windows 蓝牙唤醒助手自动检测与一键恢复。")
-                    tipRow("4. Android 平板（ColorOS 等）", "日常请保持本 App 在后台存活勿上滑强杀；若显示已连但无响应，在两端蓝牙设置取消配对后重连即可。")
+                    tipRow(AppL10n.tr("1. 同 Apple 账号搜不到本机"), AppL10n.tr("请直接点击「同 Apple 账号设备直连 → 扫描附近 Mac / iPad」，由本机主动发起连接即可。"))
+                    tipRow(AppL10n.tr("2. 电脑显示已连接但光标不动"), AppL10n.tr("单边删配对或重装 App 会导致主机 GATT 句柄缓存失效：请在电脑与手机「系统设置 → 蓝牙」两端同时忽略此设备后重新配对。"))
+                    tipRow(AppL10n.tr("3. Windows 重连卡死 / 幽灵设备"), AppL10n.tr("Windows 的 HidBthLE 驱动会强缓存旧句柄，推荐配合本仓库开源的 Windows 蓝牙唤醒助手自动检测与一键恢复。"))
+                    tipRow(AppL10n.tr("4. Android 平板（ColorOS 等）"), AppL10n.tr("日常请保持本 App 在后台存活勿上滑强杀；若显示已连但无响应，在两端蓝牙设置取消配对后重连即可。"))
                 }
                 .padding(14)
             }

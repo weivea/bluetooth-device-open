@@ -15,6 +15,7 @@ public sealed class CompanionConfig
     public List<string> PinnedDeviceAddresses { get; set; } = [];
     public bool UseActiveScanning { get; set; }
     public bool OnboardingCompleted { get; set; }
+    public string Language { get; set; } = "system";
 
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BTDevicesCompanion");
@@ -68,8 +69,12 @@ public sealed class CompanionConfig
             }
 
             string warning = backupPath is not null
-                ? $"检测到配置文件损坏，已将原文件备份至 {Path.GetFileName(backupPath)} 并恢复默认设置。"
-                : "检测到配置文件损坏，已自动恢复默认设置。";
+                ? L.T(
+                    $"检测到配置文件损坏，已将原文件备份至 {Path.GetFileName(backupPath)} 并恢复默认设置。",
+                    $"Corrupted config detected. Backed up to {Path.GetFileName(backupPath)} and restored defaults.")
+                : L.T(
+                    "检测到配置文件损坏，已自动恢复默认设置。",
+                    "Corrupted config detected. Default settings have been restored.");
             return new CompanionConfigLoadResult(defaults, RecoveredFromCorruption: true, backupPath, warning);
         }
     }

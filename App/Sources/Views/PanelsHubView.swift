@@ -427,7 +427,7 @@ struct PanelsHubView: View {
     private var dynamicGroupBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
-                groupChip(title: "全部", count: allPresets.count, isSelected: selectedGroup == nil, accent: .blue) {
+                groupChip(title: AppL10n.tr("全部"), count: allPresets.count, isSelected: selectedGroup == nil, accent: .blue) {
                     selectedGroup = nil
                 }
 
@@ -488,7 +488,7 @@ struct PanelsHubView: View {
             action()
         } label: {
             HStack(spacing: 4) {
-                Text(title)
+                Text(ModularPanelCatalog.localizedGroupName(title))
                     .font(.caption.weight(.semibold))
                 Text("\(count)")
                     .font(.caption2.monospacedDigit().weight(.bold))
@@ -541,7 +541,7 @@ struct PanelsHubView: View {
                                 Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
-                                Text(block.groupName)
+                                Text(ModularPanelCatalog.localizedGroupName(block.groupName))
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.primary)
                                 Text("\(block.totalCount)")
@@ -594,7 +594,7 @@ struct PanelsHubView: View {
         return VStack(alignment: .leading, spacing: 14) {
             if !isSystem {
                 HStack {
-                    Text(groupName)
+                    Text(ModularPanelCatalog.localizedGroupName(groupName))
                         .font(.subheadline.weight(.bold))
                     Spacer()
                     groupManagementMenu(groupName: groupName)
@@ -710,7 +710,7 @@ struct PanelsHubView: View {
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(.orange)
                         }
-                        Text(preset.name)
+                        Text(preset.localizedName)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                     }
@@ -786,7 +786,7 @@ struct PanelsHubView: View {
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.orange)
                     }
-                    Text(preset.name)
+                    Text(preset.localizedName)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                     if preset.compatibilityBadgeTitle != nil {
@@ -858,7 +858,7 @@ struct PanelsHubView: View {
                 HapticFeedback.selection()
                 panelStore.setPinned(!preset.pinned, forPresetID: preset.id, for: deviceType)
             } label: {
-                Label(preset.pinned ? "取消置顶" : "置顶此面板", systemImage: preset.pinned ? "pin.slash" : "pin.fill")
+                Label(preset.pinned ? AppL10n.tr("取消置顶") : AppL10n.tr("置顶此面板"), systemImage: preset.pinned ? "pin.slash" : "pin.fill")
             }
 
             Button {
@@ -866,7 +866,7 @@ struct PanelsHubView: View {
                 let targetGroup = preset.isBuiltIn ? ModularPanelPreset.defaultCustomGroup : preset.resolvedGroup
                 let targetSub = preset.isBuiltIn ? nil : preset.resolvedSubgroup
                 let copy = panelStore.createCustomPreset(
-                    name: "\(preset.name) 副本",
+                    name: AppL10n.tr("%@ 副本", "\(preset.name)"),
                     duplicating: preset.id,
                     orientation: preset.effectiveOrientationLock,
                     group: targetGroup,
@@ -880,12 +880,12 @@ struct PanelsHubView: View {
 
             if !preset.isBuiltIn {
                 Menu {
-                    compatibilityMenuButton("全平台通用（默认）", icon: "globe", isSelected: preset.isUniversalCompatibility, presetID: preset.id, types: nil)
+                    compatibilityMenuButton(AppL10n.tr("全平台通用（默认）"), icon: "globe", isSelected: preset.isUniversalCompatibility, presetID: preset.id, types: nil)
                     Divider()
-                    compatibilityMenuButton("Mac 专用", icon: "laptopcomputer", isSelected: preset.resolvedCompatibleDeviceTypes == [.macOS], presetID: preset.id, types: [.macOS])
-                    compatibilityMenuButton("Windows 专用", icon: "pc", isSelected: preset.resolvedCompatibleDeviceTypes == [.windows], presetID: preset.id, types: [.windows])
-                    compatibilityMenuButton("iPad 专用", icon: "ipad", isSelected: preset.resolvedCompatibleDeviceTypes == [.iPadOS], presetID: preset.id, types: [.iPadOS])
-                    compatibilityMenuButton("Android 专用", icon: "tablet.landscape", isSelected: Set(preset.resolvedCompatibleDeviceTypes ?? []) == Set([.androidTablet, .androidTV]), presetID: preset.id, types: [.androidTablet, .androidTV])
+                    compatibilityMenuButton(AppL10n.tr("Mac 专用"), icon: "laptopcomputer", isSelected: preset.resolvedCompatibleDeviceTypes == [.macOS], presetID: preset.id, types: [.macOS])
+                    compatibilityMenuButton(AppL10n.tr("Windows 专用"), icon: "pc", isSelected: preset.resolvedCompatibleDeviceTypes == [.windows], presetID: preset.id, types: [.windows])
+                    compatibilityMenuButton(AppL10n.tr("iPad 专用"), icon: "ipad", isSelected: preset.resolvedCompatibleDeviceTypes == [.iPadOS], presetID: preset.id, types: [.iPadOS])
+                    compatibilityMenuButton(AppL10n.tr("Android 专用"), icon: "tablet.landscape", isSelected: Set(preset.resolvedCompatibleDeviceTypes ?? []) == Set([.androidTablet, .androidTV]), presetID: preset.id, types: [.androidTablet, .androidTV])
                 } label: {
                     Label("适用系统：\(preset.compatibilityBadgeTitle ?? "全平台通用")", systemImage: preset.compatibilityBadgeIcon ?? "globe")
                 }
@@ -1163,7 +1163,7 @@ private struct MovePanelGroupSheet: View {
                     }
                 }
             }
-            .navigationTitle("移动「\(preset.name)」")
+            .navigationTitle("移动「\(preset.localizedName)」")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }

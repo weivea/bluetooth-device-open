@@ -189,8 +189,8 @@ struct FloatingOverlayLayer: View {
         .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(isMenuExpanded ? "收起快捷控制面板" : "展开快捷控制面板")
-        .accessibilityHint("轻点展开控制面板，拖动可吸附到屏幕四边")
+        .accessibilityLabel(isMenuExpanded ? AppL10n.tr("收起快捷控制面板") : AppL10n.tr("展开快捷控制面板"))
+        .accessibilityHint(AppL10n.tr("轻点展开控制面板，拖动可吸附到屏幕四边"))
     }
 
     private func tapOrDragGesture(
@@ -582,8 +582,8 @@ struct FloatingOverlayLayer: View {
                 if columnsCount >= 3 {
                     LazyVGrid(columns: primaryColumns, spacing: 8) {
                         orientableSurfaceTile(
-                            title: "键鼠一体",
-                            subtitle: "触控板 · 悬浮全键盘",
+                            title: AppL10n.tr("键鼠一体"),
+                            subtitle: AppL10n.tr("触控板 · 悬浮全键盘"),
                             systemImage: "rectangle.and.hand.point.up.left.filled",
                             accentColor: .blue,
                             portraitSurface: .combo,
@@ -591,8 +591,8 @@ struct FloatingOverlayLayer: View {
                             compact: compact
                         )
                         orientableSurfaceTile(
-                            title: "飞行键鼠",
-                            subtitle: "体感空鼠 · 旋钮遥控",
+                            title: AppL10n.tr("飞行键鼠"),
+                            subtitle: AppL10n.tr("体感空鼠 · 旋钮遥控"),
                             systemImage: "scope",
                             accentColor: .cyan,
                             portraitSurface: .airMouse,
@@ -605,8 +605,8 @@ struct FloatingOverlayLayer: View {
                 } else {
                     LazyVGrid(columns: primaryColumns, spacing: 8) {
                         orientableSurfaceTile(
-                            title: "键鼠一体",
-                            subtitle: "触控板 · 悬浮全键盘",
+                            title: AppL10n.tr("键鼠一体"),
+                            subtitle: AppL10n.tr("触控板 · 悬浮全键盘"),
                             systemImage: "rectangle.and.hand.point.up.left.filled",
                             accentColor: .blue,
                             portraitSurface: .combo,
@@ -614,8 +614,8 @@ struct FloatingOverlayLayer: View {
                             compact: compact
                         )
                         orientableSurfaceTile(
-                            title: "飞行键鼠",
-                            subtitle: "体感空鼠 · 旋钮遥控",
+                            title: AppL10n.tr("飞行键鼠"),
+                            subtitle: AppL10n.tr("体感空鼠 · 旋钮遥控"),
                             systemImage: "scope",
                             accentColor: .cyan,
                             portraitSurface: .airMouse,
@@ -759,10 +759,10 @@ struct FloatingOverlayLayer: View {
             .buttonStyle(.plain)
 
             HStack(spacing: 4) {
-                orientationMiniPill(label: "竖屏", isActive: isPortraitSelected, parentSelected: isSelected) {
+                orientationMiniPill(label: AppL10n.tr("竖屏"), isActive: isPortraitSelected, parentSelected: isSelected) {
                     activateSurface(portraitSurface)
                 }
-                orientationMiniPill(label: "横屏", isActive: isLandscapeSelected, parentSelected: isSelected) {
+                orientationMiniPill(label: AppL10n.tr("横屏"), isActive: isLandscapeSelected, parentSelected: isSelected) {
                     activateSurface(landscapeSurface)
                 }
             }
@@ -1059,7 +1059,7 @@ struct FloatingOverlayLayer: View {
                     airMouseShakeRecenter.toggle()
                 } label: {
                     Label(
-                        airMouseShakeRecenter ? "晃动校准开" : "晃动校准关",
+                        airMouseShakeRecenter ? AppL10n.tr("晃动校准开") : AppL10n.tr("晃动校准关"),
                         systemImage: airMouseShakeRecenter ? "iphone.radiowaves.left.and.right" : "slash.circle"
                     )
                     .font(.caption2.weight(.semibold))
@@ -1127,7 +1127,7 @@ struct FloatingOverlayLayer: View {
                         GamepadHapticsEngine.shared.playTestRumble()
                     }
                 } label: {
-                    Label(gamepadRumbleEnabled ? "震动开" : "震动关", systemImage: gamepadRumbleEnabled ? "iphone.radiowaves.left.and.right" : "bell.slash")
+                    Label(gamepadRumbleEnabled ? AppL10n.tr("震动开") : AppL10n.tr("震动关"), systemImage: gamepadRumbleEnabled ? "iphone.radiowaves.left.and.right" : "bell.slash")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -1168,7 +1168,7 @@ struct FloatingOverlayLayer: View {
     @ViewBuilder
     private var quickActionButtons: some View {
         quickActionButton(
-            title: "蓝牙连接",
+            title: AppL10n.tr("蓝牙连接"),
             icon: "antenna.radiowaves.left.and.right",
             active: controller.hasActiveHost
         ) {
@@ -1177,7 +1177,7 @@ struct FloatingOverlayLayer: View {
         }
 
         quickActionButton(
-            title: controller.isDiscoverableForNewHost ? "广播中" : "广播配对",
+            title: controller.isDiscoverableForNewHost ? AppL10n.tr("广播中") : AppL10n.tr("广播配对"),
             icon: controller.isDiscoverableForNewHost ? "dot.radiowaves.left.and.right" : "plus.circle",
             active: controller.isDiscoverableForNewHost
         ) {
@@ -1189,7 +1189,7 @@ struct FloatingOverlayLayer: View {
         }
 
         quickActionButton(
-            title: "释放卡键",
+            title: AppL10n.tr("释放卡键"),
             icon: "arrow.counterclockwise",
             active: false
         ) {
@@ -1197,7 +1197,7 @@ struct FloatingOverlayLayer: View {
         }
 
         quickActionButton(
-            title: "全部设置",
+            title: AppL10n.tr("全部设置"),
             icon: "gearshape.fill",
             active: false
         ) {
@@ -1252,34 +1252,34 @@ struct FloatingOverlayLayer: View {
     private var statusHeadline: String {
         if let active = controller.activeHost {
             let name = hostAliases.displayName(for: active.id, fallbackName: controller.suggestedHostName(for: active.id))
-            return "正在控制：\(name)"
+            return AppL10n.tr("正在控制：%@", "\(name)")
         }
         if let focusedID = controller.focusedHostID {
             let name = hostAliases.displayName(for: focusedID, fallbackName: controller.suggestedHostName(for: focusedID))
-            return "目标已离线：\(name)"
+            return AppL10n.tr("目标已离线：%@", "\(name)")
         }
         if !controller.connectedHosts.isEmpty {
-            return "已暂停控制（\(controller.connectedHosts.count) 台已连接）"
+            return AppL10n.tr("已暂停控制（%@ 台已连接）", "\(controller.connectedHosts.count)")
         }
         switch controller.bluetoothState {
         case .poweredOn:
-            if controller.isDiscoverableForNewHost { return "正在广播配对" }
-            if controller.isAdvertising { return "正在等待主机重连..." }
-            return controller.isAdvertisingAsleep ? "已省电休眠 · 点广播配对唤醒" : "未联机"
+            if controller.isDiscoverableForNewHost { return AppL10n.tr("正在广播配对") }
+            if controller.isAdvertising { return AppL10n.tr("正在等待主机重连...") }
+            return controller.isAdvertisingAsleep ? AppL10n.tr("已省电休眠 · 点广播配对唤醒") : AppL10n.tr("未联机")
         case .poweredOff:
-            return "蓝牙未开启"
+            return AppL10n.tr("蓝牙未开启")
         case .unauthorized:
-            return "缺少蓝牙权限"
+            return AppL10n.tr("缺少蓝牙权限")
         default:
-            return "正在初始化蓝牙"
+            return AppL10n.tr("正在初始化蓝牙")
         }
     }
 
     private var statusSubtitle: String {
         let connectedCount = controller.connectedHosts.filter(\.isSubscribedToHID).count
         if controller.hasActiveHost && connectedCount > 1 {
-            return "共 \(connectedCount) 台已连接 · 仅控当前设备"
+            return AppL10n.tr("共 %@ 台已连接 · 仅控当前设备", "\(connectedCount)")
         }
-        return "广播名: \(controller.peripheral.effectiveAdvertisedName)"
+        return AppL10n.tr("广播名: %@", "\(controller.peripheral.effectiveAdvertisedName)")
     }
 }

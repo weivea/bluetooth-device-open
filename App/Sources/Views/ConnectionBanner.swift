@@ -14,10 +14,10 @@ struct ConnectionBanner: View {
             return (
                 .green,
                 "checkmark.circle.fill",
-                "正在控制：\(name)",
+                AppL10n.tr("正在控制：%@", "\(name)"),
                 connectedCount > 1
-                    ? "共 \(connectedCount) 台已连接 · 点击切换主机"
-                    : "HID 输入已就绪"
+                    ? AppL10n.tr("共 %@ 台已连接 · 点击切换主机", "\(connectedCount)")
+                    : AppL10n.tr("HID 输入已就绪")
             )
         }
         if let focusedID = controller.focusedHostID {
@@ -26,18 +26,18 @@ struct ConnectionBanner: View {
             return (
                 .orange,
                 "wifi.exclamationmark",
-                "当前目标已离线：\(name)",
+                AppL10n.tr("当前目标已离线：%@", "\(name)"),
                 standbyCount > 0
-                    ? "未自动切换 · 另有 \(standbyCount) 台主机已连接，点击切换"
-                    : "等待目标设备重连，或点击前往连接页切换"
+                    ? AppL10n.tr("未自动切换 · 另有 %@ 台主机已连接，点击切换", "\(standbyCount)")
+                    : AppL10n.tr("等待目标设备重连，或点击前往连接页切换")
             )
         }
         if !controller.connectedHosts.isEmpty {
             return (
                 .orange,
                 "pause.circle.fill",
-                "已暂停控制（\(controller.connectedHosts.count) 台主机已连接）",
-                "点击前往连接页选择要控制的设备"
+                AppL10n.tr("已暂停控制（%@ 台主机已连接）", "\(controller.connectedHosts.count)"),
+                AppL10n.tr("点击前往连接页选择要控制的设备")
             )
         }
         switch controller.bluetoothState {
@@ -46,19 +46,19 @@ struct ConnectionBanner: View {
                 return (
                     .blue,
                     "dot.radiowaves.left.and.right",
-                    "正在广播 · 等待主机配对",
-                    "设备名: \(controller.peripheral.configuration.deviceName)"
+                    AppL10n.tr("正在广播 · 等待主机配对"),
+                    AppL10n.tr("设备名: %@", "\(controller.peripheral.configuration.deviceName)")
                 )
             }
-            return (.orange, "pause.circle.fill", "广播已暂停", "点击前往连接页开启广播")
+            return (.orange, "pause.circle.fill", AppL10n.tr("广播已暂停"), AppL10n.tr("点击前往连接页开启广播"))
         case .poweredOff:
-            return (.red, "bolt.slash.fill", "蓝牙未开启", "请在系统设置中开启蓝牙")
+            return (.red, "bolt.slash.fill", AppL10n.tr("蓝牙未开启"), AppL10n.tr("请在系统设置中开启蓝牙"))
         case .unauthorized:
-            return (.red, "hand.raised.fill", "缺少蓝牙权限", "请在系统设置中允许访问蓝牙")
+            return (.red, "hand.raised.fill", AppL10n.tr("缺少蓝牙权限"), AppL10n.tr("请在系统设置中允许访问蓝牙"))
         case .unsupported:
-            return (.gray, "exclamationmark.triangle.fill", "设备不支持 BLE", "请在支持蓝牙低功耗的真机上运行")
+            return (.gray, "exclamationmark.triangle.fill", AppL10n.tr("设备不支持 BLE"), AppL10n.tr("请在支持蓝牙低功耗的真机上运行"))
         default:
-            return (.secondary, "clock", "正在初始化蓝牙...", "请稍候")
+            return (.secondary, "clock", AppL10n.tr("正在初始化蓝牙..."), AppL10n.tr("请稍候"))
         }
     }
 

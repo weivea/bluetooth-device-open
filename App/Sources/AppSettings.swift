@@ -43,8 +43,8 @@ extension HostDeviceType {
         case .macOS: return "macOS (⌘)"
         case .iPadOS: return "iPadOS / iOS (⌘)"
         case .windows: return "Windows (Ctrl)"
-        case .androidTablet: return "Android 平板"
-        case .androidTV: return "Android 电视"
+        case .androidTablet: return AppL10n.tr("Android 平板")
+        case .androidTV: return AppL10n.tr("Android 电视")
         }
     }
 
@@ -108,25 +108,25 @@ extension HIDDeviceProfileKind {
     var displayName: String {
         switch self {
         case .universalComposite:
-            return "全平台键鼠与媒体（推荐 · 兼容 iPad / Mac / Win）"
+            return AppL10n.tr("全平台键鼠与媒体（推荐 · 兼容 iPad / Mac / Win）")
         case .desktopProComposite:
-            return "桌面增强（含绝对空鼠 + 手柄 · 限 Mac / Win）"
+            return AppL10n.tr("桌面增强（含绝对空鼠 + 手柄 · 限 Mac / Win）")
         case .keyboardMouseOnly:
-            return "极简纯键鼠（高兼容精简版）"
+            return AppL10n.tr("极简纯键鼠（高兼容精简版）")
         case .gamepadOnly:
-            return "纯游戏手柄（SDL3 / Win / iPad 推荐）"
+            return AppL10n.tr("纯游戏手柄（SDL3 / Win / iPad 推荐）")
         case .xboxSeriesXNative:
-            return "Xbox Series X 原生（macOS / Linux 推荐）"
+            return AppL10n.tr("Xbox Series X 原生（macOS / Linux 推荐）")
         }
     }
 
     var shortName: String {
         switch self {
-        case .universalComposite: return "键鼠媒体"
-        case .desktopProComposite: return "桌面增强"
-        case .keyboardMouseOnly: return "纯键鼠"
-        case .gamepadOnly: return "纯手柄"
-        case .xboxSeriesXNative: return "Xbox原生"
+        case .universalComposite: return AppL10n.tr("键鼠媒体")
+        case .desktopProComposite: return AppL10n.tr("桌面增强")
+        case .keyboardMouseOnly: return AppL10n.tr("纯键鼠")
+        case .gamepadOnly: return AppL10n.tr("纯手柄")
+        case .xboxSeriesXNative: return AppL10n.tr("Xbox原生")
         }
     }
 }
@@ -152,11 +152,11 @@ enum GamepadPreset: String, CaseIterable, Identifiable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .xbox: return "双摇杆 · 线性扳机 LT/RT"
-        case .nintendoSwitch: return "Joy-Con 蓝红 · X/Y/A/B"
-        case .joyConLeft: return "横竖左单柄 · L/ZL + SL/SR"
-        case .joyConRight: return "横竖右单柄 · R/ZR + SL/SR"
-        case .psp: return "经典单摇杆 · △○×□"
+        case .xbox: return AppL10n.tr("双摇杆 · 线性扳机 LT/RT")
+        case .nintendoSwitch: return AppL10n.tr("Joy-Con 蓝红 · X/Y/A/B")
+        case .joyConLeft: return AppL10n.tr("横竖左单柄 · L/ZL + SL/SR")
+        case .joyConRight: return AppL10n.tr("横竖右单柄 · R/ZR + SL/SR")
+        case .psp: return AppL10n.tr("经典单摇杆 · △○×□")
         }
     }
 
@@ -174,17 +174,17 @@ enum GamepadMotionMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .off: return "关闭"
-        case .gyroAim: return "体感瞄准"
-        case .tiltSteer: return "体感方向盘"
+        case .off: return AppL10n.tr("关闭")
+        case .gyroAim: return AppL10n.tr("体感瞄准")
+        case .tiltSteer: return AppL10n.tr("体感方向盘")
         }
     }
 
     var shortLabel: String {
         switch self {
-        case .off: return "体感关"
-        case .gyroAim: return "陀螺瞄准"
-        case .tiltSteer: return "重力方向盘"
+        case .off: return AppL10n.tr("体感关")
+        case .gyroAim: return AppL10n.tr("陀螺瞄准")
+        case .tiltSteer: return AppL10n.tr("重力方向盘")
         }
     }
 }
@@ -192,15 +192,15 @@ enum GamepadMotionMode: String, CaseIterable, Identifiable, Sendable {
 extension AirMouseTrackingMode {
     var title: String {
         switch self {
-        case .absoluteRaycast: return "指哪打哪 · 绝对"
-        case .relativeAngular: return "多屏 · 相对"
+        case .absoluteRaycast: return AppL10n.tr("指哪打哪 · 绝对")
+        case .relativeAngular: return AppL10n.tr("多屏 · 相对")
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .absoluteRaycast: return "绝对指向"
-        case .relativeAngular: return "相对位移"
+        case .absoluteRaycast: return AppL10n.tr("绝对指向")
+        case .relativeAngular: return AppL10n.tr("相对位移")
         }
     }
 }
@@ -213,15 +213,15 @@ enum KeyboardInputStyle: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .systemDirect: return "系统直输"
-        case .physicalBoard: return "实体键盘"
+        case .systemDirect: return AppL10n.tr("系统直输")
+        case .physicalBoard: return AppL10n.tr("实体键盘")
         }
     }
 
     var settingsTitle: String {
         switch self {
-        case .systemDirect: return "系统键盘无框直输"
-        case .physicalBoard: return "自绘实体 QWERTY 键盘（推荐）"
+        case .systemDirect: return AppL10n.tr("系统键盘无框直输")
+        case .physicalBoard: return AppL10n.tr("自绘实体 QWERTY 键盘（推荐）")
         }
     }
 }

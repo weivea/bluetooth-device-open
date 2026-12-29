@@ -46,23 +46,23 @@ public enum ModularInteractiveWidget: String, CaseIterable, Codable, Hashable, S
 
     public var title: String {
         switch self {
-        case .trackpad: return "多指触控板"
-        case .airMouseRadar: return "空中飞鼠"
-        case .tapticDial: return "Taptic 旋钮"
-        case .mouseLeft: return "鼠标左键"
-        case .mouseMiddleWheel: return "中键滚轮"
-        case .mouseRight: return "鼠标右键"
+        case .trackpad: return CoreL10n.tr("多指触控板")
+        case .airMouseRadar: return CoreL10n.tr("空中飞鼠")
+        case .tapticDial: return CoreL10n.tr("Taptic 旋钮")
+        case .mouseLeft: return CoreL10n.tr("鼠标左键")
+        case .mouseMiddleWheel: return CoreL10n.tr("中键滚轮")
+        case .mouseRight: return CoreL10n.tr("鼠标右键")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .trackpad: return "滚动/缩放/手势"
-        case .airMouseRadar: return "陀螺仪+四向滑板+控制栏"
-        case .tapticDial: return "机械棘轮 · 滚动/音量/缩放/帧进"
-        case .mouseLeft: return "纯物理按下/抬起"
-        case .mouseMiddleWheel: return "惯性滚轮+中键"
-        case .mouseRight: return "纯物理按下/抬起"
+        case .trackpad: return CoreL10n.tr("滚动/缩放/手势")
+        case .airMouseRadar: return CoreL10n.tr("陀螺仪+四向滑板+控制栏")
+        case .tapticDial: return CoreL10n.tr("机械棘轮 · 滚动/音量/缩放/帧进")
+        case .mouseLeft: return CoreL10n.tr("纯物理按下/抬起")
+        case .mouseMiddleWheel: return CoreL10n.tr("惯性滚轮+中键")
+        case .mouseRight: return CoreL10n.tr("纯物理按下/抬起")
         }
     }
 
@@ -90,17 +90,17 @@ public enum ModularFeatureModule: String, CaseIterable, Codable, Hashable, Senda
 
     public var title: String {
         switch self {
-        case .fullKeyboard: return "全功能键盘"
-        case .quickShortcutsMenu: return "闪电快捷"
-        case .openDevices: return "设备连接"
+        case .fullKeyboard: return CoreL10n.tr("全功能键盘")
+        case .quickShortcutsMenu: return CoreL10n.tr("闪电快捷")
+        case .openDevices: return CoreL10n.tr("设备连接")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .fullKeyboard: return "物理键盘 / 系统直输"
-        case .quickShortcutsMenu: return "全部功能抽屉"
-        case .openDevices: return "主机与配对"
+        case .fullKeyboard: return CoreL10n.tr("物理键盘 / 系统直输")
+        case .quickShortcutsMenu: return CoreL10n.tr("全部功能抽屉")
+        case .openDevices: return CoreL10n.tr("主机与配对")
         }
     }
 
@@ -127,21 +127,21 @@ public enum ModularPresenterAction: String, CaseIterable, Codable, Hashable, Sen
 
     public var title: String {
         switch self {
-        case .previousSlide: return "上一页"
-        case .nextSlide: return "下一页"
-        case .startPresentation: return "开始放映"
-        case .blackScreen: return "黑屏"
-        case .exitPresentation: return "退出放映"
+        case .previousSlide: return CoreL10n.tr("上一页")
+        case .nextSlide: return CoreL10n.tr("下一页")
+        case .startPresentation: return CoreL10n.tr("开始放映")
+        case .blackScreen: return CoreL10n.tr("黑屏")
+        case .exitPresentation: return CoreL10n.tr("退出放映")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .previousSlide: return "← 翻页"
-        case .nextSlide: return "→ 翻页"
+        case .previousSlide: return CoreL10n.tr("← 翻页")
+        case .nextSlide: return CoreL10n.tr("→ 翻页")
         case .startPresentation: return "PPT / Keynote"
-        case .blackScreen: return "B 键黑屏"
-        case .exitPresentation: return "Esc 结束"
+        case .blackScreen: return CoreL10n.tr("B 键黑屏")
+        case .exitPresentation: return CoreL10n.tr("Esc 结束")
         }
     }
 
@@ -197,11 +197,11 @@ public enum ModularGamepadWidget: String, CaseIterable, Codable, Hashable, Senda
 
     public var subtitle: String {
         switch self {
-        case .xboxController: return "全屏横屏 · Xbox Series X|S"
-        case .switchJoyConController: return "全屏横屏 · 双 Joy-Con"
-        case .joyConLeftController: return "横竖双态 · 左单柄（电光蓝）"
-        case .joyConRightController: return "横竖双态 · 右单柄（电光红）"
-        case .pspController: return "全屏横屏 · PSP 经典掌机"
+        case .xboxController: return CoreL10n.tr("全屏横屏 · Xbox Series X|S")
+        case .switchJoyConController: return CoreL10n.tr("全屏横屏 · 双 Joy-Con")
+        case .joyConLeftController: return CoreL10n.tr("横竖双态 · 左单柄（电光蓝）")
+        case .joyConRightController: return CoreL10n.tr("横竖双态 · 右单柄（电光红）")
+        case .pspController: return CoreL10n.tr("全屏横屏 · PSP 经典掌机")
         }
     }
 
@@ -241,15 +241,15 @@ public enum ModularComponentCategory: String, CaseIterable, Identifiable, Sendab
 
     public var title: String {
         switch self {
-        case .interactive: return "核心交互"
-        case .customModules: return "功能模块"
-        case .editingShortcuts: return "编辑缩放"
-        case .browserShortcuts: return "浏览标签"
-        case .systemShortcuts: return "系统窗口"
-        case .mediaAndPresenter: return "媒体演示"
-        case .controlAndFunctionKeys: return "控制与F键"
-        case .lettersAndSymbols: return "字母符号"
-        case .gamepad: return "游戏手柄"
+        case .interactive: return CoreL10n.tr("核心交互")
+        case .customModules: return CoreL10n.tr("功能模块")
+        case .editingShortcuts: return CoreL10n.tr("编辑缩放")
+        case .browserShortcuts: return CoreL10n.tr("浏览标签")
+        case .systemShortcuts: return CoreL10n.tr("系统窗口")
+        case .mediaAndPresenter: return CoreL10n.tr("媒体演示")
+        case .controlAndFunctionKeys: return CoreL10n.tr("控制与F键")
+        case .lettersAndSymbols: return CoreL10n.tr("字母符号")
+        case .gamepad: return CoreL10n.tr("游戏手柄")
         }
     }
 }
@@ -390,7 +390,7 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return m.title
         case .presenter(let p): return p.title
         case .gamepad(let g): return g.title
-        case .subpanel(let def): return def.title
+        case .subpanel(let def): return def.localizedTitle
         case .shortcut(let s): return ComboBarItem.shortcut(s).title(for: deviceType)
         case .media(let m): return ComboBarItem.media(m).title(for: deviceType)
         case .plainKey(let k): return ComboBarItem.plainKey(k).title(for: deviceType)
@@ -405,10 +405,10 @@ public enum ModularPanelItem: Codable, Hashable, Identifiable, Sendable {
         case .module(let m): return m.subtitle
         case .presenter(let p): return p.subtitle
         case .gamepad(let g): return g.subtitle
-        case .subpanel(let def): return "子面板 \(def.gridColumns)×\(def.gridRows)"
+        case .subpanel(let def): return CoreL10n.tr("子面板 %lld×%lld", Int64(def.gridColumns), Int64(def.gridRows))
         case .shortcut(let s): return ComboBarItem.shortcut(s).subtitle(for: deviceType)
         case .media(let m): return ComboBarItem.media(m).subtitle(for: deviceType)
-        case .plainKey, .plainModifier, .plainFn: return "普通键"
+        case .plainKey, .plainModifier, .plainFn: return CoreL10n.tr("普通键")
         }
     }
 
@@ -609,8 +609,8 @@ public enum ModularPanelOrientation: String, CaseIterable, Codable, Hashable, Id
 
     public var title: String {
         switch self {
-        case .portrait: return "竖屏"
-        case .landscape: return "横屏"
+        case .portrait: return CoreL10n.tr("竖屏")
+        case .landscape: return CoreL10n.tr("横屏")
         }
     }
 
@@ -819,14 +819,19 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
         return restricted.contains(deviceType)
     }
 
+    /// Display name localized for built-in presets while preserving user-created custom panel names verbatim.
+    public var localizedName: String {
+        isBuiltIn ? CoreL10n.tr(name) : name
+    }
+
     public var compatibilityBadgeTitle: String? {
         guard let restricted = resolvedCompatibleDeviceTypes else { return nil }
-        if restricted == [.macOS] { return "Mac 专用" }
-        if restricted == [.windows] { return "Windows 专用" }
-        if restricted == [.iPadOS] { return "iPad 专用" }
-        if restricted == [.androidTablet] { return "Android 平板专用" }
-        if restricted == [.androidTV] { return "Android TV 专用" }
-        if Set(restricted) == Set([.androidTablet, .androidTV]) { return "Android 专用" }
+        if restricted == [.macOS] { return CoreL10n.tr("Mac 专用") }
+        if restricted == [.windows] { return CoreL10n.tr("Windows 专用") }
+        if restricted == [.iPadOS] { return CoreL10n.tr("iPad 专用") }
+        if restricted == [.androidTablet] { return CoreL10n.tr("Android 平板专用") }
+        if restricted == [.androidTV] { return CoreL10n.tr("Android TV 专用") }
+        if Set(restricted) == Set([.androidTablet, .androidTV]) { return CoreL10n.tr("Android 专用") }
         let labels = restricted.map { dt -> String in
             switch dt {
             case .macOS: return "Mac"
@@ -836,7 +841,7 @@ public struct ModularPanelPreset: Identifiable, Codable, Hashable, Sendable {
             case .androidTV: return "TV"
             }
         }
-        return labels.joined(separator: " · ") + " 专用"
+        return CoreL10n.tr("%@ 专用", labels.joined(separator: " · "))
     }
 
     public var compatibilityBadgeIcon: String? {

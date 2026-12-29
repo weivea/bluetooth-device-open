@@ -29,6 +29,7 @@ struct SettingsView: View {
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var panelStore: ModularPanelStore
     @EnvironmentObject private var updateManager: AppUpdateManager
+    @EnvironmentObject private var languageManager: AppLanguageManager
 
     @AppStorage(AppSettingsKey.cursorSensitivity) private var cursorSensitivity = AppSettingsDefault.cursorSensitivity
     @AppStorage(AppSettingsKey.naturalScrolling) private var naturalScrolling = AppSettingsDefault.naturalScrolling
@@ -43,18 +44,18 @@ struct SettingsView: View {
     @State private var localProSlide: ProUpgradeSlide?
 
     private var trackpadSummary: String {
-        let kbStyle = KeyboardInputStyle(rawValue: keyboardInputStyleRaw)?.title ?? "实体键盘"
-        return "\(threeFingerDragEnabled ? "三指拖放开" : "三指拖放关") · \(kbStyle)"
+        let kbStyle = KeyboardInputStyle(rawValue: keyboardInputStyleRaw)?.title ?? AppL10n.tr("实体键盘")
+        return "\(threeFingerDragEnabled ? AppL10n.tr("三指拖放开") : AppL10n.tr("三指拖放关")) · \(kbStyle)"
     }
 
     private var airMouseSummary: String {
-        let mode = AirMouseTrackingMode(rawValue: airMouseModeRaw)?.shortTitle ?? "绝对指向"
-        return "\(mode) · \(airMouseShakeRecenter ? "晃动回中开" : "晃动回中关")"
+        let mode = AirMouseTrackingMode(rawValue: airMouseModeRaw)?.shortTitle ?? AppL10n.tr("绝对指向")
+        return "\(mode) · \(airMouseShakeRecenter ? AppL10n.tr("晃动回中开") : AppL10n.tr("晃动回中关"))"
     }
 
     private var gamepadSummary: String {
-        let motion = GamepadMotionMode(rawValue: gamepadMotionModeRaw)?.shortLabel ?? "体感关"
-        return "\(motion) · \(gamepadRumbleEnabled ? "双马达震动开" : "震动关")"
+        let motion = GamepadMotionMode(rawValue: gamepadMotionModeRaw)?.shortLabel ?? AppL10n.tr("体感关")
+        return "\(motion) · \(gamepadRumbleEnabled ? AppL10n.tr("双马达震动开") : AppL10n.tr("震动关"))"
     }
 
     private var healthIsOK: Bool {
@@ -152,6 +153,14 @@ struct SettingsView: View {
                 }
 
                 Toggle("按键触觉反馈", isOn: $hapticsEnabled)
+
+                Picker(selection: $languageManager.selectedLanguage) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.nativeDisplayName).tag(lang)
+                    }
+                } label: {
+                    Label("应用语言", systemImage: "globe")
+                }
             } header: {
                 Text("常用手感")
             }
@@ -162,7 +171,7 @@ struct SettingsView: View {
                     TrackpadKeyboardSettingsView()
                 } label: {
                     categoryRow(
-                        title: "触控板与键盘",
+                        title: AppL10n.tr("触控板与键盘"),
                         subtitle: trackpadSummary,
                         icon: "hand.draw.fill",
                         color: .blue
@@ -173,7 +182,7 @@ struct SettingsView: View {
                     AirMouseSettingsView()
                 } label: {
                     categoryRow(
-                        title: "飞行空鼠",
+                        title: AppL10n.tr("飞行空鼠"),
                         subtitle: airMouseSummary,
                         icon: "scope",
                         color: .cyan
@@ -184,7 +193,7 @@ struct SettingsView: View {
                     GamepadSettingsView()
                 } label: {
                     categoryRow(
-                        title: "游戏手柄",
+                        title: AppL10n.tr("游戏手柄"),
                         subtitle: gamepadSummary,
                         icon: "gamecontroller.fill",
                         color: .green
@@ -225,7 +234,7 @@ struct SettingsView: View {
                                 .background(Capsule().fill(Color.accentColor.opacity(0.16)))
                                 .foregroundStyle(Color.accentColor)
                         } else {
-                            Text(healthIsOK ? "正常" : "需检查")
+                            Text(healthIsOK ? AppL10n.tr("正常") : AppL10n.tr("需检查"))
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -300,8 +309,8 @@ struct TrackpadKeyboardSettingsView: View {
                 Toggle("三指拖放（类似 macOS 触控板）", isOn: $threeFingerDragEnabled)
                 Toggle(
                     threeFingerDragEnabled
-                        ? "四指滑动（依设备类型执行快捷操作）"
-                        : "三/四指滑动（依设备类型执行快捷操作）",
+                        ? AppL10n.tr("四指滑动（依设备类型执行快捷操作）")
+                        : AppL10n.tr("三/四指滑动（依设备类型执行快捷操作）"),
                     isOn: $fourFingerGesturesEnabled
                 )
                 Toggle("双指捏合缩放（放大 / 缩小）", isOn: $pinchToZoomEnabled)
@@ -446,6 +455,7 @@ struct GeneralAndDiagnosticsView: View {
 
     @EnvironmentObject private var controller: HIDDeviceController
     @EnvironmentObject private var panelStore: ModularPanelStore
+    @EnvironmentObject private var languageManager: AppLanguageManager
 
     @AppStorage(AppSettingsKey.autoAdvertise) private var autoReconnectOnLaunch = AppSettingsDefault.autoAdvertise
     @AppStorage(AppSettingsKey.strictKeyboardMouseOnly) private var strictKeyboardMouseOnly = AppSettingsDefault.strictKeyboardMouseOnly
@@ -460,6 +470,14 @@ struct GeneralAndDiagnosticsView: View {
         Form {
             Section("连接与面板维护") {
                 Toggle("启动时自动准备前台回连", isOn: $autoReconnectOnLaunch)
+
+                Picker(selection: $languageManager.selectedLanguage) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.nativeDisplayName).tag(lang)
+                    }
+                } label: {
+                    Label("应用语言", systemImage: "globe")
+                }
 
                 Button {
                     HapticFeedback.selection()
@@ -528,9 +546,9 @@ struct GeneralAndDiagnosticsView: View {
             }
 
             AppVersionAndUpdateSection(
-                sectionTitle: "关于与软件更新",
-                appDisplayName: "BT 外设",
-                editionSubtitle: "GPL-3.0 开源纯蓝牙版"
+                sectionTitle: AppL10n.tr("关于与软件更新"),
+                appDisplayName: AppL10n.tr("BT 外设"),
+                editionSubtitle: AppL10n.tr("GPL-3.0 开源纯蓝牙版")
             ) {
                 if let onOpenProShowcase {
                     Button {
@@ -600,7 +618,7 @@ private struct DiagnosticLogsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button(copied ? "已复制" : "复制") {
+                Button(copied ? AppL10n.tr("已复制") : AppL10n.tr("复制")) {
                     let dump = controller.diagnosticLogs
                         .map { "[\(Self.timeFormatter.string(from: $0.timestamp))] [\($0.category)] \($0.message)" }
                         .joined(separator: "\n")

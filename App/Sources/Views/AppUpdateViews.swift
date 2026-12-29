@@ -83,7 +83,7 @@ struct AppUpdateBannerCard: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(info.releaseNotes?.replacingOccurrences(of: "\n", with: " · ") ?? "包含新功能与问题修复，点击查看更新详情")
+                    Text(info.releaseNotes?.replacingOccurrences(of: "\n", with: " · ") ?? AppL10n.tr("包含新功能与问题修复，点击查看更新详情"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -121,7 +121,7 @@ struct AppUpdateBannerCard: View {
             }
             .padding(.vertical, 3)
             .sheet(isPresented: $showDetailSheet) {
-                AppUpdateDetailSheet(info: info, appDisplayName: "BT 外设")
+                AppUpdateDetailSheet(info: info, appDisplayName: AppL10n.tr("BT 外设"))
                     .environmentObject(updateManager)
             }
         }
@@ -179,7 +179,7 @@ struct AppUpdateDetailSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
 
-                        Text(info.releaseNotes ?? "本次更新包含功能优化、稳定性提升与已知问题修复，建议前往 App Store 升级体验。")
+                        Text(info.releaseNotes ?? AppL10n.tr("本次更新包含功能优化、稳定性提升与已知问题修复，建议前往 App Store 升级体验。"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -334,34 +334,34 @@ struct AppVersionAndUpdateSection<ExtraRows: View>: View {
         case .idle, .checking:
             return nil
         case .updateAvailable(let info):
-            return ("新版本 v\(info.version)", .accentColor)
+            return (AppL10n.tr("新版本 v%@", "\(info.version)"), .accentColor)
         case .upToDate:
-            return ("已是最新版", .green)
+            return (AppL10n.tr("已是最新版"), .green)
         case .notListedYet:
-            return ("暂未上架", .secondary)
+            return (AppL10n.tr("暂未上架"), .secondary)
         case .incompatibleOS(let info, _):
-            return ("v\(info.version) 需更高 iOS", .orange)
+            return (AppL10n.tr("v%@ 需更高 iOS", "\(info.version)"), .orange)
         case .failed:
-            return ("检查失败", .orange)
+            return (AppL10n.tr("检查失败"), .orange)
         }
     }
 
     private var footerText: String {
         switch updateManager.phase {
         case .upToDate(let current):
-            return "当前 v\(current) 已是 App Store 最新版本。"
+            return AppL10n.tr("当前 v%@ 已是 App Store 最新版本。", "\(current)")
         case .notListedYet(let current):
-            return "当前版本 v\(current) 尚未在当前地区 App Store 检索到上架记录，正式上架后将自动启用更新提醒。"
+            return AppL10n.tr("当前版本 v%@ 尚未在当前地区 App Store 检索到上架记录，正式上架后将自动启用更新提醒。", "\(current)")
         case .incompatibleOS(let info, let currentOS):
-            return "App Store 已发布 v\(info.version)，但需要 iOS / iPadOS \(info.minimumOsVersion ?? "") 或更高系统（当前系统为 \(currentOS)）。"
+            return AppL10n.tr("App Store 已发布 v%@，但需要 iOS / iPadOS %@ 或更高系统（当前系统为 %@）。", "\(info.version)", "\(info.minimumOsVersion ?? "")", "\(currentOS)")
         case .failed(let message):
             return message
         case .idle, .checking, .updateAvailable:
             if let last = updateManager.lastCheckedAt {
                 let relative = AppUpdateRelativeDateFormatter.shared.localizedString(for: last, relativeTo: Date())
-                return "通过 Apple App Store 官方接口静默检查更新（每 24 小时最多自动检查一次，上次检查：\(relative)）。"
+                return AppL10n.tr("通过 Apple App Store 官方接口静默检查更新（每 24 小时最多自动检查一次，上次检查：%@）。", "\(relative)")
             }
-            return "通过 Apple App Store 官方接口检查更新，仅在有新版本时温和提示，不会打断日常操控。"
+            return AppL10n.tr("通过 Apple App Store 官方接口检查更新，仅在有新版本时温和提示，不会打断日常操控。")
         }
     }
 }

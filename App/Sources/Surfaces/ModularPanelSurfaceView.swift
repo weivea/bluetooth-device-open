@@ -173,7 +173,7 @@ struct ModularPanelSurfaceView: View {
                 fallbackName: controller.suggestedHostName(for: active.id)
             )
         }
-        return "未连接主机"
+        return AppL10n.tr("未连接主机")
     }
 
     var body: some View {
@@ -185,7 +185,7 @@ struct ModularPanelSurfaceView: View {
             if let console = currentPreset.fullScreenGamepadConsole, !isCustomizing {
                 GamepadSurfaceView(
                     forcedPreset: gamepadPreset(for: console),
-                    activePanelTitle: currentPreset.name,
+                    activePanelTitle: currentPreset.localizedName,
                     availablePresets: allPresets,
                     activePresetID: currentPreset.id,
                     onSelectPreset: onSelectPreset,
@@ -243,7 +243,7 @@ struct ModularPanelSurfaceView: View {
             if isKeyboardPresented {
                 FullKeyboardOverlayView(
                     isPresented: $isKeyboardPresented,
-                    subtitleNotice: currentPreset.requiresAirMouseSensor ? "全功能键盘已弹出 · 空鼠光标已自动冻结" : nil
+                    subtitleNotice: currentPreset.requiresAirMouseSensor ? AppL10n.tr("全功能键盘已弹出 · 空鼠光标已自动冻结") : nil
                 )
                 .zIndex(15)
             }
@@ -414,7 +414,7 @@ struct ModularPanelSurfaceView: View {
                         for: newHostID,
                         fallbackName: controller.suggestedHostName(for: newHostID)
                     )
-                    showFeedback("已连接 Windows · 推荐装保活助手防断连", actionLabel: "查看指引") {
+                    showFeedback(AppL10n.tr("已连接 Windows · 推荐装保活助手防断连"), actionLabel: AppL10n.tr("查看指引")) {
                         windowsGuideTarget = (.recommended, winName)
                     }
                 }
@@ -545,9 +545,9 @@ struct ModularPanelSurfaceView: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将永久删除「\(currentPreset.name)」，此操作不可撤销。")
+                Text("将永久删除「\(currentPreset.localizedName)」，此操作不可撤销。")
             }
-            .alert("恢复「\(currentPreset.name)」出厂默认？", isPresented: $showResetBuiltInAlert) {
+            .alert("恢复「\(currentPreset.localizedName)」出厂默认？", isPresented: $showResetBuiltInAlert) {
                 Button("恢复出厂默认", role: .destructive) {
                     HapticFeedback.medium()
                     panelStore.resetBuiltInPreset(id: currentPreset.id, for: deviceType)
@@ -555,7 +555,7 @@ struct ModularPanelSurfaceView: View {
                     if isCustomizing {
                         editingSnapshot = panelStore.preset(id: currentPreset.id, for: deviceType)
                     }
-                    showFeedback("已恢复「\(currentPreset.name)」为出厂默认")
+                    showFeedback(AppL10n.tr("已恢复「%@」为出厂默认", "\(currentPreset.name)"))
                 }
                 Button("取消", role: .cancel) {}
             } message: {
@@ -572,7 +572,7 @@ struct ModularPanelSurfaceView: View {
                     Image(systemName: "square.grid.3x3.topleft.filled")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.accentColor)
-                    Text("编辑「\(currentPreset.name)」")
+                    Text("编辑「\(currentPreset.localizedName)」")
                         .font(.caption.weight(.bold))
                         .lineLimit(1)
                     if let lock = currentPreset.lockedOrientation {
@@ -655,7 +655,7 @@ struct ModularPanelSurfaceView: View {
                 }
 
                 // 4. On-demand App Store update indicator circle beside Settings gear
-                TopBarAppUpdateBadgeButton(appDisplayName: "BT 外设")
+                TopBarAppUpdateBadgeButton(appDisplayName: AppL10n.tr("BT 外设"))
 
                 // 5. Fixed top-right Control Center trigger (replaces floating FAB on modular panels)
                 topBarQuickMenuTrigger
@@ -712,7 +712,7 @@ struct ModularPanelSurfaceView: View {
                 Circle()
                     .fill(pillColor)
                     .frame(width: 7, height: 7)
-                Text(bleConnected ? connectedHostDisplayName : (controller.isDiscoverableForNewHost ? "等待配对..." : "连接设备"))
+                Text(bleConnected ? connectedHostDisplayName : (controller.isDiscoverableForNewHost ? AppL10n.tr("等待配对...") : AppL10n.tr("连接设备")))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -742,7 +742,7 @@ struct ModularPanelSurfaceView: View {
                 Image(systemName: currentPreset.systemImage)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text(currentPreset.name)
+                Text(currentPreset.localizedName)
                     .font(.caption2.weight(.semibold))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
@@ -796,7 +796,7 @@ struct ModularPanelSurfaceView: View {
                 Button(role: .destructive) {
                     showResetBuiltInAlert = true
                 } label: {
-                    Label("恢复「\(currentPreset.name)」出厂默认", systemImage: "arrow.counterclockwise")
+                    Label("恢复「\(currentPreset.localizedName)」出厂默认", systemImage: "arrow.counterclockwise")
                 }
             }
         } label: {
@@ -811,19 +811,19 @@ struct ModularPanelSurfaceView: View {
         Button {
             HapticFeedback.selection()
             guard supportsAbsoluteMouse else {
-                showFeedback("\(deviceType.shortName) 仅支持相对位移空鼠")
+                showFeedback(AppL10n.tr("%@ 仅支持相对位移空鼠", "\(deviceType.shortName)"))
                 return
             }
             let next: AirMouseTrackingMode = (airMouseTrackingMode == .absoluteRaycast) ? .relativeAngular : .absoluteRaycast
             airMouseModeRaw = next.rawValue
             syncAirMouseConfiguration()
-            showFeedback(next == .absoluteRaycast ? "已切指哪打哪" : "已切相对空鼠")
+            showFeedback(next == .absoluteRaycast ? AppL10n.tr("已切指哪打哪") : AppL10n.tr("已切相对空鼠"))
         } label: {
             HStack(spacing: 4) {
                 Circle()
                     .fill(airMouseStatusColor)
                     .frame(width: 6, height: 6)
-                Text(airMouseTrackingMode == .absoluteRaycast ? "指向" : "相对")
+                Text(airMouseTrackingMode == .absoluteRaycast ? AppL10n.tr("指向") : AppL10n.tr("相对"))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(airMouseStatusColor)
                     .lineLimit(1)
@@ -834,7 +834,7 @@ struct ModularPanelSurfaceView: View {
             .overlay(Capsule().strokeBorder(airMouseStatusColor.opacity(0.32), lineWidth: 0.8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(supportsAbsoluteMouse ? "切换空中飞鼠追踪模式" : "\(deviceType.shortName) 仅支持相对位移模式")
+        .accessibilityLabel(supportsAbsoluteMouse ? AppL10n.tr("切换空中飞鼠追踪模式") : AppL10n.tr("%@ 仅支持相对位移模式", "\(deviceType.shortName)"))
     }
 
     // MARK: - Unified Adaptive Grid Renderer (`preset.gridColumns × preset.gridRows`)
@@ -1160,7 +1160,7 @@ struct ModularPanelSurfaceView: View {
 
         case .subpanel(let def):
             CustomizableShortcutChip(
-                title: def.title,
+                title: def.localizedTitle,
                 icon: "square.grid.2x2.fill",
                 isLargeTile: isLarge,
                 prefersVerticalStack: stackVertically,
@@ -1293,7 +1293,7 @@ struct ModularPanelSurfaceView: View {
                         Image(systemName: "square.grid.2x2.fill")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.indigo)
-                        Text(definition.title)
+                        Text(definition.localizedTitle)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -1374,7 +1374,7 @@ struct ModularPanelSurfaceView: View {
 
         case .mouseLeft:
             AirMousePhysicalButton(
-                title: "左键",
+                title: AppL10n.tr("左键"),
                 icon: pixelHeight >= 76 ? "cursorarrow.click" : nil,
                 isActive: isLeftMouseActive
             ) { pressed in
@@ -1382,7 +1382,7 @@ struct ModularPanelSurfaceView: View {
                 if controller.isTaskSwitcherActive {
                     if !pressed {
                         controller.confirmTaskSwitcher()
-                        showFeedback("✓ 已进入选中应用")
+                        showFeedback(AppL10n.tr("✓ 已进入选中应用"))
                     }
                 } else {
                     routeMouseButton(.left, pressed: pressed)
@@ -1415,7 +1415,7 @@ struct ModularPanelSurfaceView: View {
 
         case .mouseRight:
             AirMousePhysicalButton(
-                title: "右键",
+                title: AppL10n.tr("右键"),
                 icon: pixelHeight >= 76 ? "cursorarrow.click.2" : nil,
                 isActive: isRightMouseActive
             ) { pressed in
@@ -1450,7 +1450,7 @@ struct ModularPanelSurfaceView: View {
                     HapticFeedback.light()
                     if button == .left && controller.isTaskSwitcherActive {
                         controller.confirmTaskSwitcher()
-                        showFeedback("✓ 已进入选中应用")
+                        showFeedback(AppL10n.tr("✓ 已进入选中应用"))
                     } else {
                         routeMouseClick(button)
                     }
@@ -1478,12 +1478,12 @@ struct ModularPanelSurfaceView: View {
                     HapticFeedback.selection()
                     isAirMouseUserPaused.toggle()
                     motion.setUserPaused(isAirMouseUserPaused)
-                    showFeedback(isAirMouseUserPaused ? "空鼠已暂停" : "空鼠已恢复")
+                    showFeedback(isAirMouseUserPaused ? AppL10n.tr("空鼠已暂停") : AppL10n.tr("空鼠已恢复"))
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: isAirMouseUserPaused ? "pause.fill" : "play.fill")
                             .font(.system(size: 11, weight: .bold))
-                        Text(isAirMouseUserPaused ? "已暂停" : "追踪开")
+                        Text(isAirMouseUserPaused ? AppL10n.tr("已暂停") : AppL10n.tr("追踪开"))
                             .font(.caption2.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.76)
@@ -1504,8 +1504,8 @@ struct ModularPanelSurfaceView: View {
 
                 AirMouseHoldChip(
                     title: holdToAim
-                        ? (isHoldAimPressed ? "瞄准中" : "按住移动")
-                        : (isClutchHeld ? "已暂停" : "按住暂停"),
+                        ? (isHoldAimPressed ? AppL10n.tr("瞄准中") : AppL10n.tr("按住移动"))
+                        : (isClutchHeld ? AppL10n.tr("已暂停") : AppL10n.tr("按住暂停")),
                     icon: holdToAim ? "hand.point.up.left.fill" : "hand.raised.fill",
                     height: barHeight,
                     isActive: holdToAim ? isHoldAimPressed : isClutchHeld,
@@ -1525,7 +1525,7 @@ struct ModularPanelSurfaceView: View {
                 Button {
                     HapticFeedback.light()
                     motion.recenterNow()
-                    showFeedback("◎ 空鼠已回中")
+                    showFeedback(AppL10n.tr("◎ 空鼠已回中"))
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "scope")
@@ -1662,7 +1662,7 @@ struct ModularPanelSurfaceView: View {
         switch module {
         case .fullKeyboard:
             CustomizableShortcutChip(
-                title: "全功能键盘",
+                title: AppL10n.tr("全功能键盘"),
                 icon: "keyboard",
                 isLargeTile: isLarge,
                 prefersVerticalStack: prefersVerticalStack,
@@ -1704,7 +1704,7 @@ struct ModularPanelSurfaceView: View {
         prefersVerticalStack: Bool
     ) -> some View {
         CustomizableShortcutChip(
-            title: isLarge ? "全部功能" : "快捷",
+            title: isLarge ? AppL10n.tr("全部功能") : AppL10n.tr("快捷"),
             icon: "bolt.fill",
             isLargeTile: isLarge,
             prefersVerticalStack: prefersVerticalStack,
@@ -1780,7 +1780,7 @@ struct ModularPanelSurfaceView: View {
                     HapticFeedback.light()
                     if controller.isTaskSwitcherActive {
                         controller.confirmTaskSwitcher()
-                        showFeedback("✓ 已进入选中应用")
+                        showFeedback(AppL10n.tr("✓ 已进入选中应用"))
                     } else {
                         routeMouseClick(.left)
                     }
@@ -1826,7 +1826,7 @@ struct ModularPanelSurfaceView: View {
                         HapticFeedback.selection()
                         controller.triggerOrStepTaskSwitcher(backward: backward)
                     }
-                    showFeedback(backward ? "← 上一个应用" : "→ 下一个应用")
+                    showFeedback(backward ? AppL10n.tr("← 上一个应用") : AppL10n.tr("→ 下一个应用"))
                 },
                 onGestureEnd: {
                     controller.resetPointerAccumulators()
@@ -1945,10 +1945,10 @@ struct ModularPanelSurfaceView: View {
     }
 
     private var trackpadHintText: String {
-        if controller.isTaskSwitcherActive { return "多任务选择中 · 左右滑选应用，轻点进入" }
-        if isThreeFingerDragging { return "三指拖放中" }
-        let zoom = (pinchToZoomEnabled && deviceType.supportsPinchZoom) ? "双指滚动/缩放" : "双指滚动"
-        let swipe = fourFingerGesturesEnabled ? " · 多指切屏" : ""
+        if controller.isTaskSwitcherActive { return AppL10n.tr("多任务选择中 · 左右滑选应用，轻点进入") }
+        if isThreeFingerDragging { return AppL10n.tr("三指拖放中") }
+        let zoom = (pinchToZoomEnabled && deviceType.supportsPinchZoom) ? AppL10n.tr("双指滚动/缩放") : AppL10n.tr("双指滚动")
+        let swipe = fourFingerGesturesEnabled ? AppL10n.tr(" · 多指切屏") : ""
         return "\(deviceType.shortName) · \(zoom)\(swipe)"
     }
 
@@ -1968,7 +1968,7 @@ struct ModularPanelSurfaceView: View {
                     VStack(spacing: 3) {
                         Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
                             .font(.system(size: 13, weight: .bold))
-                        Text(isCustomizing ? "完成" : "自定义")
+                        Text(isCustomizing ? AppL10n.tr("完成") : AppL10n.tr("自定义"))
                             .font(.system(size: 10, weight: .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
@@ -1978,7 +1978,7 @@ struct ModularPanelSurfaceView: View {
                     HStack(spacing: 3) {
                         Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.2.square.on.square")
                             .font(.caption2.weight(.bold))
-                        Text(isCustomizing ? "完成" : "自定义")
+                        Text(isCustomizing ? AppL10n.tr("完成") : AppL10n.tr("自定义"))
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.74)
@@ -2001,7 +2001,7 @@ struct ModularPanelSurfaceView: View {
             .foregroundStyle(isCustomizing ? .white : Color.accentColor)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isCustomizing ? "完成面板自定义" : "自定义组件面板")
+        .accessibilityLabel(isCustomizing ? AppL10n.tr("完成面板自定义") : AppL10n.tr("自定义组件面板"))
     }
 
     // MARK: - Routing, Lifecycle & Helpers
@@ -2052,7 +2052,7 @@ struct ModularPanelSurfaceView: View {
     private func cancelCustomization() {
         if let snapshot = editingSnapshot {
             panelStore.restorePreset(snapshot, for: deviceType)
-            showFeedback("已取消本次修改")
+            showFeedback(AppL10n.tr("已取消本次修改"))
         }
         editingSnapshot = nil
         selectedWidgetID = nil
@@ -2151,7 +2151,7 @@ struct ModularPanelSurfaceView: View {
         let previousID = activePresetID
         let targetPreset = panelStore.preset(id: recommendedID, for: detected)
         onSelectPreset(recommendedID)
-        showFeedback("已为你切换至「\(targetPreset.name)」", actionLabel: "切回原面板") {
+        showFeedback(AppL10n.tr("已为你切换至「%@」", "\(targetPreset.name)"), actionLabel: AppL10n.tr("切回原面板")) {
             onSelectPreset(previousID)
         }
     }
@@ -2206,10 +2206,10 @@ struct ModularPanelSurfaceView: View {
     private var airMouseFooterHint: String {
         switch motion.status {
         case .recenteredFlash:
-            return motion.lastRecenterReason == .shake ? "晃动校准完成 · 已回中" : "参考系已回中"
-        case .settlingShake: return "对准屏幕中央稳住手部..."
-        case .shakeSuppressed: return "防甩飞冻结"
-        default: return "单指左键 · 双指右键 · 四向轻扫"
+            return motion.lastRecenterReason == .shake ? AppL10n.tr("晃动校准完成 · 已回中") : AppL10n.tr("参考系已回中")
+        case .settlingShake: return AppL10n.tr("对准屏幕中央稳住手部...")
+        case .shakeSuppressed: return AppL10n.tr("防甩飞冻结")
+        default: return AppL10n.tr("单指左键 · 双指右键 · 四向轻扫")
         }
     }
 
@@ -2324,7 +2324,7 @@ private struct ModularEditableWidgetBody: View {
                             .foregroundStyle(.primary)
                     }
                     if isLarge || isSelected {
-                        Text(isSelected ? "点按换组件 · \(placement.sizeLabel)" : placement.sizeLabel)
+                        Text(isSelected ? AppL10n.tr("点按换组件 · %@", "\(placement.sizeLabel)") : placement.sizeLabel)
                             .font(.system(size: 10, weight: .medium).monospacedDigit())
                             .foregroundStyle(isSelected ? tint : .secondary)
                             .lineLimit(1)
@@ -2398,9 +2398,9 @@ private struct ModularComponentPickerSheet: View {
     private var headerTitle: String {
         switch target {
         case .insertAtEmptyCell(let r, let c):
-            return "添加组件到第 \(r + 1) 行第 \(c + 1) 列"
+            return AppL10n.tr("添加组件到第 %@ 行第 %@ 列", "\(r + 1)", "\(c + 1)")
         case .replaceWidget(_, let title, let size):
-            return "替换「\(title)」（\(size)）"
+            return AppL10n.tr("替换「%@」（%@）", "\(title)", "\(size)")
         }
     }
 
@@ -2540,8 +2540,8 @@ private struct ModularComponentPickerSheet: View {
                 if item.defaultColSpan > 1 || item.defaultRowSpan > 1 {
                     let hasMinConstraint = item.minColSpan > 1 || item.minRowSpan > 1
                     Text(hasMinConstraint
-                         ? "最小 \(item.minColSpan)×\(item.minRowSpan) · 默认 \(item.defaultColSpan)×\(item.defaultRowSpan)"
-                         : "默认 \(item.defaultColSpan)×\(item.defaultRowSpan)")
+                         ? AppL10n.tr("最小 %@×%@ · 默认 %@×%@", "\(item.minColSpan)", "\(item.minRowSpan)", "\(item.defaultColSpan)", "\(item.defaultRowSpan)")
+                         : AppL10n.tr("默认 %@×%@", "\(item.defaultColSpan)", "\(item.defaultRowSpan)"))
                         .font(.system(size: 9, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -2574,10 +2574,10 @@ private struct AirMouseTuningSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var smoothingLabel: String {
-        if smoothing < 0.25 { return "极速跟手" }
-        if smoothing < 0.85 { return "轻度平滑" }
-        if smoothing <= 1.35 { return "均衡（推荐）" }
-        return "超稳抗抖"
+        if smoothing < 0.25 { return AppL10n.tr("极速跟手") }
+        if smoothing < 0.85 { return AppL10n.tr("轻度平滑") }
+        if smoothing <= 1.35 { return AppL10n.tr("均衡（推荐）") }
+        return AppL10n.tr("超稳抗抖")
     }
 
     var body: some View {
@@ -2649,15 +2649,15 @@ private enum AllActionsDrawerSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部"
-        case .featureModules: return "功能模块"
-        case .editingShortcuts: return "编辑缩放"
-        case .browserShortcuts: return "浏览标签"
-        case .systemShortcuts: return "系统窗口"
-        case .mediaAndPresenter: return "媒体演示"
-        case .controlAndFunctionKeys: return "控制与F键"
-        case .lettersAndSymbols: return "字母符号"
-        case .gamepad: return "手柄按键"
+        case .all: return AppL10n.tr("全部")
+        case .featureModules: return AppL10n.tr("功能模块")
+        case .editingShortcuts: return AppL10n.tr("编辑缩放")
+        case .browserShortcuts: return AppL10n.tr("浏览标签")
+        case .systemShortcuts: return AppL10n.tr("系统窗口")
+        case .mediaAndPresenter: return AppL10n.tr("媒体演示")
+        case .controlAndFunctionKeys: return AppL10n.tr("控制与F键")
+        case .lettersAndSymbols: return AppL10n.tr("字母符号")
+        case .gamepad: return AppL10n.tr("手柄按键")
         }
     }
 
@@ -2683,10 +2683,10 @@ private enum DrawerGamepadTapKey: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .buttonA: return "A 键"
-        case .buttonB: return "B 键"
-        case .buttonX: return "X 键"
-        case .buttonY: return "Y 键"
+        case .buttonA: return AppL10n.tr("A 键")
+        case .buttonB: return AppL10n.tr("B 键")
+        case .buttonX: return AppL10n.tr("X 键")
+        case .buttonY: return AppL10n.tr("Y 键")
         case .leftShoulder: return "LB / L"
         case .rightShoulder: return "RB / R"
         case .leftTrigger: return "LT / ZL"
@@ -2696,8 +2696,8 @@ private enum DrawerGamepadTapKey: String, CaseIterable {
         case .buttonSelect: return "View / -"
         case .buttonStart: return "Menu / +"
         case .buttonHome: return "Home"
-        case .buttonShare: return "截图键"
-        case .gyroAimToggle: return "体感瞄准"
+        case .buttonShare: return AppL10n.tr("截图键")
+        case .gyroAimToggle: return AppL10n.tr("体感瞄准")
         }
     }
 
@@ -2931,7 +2931,7 @@ private struct ModularAllActionsDrawer: View {
                         HStack(spacing: 4) {
                             Image(systemName: autoDismissOnAction ? "arrow.down.circle.fill" : "hand.tap.fill")
                                 .font(.caption)
-                            Text(autoDismissOnAction ? "松手收起" : "连点模式")
+                            Text(autoDismissOnAction ? AppL10n.tr("松手收起") : AppL10n.tr("连点模式"))
                                 .font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(autoDismissOnAction ? Color.orange : Color.accentColor)
@@ -2968,7 +2968,7 @@ private struct ModularAllActionsDrawer: View {
 
         VStack(alignment: .leading, spacing: 18) {
             if includes(.featureModules, in: page), !featureModules.isEmpty {
-                drawerSectionHeader("功能模块", icon: "square.grid.2x2.fill", tint: .purple)
+                drawerSectionHeader(AppL10n.tr("功能模块"), icon: "square.grid.2x2.fill", tint: .purple)
                 LazyVGrid(columns: wideGridColumns, spacing: 8) {
                     ForEach(featureModules, id: \.rawValue) { module in
                         featureModuleDrawerTile(module)
@@ -2977,19 +2977,19 @@ private struct ModularAllActionsDrawer: View {
             }
 
             if includes(.featureModules, in: page) && normalizedQuery.isEmpty {
-                drawerSectionHeader("BT 外设 Pro 伴侣超能力", icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
+                drawerSectionHeader(AppL10n.tr("BT 外设 Pro 伴侣超能力"), icon: "crown.fill", tint: Color(red: 0.84, green: 0.67, blue: 0.34))
                 LazyVGrid(columns: wideGridColumns, spacing: 8) {
-                    proDrawerHookTile(title: "灵感白板", subtitle: "单窗口抓屏 · 批注", icon: "scribble.variable", slide: .whiteboardAndOverlay)
-                    proDrawerHookTile(title: "AI 主题面板", subtitle: "Agent 自动定制", icon: "wand.and.stars", slide: .agentCustomPanels)
-                    proDrawerHookTile(title: "120Hz 伴侣", subtitle: "全语种语音 · 触控", icon: "hand.draw.fill", slide: .smoothTrackpad)
-                    proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
-                    proDrawerHookTile(title: "拖拽传文件", subtitle: "剪贴板 · 拍照 OCR", icon: "tray.and.arrow.down.fill", slide: .clipboardAndMedia)
-                    proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
+                    proDrawerHookTile(title: AppL10n.tr("灵感白板"), subtitle: AppL10n.tr("单窗口抓屏 · 批注"), icon: "scribble.variable", slide: .whiteboardAndOverlay)
+                    proDrawerHookTile(title: AppL10n.tr("AI 主题面板"), subtitle: AppL10n.tr("Agent 自动定制"), icon: "wand.and.stars", slide: .agentCustomPanels)
+                    proDrawerHookTile(title: AppL10n.tr("120Hz 伴侣"), subtitle: AppL10n.tr("全语种语音 · 触控"), icon: "hand.draw.fill", slide: .smoothTrackpad)
+                    proDrawerHookTile(title: AppL10n.tr("无线耳麦"), subtitle: AppL10n.tr("全双工 · 灵动岛"), icon: "headphones", slide: .audioBridge)
+                    proDrawerHookTile(title: AppL10n.tr("拖拽传文件"), subtitle: AppL10n.tr("剪贴板 · 拍照 OCR"), icon: "tray.and.arrow.down.fill", slide: .clipboardAndMedia)
+                    proDrawerHookTile(title: AppL10n.tr("版本对比"), subtitle: AppL10n.tr("开源 vs Pro"), icon: "crown.fill", slide: .comparison)
                 }
             }
 
             if includes(.editingShortcuts, in: page), !editingItems.isEmpty {
-                drawerSectionHeader("编辑与缩放（\(deviceType.shortName)）", icon: "pencil.and.outline", tint: .blue)
+                drawerSectionHeader(AppL10n.tr("编辑与缩放（%@）", "\(deviceType.shortName)"), icon: "pencil.and.outline", tint: .blue)
                 LazyVGrid(columns: gridColumns, spacing: 8) {
                     ForEach(editingItems) { item in
                         modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .blue)
@@ -2998,7 +2998,7 @@ private struct ModularAllActionsDrawer: View {
             }
 
             if includes(.browserShortcuts, in: page), !browserItems.isEmpty {
-                drawerSectionHeader("浏览与标签（\(deviceType.shortName)）", icon: "safari", tint: .indigo)
+                drawerSectionHeader(AppL10n.tr("浏览与标签（%@）", "\(deviceType.shortName)"), icon: "safari", tint: .indigo)
                 LazyVGrid(columns: gridColumns, spacing: 8) {
                     ForEach(browserItems) { item in
                         modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .indigo)
@@ -3007,7 +3007,7 @@ private struct ModularAllActionsDrawer: View {
             }
 
             if includes(.systemShortcuts, in: page), !systemItems.isEmpty {
-                drawerSectionHeader("系统与窗口（\(deviceType.shortName)）", icon: "macwindow.on.rectangle", tint: .orange)
+                drawerSectionHeader(AppL10n.tr("系统与窗口（%@）", "\(deviceType.shortName)"), icon: "macwindow.on.rectangle", tint: .orange)
                 LazyVGrid(columns: gridColumns, spacing: 8) {
                     ForEach(systemItems) { item in
                         modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .orange)
@@ -3017,7 +3017,7 @@ private struct ModularAllActionsDrawer: View {
 
             if includes(.mediaAndPresenter, in: page) {
                 if !mediaItems.isEmpty {
-                    drawerSectionHeader("影音与亮度控制", icon: "speaker.wave.2.fill", tint: .pink)
+                    drawerSectionHeader(AppL10n.tr("影音与亮度控制"), icon: "speaker.wave.2.fill", tint: .pink)
                     LazyVGrid(columns: gridColumns, spacing: 8) {
                         ForEach(mediaItems) { item in
                             modularDrawerTile(item, subtitle: item.subtitle(for: deviceType), tint: .pink)
@@ -3025,7 +3025,7 @@ private struct ModularAllActionsDrawer: View {
                     }
                 }
                 if !presenterItems.isEmpty {
-                    drawerSectionHeader("PPT / Keynote 演示翻页", icon: "play.tv", tint: .orange)
+                    drawerSectionHeader(AppL10n.tr("PPT / Keynote 演示翻页"), icon: "play.tv", tint: .orange)
                     LazyVGrid(columns: wideGridColumns, spacing: 8) {
                         ForEach(presenterItems, id: \.rawValue) { action in
                             holdActionTile(
@@ -3070,13 +3070,13 @@ private struct ModularAllActionsDrawer: View {
             }
 
             if includes(.gamepad, in: page), !discreteGamepadItems.isEmpty {
-                drawerSectionHeader("游戏手柄按键", icon: "gamecontroller.fill", tint: .green)
+                drawerSectionHeader(AppL10n.tr("游戏手柄按键"), icon: "gamecontroller.fill", tint: .green)
                 LazyVGrid(columns: gridColumns, spacing: 8) {
                     ForEach(discreteGamepadItems, id: \.rawValue) { padWidget in
                         if padWidget == .gyroAimToggle {
                             let isGyroActive = (GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off) != .off
                             actionTile(
-                                title: isGyroActive ? "体感开" : padWidget.title,
+                                title: isGyroActive ? AppL10n.tr("体感开") : padWidget.title,
                                 subtitle: nil,
                                 icon: padWidget.systemImage,
                                 tint: isGyroActive ? .cyan : .green,
@@ -3292,7 +3292,7 @@ private struct ModularAllActionsDrawer: View {
         let current = GamepadMotionMode(rawValue: gamepadMotionModeRaw) ?? .off
         let next: GamepadMotionMode = (current != .off) ? .off : .gyroAim
         gamepadMotionModeRaw = next.rawValue
-        notifyTriggered(next == .off ? "体感瞄准已关闭" : "已开启体感瞄准")
+        notifyTriggered(next == .off ? AppL10n.tr("体感瞄准已关闭") : AppL10n.tr("已开启体感瞄准"))
     }
 
     private func proDrawerHookTile(
@@ -3473,11 +3473,11 @@ private enum OpenCustomPanelCompatibilityOption: String, CaseIterable, Identifia
 
     var title: String {
         switch self {
-        case .universal: return "全平台通用"
-        case .macOnly: return "Mac 专用"
-        case .windowsOnly: return "Windows 专用"
-        case .ipadOnly: return "iPad 专用"
-        case .androidOnly: return "Android 专用"
+        case .universal: return AppL10n.tr("全平台通用")
+        case .macOnly: return AppL10n.tr("Mac 专用")
+        case .windowsOnly: return AppL10n.tr("Windows 专用")
+        case .ipadOnly: return AppL10n.tr("iPad 专用")
+        case .androidOnly: return AppL10n.tr("Android 专用")
         }
     }
 
@@ -3619,7 +3619,7 @@ struct CreateCustomPanelSheet: View {
                 Section {
                     Picker("起始模板", selection: $duplicateCurrent) {
                         Text("空白画布").tag(false)
-                        Text("复制「\(currentPreset.name)」").tag(true)
+                        Text("复制「\(currentPreset.localizedName)」").tag(true)
                     }
                     .pickerStyle(.segmented)
                 } header: {
@@ -3650,8 +3650,8 @@ struct CreateCustomPanelSheet: View {
                 } footer: {
                     Text(
                         forcesLandscape
-                            ? "复制全屏游戏手柄面板时固定为横屏，创建后不可更改。"
-                            : "根据当前设备屏幕尺寸自动适配最优网格（如 iPhone 竖屏 5×12、横屏 12×5，iPad 自动扩展更多行列），创建后方向与网格固定不可更改。"
+                            ? AppL10n.tr("复制全屏游戏手柄面板时固定为横屏，创建后不可更改。")
+                            : AppL10n.tr("根据当前设备屏幕尺寸自动适配最优网格（如 iPhone 竖屏 5×12、横屏 12×5，iPad 自动扩展更多行列），创建后方向与网格固定不可更改。")
                     )
                 }
             }

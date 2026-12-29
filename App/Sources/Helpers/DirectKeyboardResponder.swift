@@ -375,8 +375,8 @@ struct DirectTypingControlBar: View {
     @Binding var isKeyboardActive: Bool
     @ObservedObject var echo: KeystrokeEchoState
 
-    var idlePrompt: String = "轻点唤起键盘直输"
-    var activePrompt: String = "直输中 · 敲击即同步"
+    var idlePrompt: String = AppL10n.tr("轻点唤起键盘直输")
+    var activePrompt: String = AppL10n.tr("直输中 · 敲击即同步")
     var compact: Bool = false
     var showClipboardButton: Bool = true
 
@@ -530,18 +530,18 @@ struct DirectTypingControlBar: View {
     private func sendClipboardText() {
         guard let raw = UIPasteboard.general.string, !raw.isEmpty else {
             HapticFeedback.selection()
-            echo.recordBadge("剪贴板为空")
+            echo.recordBadge(AppL10n.tr("剪贴板为空"))
             return
         }
         let sendable = raw.filter { USKeyboardLayout.keyStroke(for: $0) != nil }
         guard !sendable.isEmpty else {
             HapticFeedback.selection()
-            echo.recordBadge("无英文/符号")
+            echo.recordBadge(AppL10n.tr("无英文/符号"))
             return
         }
         HapticFeedback.light()
         controller.typeText(sendable)
-        echo.recordBadge("已发 \(sendable.count) 字符")
+        echo.recordBadge(AppL10n.tr("已发 %@ 字符", "\(sendable.count)"))
     }
 
     private func specialKeyLabel(_ code: HIDKeyCode) -> String {

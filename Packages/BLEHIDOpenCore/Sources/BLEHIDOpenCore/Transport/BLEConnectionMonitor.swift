@@ -41,33 +41,33 @@ public enum BLEConnectionErrorFormatter {
         case .peerRemovedPairingInformation:
             let message: String
             if hostDeviceType == .macOS {
-                message = "Mac 端配对缓存异常（Peer removed pairing information）：请先在 Mac 关闭再打开蓝牙；若仍失败，请在 Mac 和本机蓝牙设置中各自「忽略此设备」后重新配对。"
+                message = CoreL10n.tr("Mac 端配对缓存异常（Peer removed pairing information）：请先在 Mac 关闭再打开蓝牙；若仍失败，请在 Mac 和本机蓝牙设置中各自「忽略此设备」后重新配对。")
             } else {
-                message = "目标设备配对密钥已失效（Peer removed pairing information）：请在目标设备和本机「系统设置 → 蓝牙」中各自「忽略此设备」，然后重新配对。"
+                message = CoreL10n.tr("目标设备配对密钥已失效（Peer removed pairing information）：请在目标设备和本机「系统设置 → 蓝牙」中各自「忽略此设备」，然后重新配对。")
             }
             return BLEConnectionErrorAssessment(userMessage: message, isPairingRemoved: true)
         case .encryptionTimedOut:
             return BLEConnectionErrorAssessment(
-                userMessage: "蓝牙加密协商超时，请确认目标设备已解锁，或关闭再打开目标设备蓝牙后重试。",
+                userMessage: CoreL10n.tr("蓝牙加密协商超时，请确认目标设备已解锁，或关闭再打开目标设备蓝牙后重试。"),
                 isPairingRemoved: false
             )
         case .connectionTimeout:
             return BLEConnectionErrorAssessment(
-                userMessage: "连接超时，请确认目标设备已解锁并开启蓝牙，或在目标设备蓝牙列表中直接点选本机连接。",
+                userMessage: CoreL10n.tr("连接超时，请确认目标设备已解锁并开启蓝牙，或在目标设备蓝牙列表中直接点选本机连接。"),
                 isPairingRemoved: false
             )
         case .connectionFailed:
             return BLEConnectionErrorAssessment(
-                userMessage: "蓝牙建连失败，请重试，或在目标设备的蓝牙设置中直接点选本机连接。",
+                userMessage: CoreL10n.tr("蓝牙建连失败，请重试，或在目标设备的蓝牙设置中直接点选本机连接。"),
                 isPairingRemoved: false
             )
         case .peripheralDisconnected:
             return BLEConnectionErrorAssessment(
-                userMessage: "目标设备主动断开了蓝牙连接，如需恢复请在目标设备蓝牙列表中点选本机。",
+                userMessage: CoreL10n.tr("目标设备主动断开了蓝牙连接，如需恢复请在目标设备蓝牙列表中点选本机。"),
                 isPairingRemoved: false
             )
         default:
-            let text = fallback.isEmpty ? "蓝牙连接异常（代码 \(cbErrorCode.rawValue)），请重试。" : fallback
+            let text = fallback.isEmpty ? CoreL10n.tr("蓝牙连接异常（代码 %lld），请重试。", Int64(cbErrorCode.rawValue)) : fallback
             return BLEConnectionErrorAssessment(userMessage: text, isPairingRemoved: false)
         }
     }
@@ -338,17 +338,17 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
         // from active HID mouse notifications.
         stopScanning()
         guard let centralManager, centralManager.state == .poweredOn else {
-            lastError = "蓝牙未开启，无法连接附近主机。"
+            lastError = CoreL10n.tr("蓝牙未开启，无法连接附近主机。")
             return
         }
         let peripheral = discoveredPeripherals[deviceID]
             ?? centralManager.retrievePeripherals(withIdentifiers: [deviceID]).first
         guard let peripheral else {
-            lastError = "当前未发现该设备，请先点击「扫描附近设备」，或在目标设备蓝牙设置中连接。"
+            lastError = CoreL10n.tr("当前未发现该设备，请先点击「扫描附近设备」，或在目标设备蓝牙设置中连接。")
             return
         }
         if BLEHostEligibilityPolicy.isUnsupportedHostName(peripheral.name ?? knownNames[deviceID]) {
-            lastError = "不支持将 Apple Watch 等穿戴设备作为受控主机。"
+            lastError = CoreL10n.tr("不支持将 Apple Watch 等穿戴设备作为受控主机。")
             return
         }
         guard !connectedPeerIDs.contains(deviceID), !connectingPeerIDs.contains(deviceID) else { return }
@@ -390,7 +390,7 @@ public final class BLEConnectionMonitor: NSObject, ObservableObject {
             guard self.connectingPeerIDs.remove(deviceID) != nil else { return }
             self.centralManager?.cancelPeripheralConnection(peripheral)
             self.onConnectionEnded?(deviceID)
-            self.lastError = "连接超时，请确认目标设备已解锁并开启蓝牙，或尝试重新扫描。"
+            self.lastError = CoreL10n.tr("连接超时，请确认目标设备已解锁并开启蓝牙，或尝试重新扫描。")
         }
     }
 
@@ -658,7 +658,7 @@ extension BLEConnectionMonitor: @preconcurrency CBCentralManagerDelegate {
         if let error {
             handleConnectionError(error, for: peripheral.identifier)
         } else if wasConnectingManually {
-            lastError = "无法连接附近主机，请重新扫描后重试。"
+            lastError = CoreL10n.tr("无法连接附近主机，请重新扫描后重试。")
         }
     }
 
