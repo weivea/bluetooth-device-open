@@ -11,7 +11,7 @@
 | **macOS** | `universalComposite` / `desktopProComposite` | `macOS` | 同 Apple 账号 Mac 在系统蓝牙隐藏本设备；Caps Lock 防误触需要长按 | 用 App 内「扫描连接」直连；Caps Lock 按住 ≥220ms |
 | **iPadOS** | `universalComposite`（默认） | `iPadOS` | Report ID 8 绝对指针或复合 Gamepad 会让 `IOHIDEventDriver` 整机拒收；Mouse 排在 Keyboard 前会令 `backboardd` 忽略全局系统快捷键；连续组合键间隔小于 30ms 连接间隔会丢键 | 默认 Profile 仅含键盘+相对鼠标+媒体且 Keyboard 在前；快捷键采用 `40ms / 40ms / 35ms` 节拍；支持 `⌘+Tab` 触控板选应用模式 |
 | **Windows 11** | 键鼠用 `universalComposite` / `desktopProComposite`；手柄用 `gamepadOnly` | `Windows` | ① 强缓存 GATT 句柄；断连时若移除 `0x1812` 会触发 `BthLEEnum` 将节点标为 `CM_PROB_PHANTOM`；② 系统自带第一个 `0x180A` 无 PnP ID，手柄总被枚举为 `VID=0000:PID=0000`；③ 单边删设备触发 `BTHUSB Event ID 16` + 11s GATT 超时；④ iOS 15 分钟 RPA 轮换导致部分网卡被动重连失灵 | ① 暂停/断连绝不调用 `removeAllServices()`；② 手柄专用 `gamepadOnly`（SDL3 标准布局防 DirectInput 轴冲突）；③ 必须**双端**删除配对再重配；④ 通过 `WindowsCompanion`（开发中）反向 BLE 唤醒信标唤醒 `HidBthLE` |
-| **Android 平板**（实测 OPPO Pad / ColorOS 14） | `universalComposite` | `Android 平板` | ① 强杀 App / Xcode 重装后 `bta_hh_le` 读磁盘缓存且从不订阅 `0x2A05` Service Changed，导致平板显示「已连接」而 iPhone 停在「等待键鼠服务」；② 键盘 Report+Boot 双发曾触发 3,487 次 `Alt DOWN` 死循环致光标消失；③ ColorOS 14 改写 `0x01A2` 为全部应用且 `Alt+Tab` 松键即关闭多任务 | ① 日常勿强杀 App，切回前台后重新连接；强杀/重装后需**双端删配对重配**；② 已通过 `HIDBootProtocolRouting` 彻底修复双发死循环；③ 多任务改发 Android 14 标准 **`Meta+Tab`（`Win+Tab`）** 停留概览且不锁光标 |
+| **Android 设备**（实测 Android 16+ 及 OPPO Pad / ColorOS 14） | `universalComposite` | `Android 平板` | ① **版本分层**：**Android 16 及以上可正常自动重连**；**Android 16 以下**强杀 App / 重装后 `bta_hh_le` 读磁盘缓存且不订阅 `0x2A05` Service Changed，导致无法自动重连（显示「已连接」而 iPhone 停在「等待键鼠服务」）；② 键盘 Report+Boot 双发曾触发 3,487 次 `Alt DOWN` 死循环致光标消失；③ ColorOS 14 改写 `0x01A2` 为全部应用且 `Alt+Tab` 松键即关闭多任务 | ① Android 16+ 开箱自动重连；Android 16 以下日常勿强杀 App，强杀/重装后需**双端删配对重配**（后续评估是否面向 <16 提供轻量保活助手）；② 已通过 `HIDBootProtocolRouting` 彻底修复双发死循环；③ 多任务改发 Android 14 标准 **`Meta+Tab`（`Win+Tab`）** 停留概览且不锁光标 |
 | **Android TV** | `universalComposite` | `Android 电视` | 需要方向键 / 确认 / 返回 / 主页遥控器语义 | 选择 `Android 电视`（不自动覆写用户既有设置） |
 
 ---
@@ -89,21 +89,25 @@
 
 ---
 
-## 三、Android 平板（实测 OPPO Pad `OPD2101` · ColorOS 14 / Android 14）
+## 三、Android 设备（实测 Android 16+ 与 Android 14 / ColorOS 14）
 
 > 以下结论全部来自真机实测与无 root `adb shell dumpsys bluetooth_manager` 提取的 `BTSNOOP_LOG_SUMMARY`（btsnooz v2 抓包解码）及 `logcat` 交叉验证。
 
-### 3.1 强杀 / 重装 iOS App 后无法重连（「已连蓝牙 · 等待键鼠服务」）
+### 3.1 自动重连版本分层实测与 Android <16 强杀/重装无法重连根因
 
-- **现象**：首次双端配对完全正常；但一旦在 iPhone 上滑强杀 App 或通过 Xcode 重新编译覆盖安装，重启 App 后 Android 平板系统蓝牙显示「已连接」，iOS App 却停在「已连蓝牙 · 等待键鼠服务」，即使在 Android 系统蓝牙点断开再重连，依然收不到任何 HID 订阅。
-- **抓包实证根因（ColorOS 14 / Qualcomm `libbluetooth_qti.so`）**：
+- **实测版本分层结论（2026-12）**：
+  - **Android 16 及以上版本**：**可以自动重连**（断线或重新打开 iOS App 后可自行恢复键鼠控制，无需手工取消配对）。
+  - **Android 16 以下版本**（如实测 OPPO Pad `OPD2101` · ColorOS 14 / Android 14）：**无法自动重连**——首次双端配对完全正常，但一旦在 iPhone 上滑强杀 App 或覆盖重装，重启 App 后 Android 系统蓝牙显示「已连接」，iOS App 却停在「已连蓝牙 · 等待键鼠服务」，即使在 Android 系统蓝牙点断开再重连，依然收不到任何 HID 订阅。
+- **抓包实证根因（Android 14 / ColorOS 14 / Qualcomm `libbluetooth_qti.so`）**：
   1. **磁盘强缓存且重连发 0 个 ATT 包**：Android `bta_hh_le` 启用了磁盘 GATT 缓存（`persist.sys.bluetooth.gatt.cache.support=true`）。重连时（哪怕手动断开再连），`bta_hh_le` 在 ~6ms 内从缓存直接恢复全部 12 个服务与 Report Map（`bta_hh_le_open_cmpl: p_cb->disc_active: 0`）并挂载 UHID，全程发出 **0 个 ATT Read / Write 包**——它默认对端已绑定外设持久保存了 CCCD 订阅状态（BLE Spec Vol 3 Part G §3.3.3.3）。
   2. **iOS 侧 CoreBluetooth 无法持久化 HID CCCD**：iOS 每次冷启动重建 `CBPeripheralManager` 后，之前内存中的 `subscribedCentrals` 清零（且 CoreBluetooth 状态恢复 `CBPeripheralManagerOptionRestoreIdentifierKey` 会触发 `NSAssertionHandler` 崩溃，见第 五 节；即使用户手滑强杀或 Xcode 重装，iOS 系统也会主动丢弃状态恢复）。
   3. **ColorOS 14 从未订阅 `0x2A05` Service Changed**：在一次 100% 干净的双端重配 `btsnoop` 抓包中，实测 OPPO Pad 在 `+66.329s` 明确发现了 iPhone 的 `0x1801` → `0x2A05` → CCCD `0x0009`，但整个配对与使用期间 Android 只发了 **5 个 `ATT WRITE_REQ`**（全部写向 5 个 HID CCCD：`0x50, 0x53, 0x5d, 0x61, 0x69`），**从未向 `0x0009` 写入 `0x0002`（Indicate）**（受高通双模 CTKD `smp_over_br` 配对路径影响）。因此，即便 iOS 侧增删服务甚至重建 `0x1812`，CoreBluetooth 也只能对订阅了 `0x2A05` 的设备发 Indication，向 OPPO Pad 发出的 Service Changed 包数为 **0**。
 - **使用建议与规避方案**：
-  - **日常使用**：开源版采用纯前台模式（不声明 `UIBackgroundModes`），切到后台后不会继续发送输入；日常切勿主动上滑强杀 iOS App，切回前台时可尽快恢复连接。
-  - **强杀 / Xcode 重装后**：先尝试点击主机行的「同步」按钮（对支持 `0x2A05` 的原生 Android / Pixel / 三星设备可直接触发重发现）；对于不订阅 `0x2A05` 的 ColorOS 14 / 魔改 ROM，请在 **Android 平板与 iPhone 系统蓝牙设置中同时取消配对/忽略设备**，再重新配对。
-  - **后续方向**：如需在 ColorOS 等不订阅 `0x2A05` 的 Android 设备上实现强杀后免重配自动恢复，需参照 `WindowsCompanion` 在 Android 端提供一个轻量伴侣 App，调用 `BluetoothGatt.refresh()` 或 `CompanionDeviceManager` 强制清缓存并重写 CCCD。
+  - **Android 16+**：正常开箱使用，支持自动重连。
+  - **Android <16 日常使用**：开源版采用纯前台模式（不声明 `UIBackgroundModes`），切到后台后不会继续发送输入；日常切勿主动上滑强杀 iOS App，切回前台时可尽快恢复连接。
+  - **Android <16 强杀 / 重装后**：先尝试点击主机行的「同步」按钮；若仍无响应，请在 **Android 与 iPhone 系统蓝牙设置中同时取消配对/忽略设备**，再重新配对。
+- **后续评估项：是否需要开发 Android（<16）轻量保活助手？**
+  - Android 公开 SDK 没有官方清理系统 `bta_hh_le` 磁盘缓存的接口，`BluetoothHidHost.connect()` 也需要系统级 `BLUETOOTH_PRIVILEGED` 权限；且 Android 16+ 已原生恢复自动重连。建议**暂不直接投入完整 Android 伴侣开发**，后续若有较高用户需求，先用 1 天时间在 Android 14 真机做极简 Kotlin PoC 验证非 root App 的 `connectGatt()` + 反射 `refresh()` / 反向信标能否实际驱动系统 `bta_hh_le` 重写 5 个 HID CCCD，再决定是否立项。
 
 ### 3.2 键盘快捷键触发 3,487 次 `Alt DOWN` 死循环与鼠标光标消失（已修复）
 

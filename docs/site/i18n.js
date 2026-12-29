@@ -225,5 +225,11 @@
     }
 
     bindCopyButtons();
+
+    document.querySelectorAll("summary a.win-guide-tag").forEach(function (link) {
+      link.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+      });
+    });
   });
 })();

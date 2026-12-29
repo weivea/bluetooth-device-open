@@ -90,17 +90,72 @@
             <span aria-hidden="true">↗</span>
           </a>
           <a class="btn btn-subtle" href="#windows-helper">
-            <span data-lang="zh">Windows 蓝牙助手</span>
-            <span data-lang="en">Windows BLE Helper</span>
+            <span aria-hidden="true">⊞</span>
+            <span data-lang="zh">Windows 伴侣（推荐）</span>
+            <span data-lang="en">Windows Companion (Recommended)</span>
           </a>
         </div>
 
         <div class="platform-strip" aria-label="Supported Host Systems">
           <span class="platform-chip">macOS</span>
-          <span class="platform-chip">Windows 10 / 11</span>
+          <a class="platform-chip platform-chip-win" href="#windows-helper">
+            <span aria-hidden="true">⊞</span>
+            <span data-lang="zh">Windows 10 / 11 · 推荐安装伴侣 ↓</span>
+            <span data-lang="en">Windows 10 / 11 · Companion Recommended ↓</span>
+          </a>
           <span class="platform-chip">iPadOS</span>
-          <span class="platform-chip">Android / TV</span>
+          <span class="platform-chip">
+            <span data-lang="zh">Android（16+ 支持自动重连）</span>
+            <span data-lang="en">Android (16+ Auto-Reconnect)</span>
+          </span>
           <span class="platform-chip">Linux</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prominent Windows Companion Recommendation Banner -->
+    <section class="win-promo-section" aria-label="Windows Companion Recommendation">
+      <div class="container">
+        <div class="win-promo-banner">
+          <div class="win-promo-left">
+            <div class="win-emblem" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="2" y="2" width="9" height="9" rx="1.5"/>
+                <rect x="13" y="2" width="9" height="9" rx="1.5"/>
+                <rect x="2" y="13" width="9" height="9" rx="1.5"/>
+                <rect x="13" y="13" width="9" height="9" rx="1.5"/>
+              </svg>
+            </div>
+            <div class="win-promo-copy">
+              <div class="badge-row" style="margin-bottom: 6px;">
+                <span class="badge badge-blue">
+                  <span aria-hidden="true">⊞</span>
+                  <span data-lang="zh">Windows 用户强烈推荐</span>
+                  <span data-lang="en">Recommended for Windows</span>
+                </span>
+                <span class="badge badge-green">
+                  <span data-lang="zh">开源版永久免费保活</span>
+                  <span data-lang="en">Free BLE Guard for Open Edition</span>
+                </span>
+              </div>
+              <h2>
+                <span data-lang="zh">连接 Windows 10 / 11？强烈建议安装免费「BT Devices 伴侣」</span>
+                <span data-lang="en">Pairing with Windows 10 / 11? Install the Free BT Devices Companion</span>
+              </h2>
+              <p>
+                <span data-lang="zh">纯蓝牙免装软件即可直接配对使用；但 Windows 蓝牙栈在休眠或重开 App 后容易进入幽灵断连状态，安装这款统一的免费 Windows 伴侣即可自动反向唤醒保活并一键修复 Code 10 异常。</span>
+                <span data-lang="en">Works out of the box over pure Bluetooth, yet Windows aggressively caches GATT handles after sleep or app restarts. Installing our unified free Windows Companion auto-revives phantom HID nodes &amp; fixes Code 10 stalls.</span>
+              </p>
+            </div>
+          </div>
+          <div class="win-promo-actions">
+            <a class="btn btn-primary" href="#windows-helper">
+              <span aria-hidden="true">⊞</span>
+              <span data-lang="zh">查看与下载 Windows 伴侣</span>
+              <span data-lang="en">Get Windows Companion</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -241,25 +296,44 @@
       </div>
     </section>
 
-    <!-- Optional Unified Free Windows BLE Keep-Alive Companion -->
+    <!-- Recommended Free Windows BLE Keep-Alive Companion -->
     <section class="section" id="windows-helper">
       <div class="container">
         <div class="section-header">
+          <div class="badge-row">
+            <span class="badge badge-blue">
+              <span aria-hidden="true">⊞</span>
+              <span data-lang="zh">Windows 强烈推荐 · 开源版免费</span>
+              <span data-lang="en">Recommended for Windows · Free</span>
+            </span>
+          </div>
           <h2>
-            <span data-lang="zh">可选免费工具：Windows 蓝牙防断连保活</span>
-            <span data-lang="en">Optional Free Tool: Windows BLE Reconnect Guard</span>
+            <span data-lang="zh">Windows 推荐伴侣：免费蓝牙防断连保活助手</span>
+            <span data-lang="en">Recommended for Windows: Free BLE Reconnect Companion</span>
           </h2>
           <p>
-            <span data-lang="zh">日常使用完全不需要安装电脑软件。仅当你在 Windows 10/11 上遇到休眠或重开 App 后蓝牙难以自动回连时，可免费安装我们统一的 <strong>BT Devices 伴侣</strong>（纯蓝牙保活功能对开源版永久免费）。</span>
-            <span data-lang="en">Not required for normal use. If Windows 10/11 struggles to auto-reconnect after sleep or relaunching the app, install our unified free <strong>BT Devices Companion</strong> — Windows BLE keep-alive is completely free for BT Devices Open Edition.</span>
+            <span data-lang="zh">macOS、iPadOS、Linux 与 Android 16+ 均可免装软件顺畅使用；若连接 <strong>Windows 10 / 11</strong>，强烈推荐在电脑上免费安装我们统一的 <strong>BT Devices 伴侣</strong>（纯蓝牙保活功能对开源版永久免费，零账号、零云端）。</span>
+            <span data-lang="en">macOS, iPadOS, Linux, and Android 16+ work seamlessly with zero host software. On <strong>Windows 10 / 11</strong>, we strongly recommend installing our unified free <strong>BT Devices Companion</strong> — BLE keep-alive is completely free for Open Edition.</span>
           </p>
         </div>
 
-        <article class="card">
+        <article class="card card-win-featured" id="win-companion-card">
           <div class="card-head">
-            <img class="app-icon-ios" src="./assets/app-icon-open.png" alt="BT Devices Windows Keep-Alive" width="52" height="52">
+            <div class="win-emblem" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="2" y="2" width="9" height="9" rx="1.5"/>
+                <rect x="13" y="2" width="9" height="9" rx="1.5"/>
+                <rect x="2" y="13" width="9" height="9" rx="1.5"/>
+                <rect x="13" y="13" width="9" height="9" rx="1.5"/>
+              </svg>
+            </div>
             <div class="card-head-titles">
               <div class="badge-row" style="margin-bottom: 6px;">
+                <span class="badge badge-pro">
+                  <span aria-hidden="true">⊞</span>
+                  <span data-lang="zh">Windows 强烈推荐</span>
+                  <span data-lang="en">Recommended for Windows</span>
+                </span>
                 <span class="badge badge-blue">Windows 10 (2004+) / Windows 11</span>
                 <span class="badge badge-green">
                   <span data-lang="zh">开源版免费保活 · 零运行库</span>
@@ -274,18 +348,32 @@
           </div>
 
           <p>
-            <span data-lang="zh">与 BT 外设 Pro 共用同一款免费 Windows 桌面伴侣：自动识别 Windows 幽灵蓝牙 HID 节点并通过反向 BLE 信标一键拉回连接，支持 Code 10 一键修复与中英双语界面。纯蓝牙保活对开源版完全免费；未来若升级手机端 BT 外设 Pro，电脑端零重装即可直接解锁全部高级增强功能。</span>
-            <span data-lang="en">One unified free Windows companion for both Open and Pro editions: automatically revives phantom Windows BLE HID nodes via reverse-BLE wake beacons, offers 1-click Code 10 node repair, and supports bilingual ZH/EN UI. Free for Open Edition BLE keep-alive — and requires zero reinstall if you later upgrade to BT Devices Pro.</span>
+            <span data-lang="zh">与 BT 外设 Pro 共用同一款免费 Windows 桌面伴侣，一次安装即可稳固 Windows 蓝牙外设体验：</span>
+            <span data-lang="en">One unified free Windows companion for both Open and Pro editions:</span>
           </p>
+          <ul class="feature-bullets">
+            <li>
+              <span data-lang="zh"><strong>休眠 / 重启自动唤醒</strong>：自动检测 Windows 幽灵蓝牙 HID 节点，通过反向 BLE 信标拉回连接，告别反复手动删配对；</span>
+              <span data-lang="en"><strong>Auto-Revive After Sleep / Relaunch</strong>: Detects phantom Windows BLE HID nodes and revives them via reverse-BLE wake beacons;</span>
+            </li>
+            <li>
+              <span data-lang="zh"><strong>Code 10 一键修复 &amp; 双语界面</strong>：托盘菜单内置单节点 HID 驱动重启，原生支持简体中文与 English 即时切换，零 .NET 运行库依赖；</span>
+              <span data-lang="en"><strong>1-Click Code 10 Repair &amp; Bilingual UI</strong>: Tray menu single-node HID driver restart, live ZH/EN switching, self-contained zero-runtime build;</span>
+            </li>
+            <li>
+              <span data-lang="zh"><strong>开源版永久免费 · 升级零重装</strong>：纯蓝牙保活对开源版完全免费；未来若升级手机端 BT 外设 Pro，电脑端无需重装直接解锁全部 Pro 高级功能。</span>
+              <span data-lang="en"><strong>Free Forever for Open Edition</strong>: BLE keep-alive has zero paywall, and requires zero reinstall if you later upgrade your iPhone/iPad to BT Devices Pro.</span>
+            </li>
+          </ul>
 
-          <div class="download-actions" style="margin-top: 14px;">
-            <a class="btn btn-primary" href="https://weivea.github.io/bt-devices-pro/#downloads" target="_blank" rel="noopener noreferrer">
-              <span data-lang="zh">前往下载免费 Windows 伴侣</span>
-              <span data-lang="en">Download Free Windows Companion</span>
+          <div class="download-actions" style="margin-top: 16px;">
+            <a class="btn btn-primary" href="https://weivea.github.io/bt-devices-pro/#win-companion" target="_blank" rel="noopener noreferrer">
+              <span data-lang="zh">⊞ 前往下载免费 Windows 伴侣</span>
+              <span data-lang="en">⊞ Download Free Windows Companion</span>
               <span aria-hidden="true">↗</span>
             </a>
             <a class="btn btn-secondary" href="https://github.com/weivea/bt-devices-pro/releases/latest" target="_blank" rel="noopener noreferrer">
-              <span data-lang="zh">GitHub Releases（含 SHA256SUMS）</span>
+              <span data-lang="zh">GitHub Releases 直达（含 SHA256SUMS）</span>
               <span data-lang="en">GitHub Releases (with SHA256SUMS)</span>
               <span aria-hidden="true">↗</span>
             </a>
@@ -302,12 +390,12 @@
             <div class="pro-monogram" aria-hidden="true">PRO</div>
             <div>
               <h3>
-                <span data-lang="zh">需要电脑端深度协作？了解 BT 外设 Pro</span>
-                <span data-lang="en">Want Encrypted Desktop Companion Features? Meet BT Devices Pro</span>
+                <span data-lang="zh">需要 PPT 激光笔、实时批注与无线耳麦？了解 BT 外设 Pro</span>
+                <span data-lang="en">Need PPT Laser, Live Annotation &amp; Wireless Headset? Meet BT Devices Pro</span>
               </h3>
               <p>
-                <span data-lang="zh">如果你需要局域网 / USB 120Hz 平滑触控、中文语音与输入法直输、灵感白板与实时屏幕批注、全双工无线耳麦与灵动岛，可以进一步了解 BT 外设 Pro（本开源版始终保持独立、免费且零伴侣依赖）。</span>
-                <span data-lang="en">Add encrypted USB/LAN 120Hz trackpad, native IME &amp; voice dictation, live desktop annotation, and full-duplex wireless headset bridging with BT Devices Pro — while BT Devices stays free and open source.</span>
+                <span data-lang="zh">如果你需要 <strong>PPT 演讲套件与 120Hz 体感激光笔/聚光灯、10× 实时桌面屏幕批注、灵感白板与单窗口抓屏、全双工无线耳麦（配灵动岛）、120Hz 触控与全语种语音直输、双向剪贴板/OCR/拖拽快传及 AI Agent 定制主题面板</strong>，可进一步了解 BT 外设 Pro（本开源版始终保持独立、免费且零伴侣依赖）。</span>
+                <span data-lang="en">Unlock <strong>PPT presenter &amp; 120Hz gyro laser/spotlight, 10× live screen annotation, Whiteboard &amp; window capture, full-duplex wireless headset + Dynamic Island, 120Hz trackpad &amp; multilingual voice IME, OCR/file drop, and AI custom themed panels</strong> with BT Devices Pro — while BT Devices stays free and open source.</span>
               </p>
             </div>
           </div>

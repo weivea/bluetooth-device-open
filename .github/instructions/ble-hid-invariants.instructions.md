@@ -55,8 +55,9 @@ Every constraint below was discovered through real-device testing and packet-lev
   - Wrong: Sending `Alt+Tab` (invokes `showRecentApps(true)`, closes immediately on `Alt` release; holding `Alt` freezes cursor while ColorOS Recents ignores `Tab` card cycling) or Consumer `0x01A2` (ColorOS 14 `Generic.kl` remaps `0x0c01A2` to `KEYCODE_ALL_APPS`).
 - **Host name inference precedence (`HostDeviceType.infer(fromName:)`)**:
   - Always evaluate `.iPadOS` and `.windows` (including `ThinkPad`/`IdeaPad`) and `.androidTV` BEFORE matching generic `pad`/`tab` Android tablet tokens (`oppo`, `oneplus`, `xiaomi`, `redmi`, `vivo`, `iqoo`, `honor`, `huawei`, `realme`, `matepad`, `tablet`, `平板`, standalone `pad`/`tab`).
-- **Known OS limitation (do not waste cycles trying to force `0x2A05` on ColorOS 14)**:
-  - Packet-level `btsnoop` proved ColorOS 14 (`libbluetooth_qti.so`) discovers iPhone's `0x2A05` CCCD (`0x0009`) during clean pairing yet never writes `0x0002`, and on reconnect loads the GATT DB from disk cache with 0 ATT writes. After force-kill/Xcode reinstall, recovery requires forgetting the bond on both devices unless an Android companion app refreshes GATT cache.
+- **Known OS reconnect boundary (verified 2026-12)**:
+  - **Android 16+**: Confirmed auto-reconnect works natively.
+  - **Below Android 16 (e.g., ColorOS 14 / Android 14)**: Cannot auto-reconnect after force-kill/reinstall; packet-level `btsnoop` proved ColorOS 14 (`libbluetooth_qti.so`) discovers iPhone's `0x2A05` CCCD (`0x0009`) during clean pairing yet never writes `0x0002`, and on reconnect loads the GATT DB from disk cache with 0 ATT writes. Recovery requires forgetting the bond on both devices (do not waste cycles trying to force `0x2A05` from iOS; any future Android <16 keep-alive helper requires an unrooted Kotlin PoC first to verify if app-space `connectGatt()`/`refresh()` can force `bta_hh_le` to rewrite HID CCCDs).
 
 ## 6. Shortcut Pacing & Debugging Tips
 
