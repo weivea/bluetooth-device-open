@@ -8,7 +8,7 @@
    */
   var SITE_CONFIG = {
     appStoreUrl: "",          // e.g. "https://apps.apple.com/app/id..."
-    siblingSiteUrl: "",       // Pro site URL once deployed, e.g. "https://btdevices.example.com/"
+    siblingSiteUrl: "https://weivea.github.io/bt-devices-pro/",
     winHelperMirrorUrl: "",   // Optional China mirror URL for Windows BT 外设助手
     supportEmail: ""          // Optional public support email, e.g. "support@example.com"
   };
