@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>技术支持 · BT 外设</title>
+  <meta name="description" content="BT 外设（开源纯蓝牙版）使用引导与常见问题排查：纯蓝牙首次配对、同账号 Mac 直连、Windows 双端删配对与 BT 外设助手、iPadOS 与 Android 平板适配。">
+  <link rel="icon" type="image/png" href="./assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./i18n.js"></script>
+</head>
+<body
+  data-title-zh="技术支持 · BT 外设"
+  data-title-en="Support · BT Devices"
+  data-desc-zh="BT 外设纯蓝牙配对引导、Windows 双端重配与 BT 外设助手排错、iPadOS / Android 提示与反馈入口。"
+  data-desc-en="Standalone BLE HID pairing guide, Windows dual-side unpair & BLE Helper troubleshooting, iPadOS/Android tips, and GitHub support."
+>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img class="app-icon-ios app-icon-ios-sm" src="./assets/app-icon-open.png" alt="" width="32" height="32">
+        <span data-lang="zh">BT 外设</span>
+        <span data-lang="en">BT Devices</span>
+        <span class="brand-tag">Open Source</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="./index.html">
+          <span data-lang="zh">首页与下载</span>
+          <span data-lang="en">Home &amp; Downloads</span>
+        </a>
+        <a href="./privacy.html">
+          <span data-lang="zh">隐私政策</span>
+          <span data-lang="en">Privacy</span>
+        </a>
+        <a href="./support.html" aria-current="page">
+          <span data-lang="zh">技术支持</span>
+          <span data-lang="en">Support</span>
+        </a>
+      </nav>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" data-set-lang="zh" aria-pressed="true">中文</button>
+          <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="icon-btn" data-theme-toggle>◐ 跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero hero-compact">
+      <h1>
+        <span data-lang="zh">技术支持与排查指南</span>
+        <span data-lang="en">Support &amp; Troubleshooting</span>
+      </h1>
+      <p class="hero-subtitle">
+        <span data-lang="zh">两步完成纯蓝牙配对，并快速解决 Windows、Mac、iPadOS 与 Android 常见连接问题。</span>
+        <span data-lang="en">Pair over pure Bluetooth in seconds, and quickly resolve common Windows, macOS, iPadOS, and Android quirks.</span>
+      </p>
+      <div class="anchor-pills">
+        <a href="#pairing"><span data-lang="zh">首次配对</span><span data-lang="en">First-Time Pairing</span></a>
+        <a href="#faq"><span data-lang="zh">常见问题</span><span data-lang="en">FAQ</span></a>
+        <a href="#contact"><span data-lang="zh">提交反馈</span><span data-lang="en">Report an Issue</span></a>
+      </div>
+    </section>
+
+    <section class="section" id="pairing">
+      <div class="section-header">
+        <h2>
+          <span data-lang="zh">纯蓝牙 3 步快速配对</span>
+          <span data-lang="en">3-Step Pure Bluetooth Pairing</span>
+        </h2>
+      </div>
+      <article class="card">
+        <ol class="prose" style="margin: 0;">
+          <li>
+            <span data-lang="zh">在 iPhone / iPad 打开 <strong>BT 外设</strong> 并允许蓝牙权限，应用即自动广播标准蓝牙键鼠信号。</span>
+            <span data-lang="en">Open <strong>BT Devices</strong> on your iPhone/iPad and allow Bluetooth. It immediately starts advertising as a standard BLE HID peripheral.</span>
+          </li>
+          <li>
+            <span data-lang="zh">在目标主机（Mac / Windows / iPad / Android / Linux）打开系统「蓝牙设置」，搜索并配对你的 iPhone / iPad。</span>
+            <span data-lang="en">Open System Bluetooth Settings on your Mac, Windows PC, iPad, Android, or Linux host and pair with your iPhone/iPad.</span>
+          </li>
+          <li>
+            <span data-lang="zh"><strong>同一 Apple ID 的 Mac 搜不到？</strong>macOS 系统蓝牙列表有时会隐藏同账号下的自有 iPhone——点击 App 左上角连接胶囊 →「添加新设备」→「扫描连接」即可从手机主动连上 Mac。</span>
+            <span data-lang="en"><strong>Mac with the same Apple ID not showing your iPhone?</strong> Tap the top-left connection pill → <em>Add New Device</em> → <em>Scan &amp; Connect</em> inside the app to initiate pairing from your iPhone.</span>
+          </li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="section-header">
+        <h2>
+          <span data-lang="zh">常见问题</span>
+          <span data-lang="en">Frequently Asked Questions</span>
+        </h2>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>
+            <span data-lang="zh">Windows 显示「已配对 / 已连接」，但键鼠无响应怎么办？</span>
+            <span data-lang="en">Windows shows "Connected", but mouse &amp; keyboard don't respond</span>
+          </summary>
+          <div class="faq-body">
+            <p class="faq-summary-line">
+              <span data-lang="zh">结论：只需在 Windows 与 iPhone 两侧同时删除配对记录再重配即可恢复。</span>
+              <span data-lang="en">Fix: Unpair on both Windows and iPhone, then pair again.</span>
+            </p>
+            <ol>
+              <li>
+                <span data-lang="zh">在 <strong>Windows 设置 → 蓝牙和其他设备</strong> 中删除你的 iPhone / iPad；</span>
+                <span data-lang="en">Remove your iPhone/iPad in <strong>Windows Settings → Bluetooth &amp; devices</strong>;</span>
+              </li>
+              <li>
+                <span data-lang="zh">同时在 <strong>iPhone 设置 → 蓝牙</strong> 中找到该电脑，点 <code>i</code> → <strong>忽略此设备</strong>（切勿只删 Windows 单边）；</span>
+                <span data-lang="en">Also open <strong>iPhone Settings → Bluetooth</strong>, tap <code>i</code> next to the PC, and choose <strong>Forget This Device</strong>;</span>
+              </li>
+              <li>
+                <span data-lang="zh">回到 BT 外设确认广播已开启，从 Windows 端重新配对即可。</span>
+                <span data-lang="en">Return to BT Devices and re-pair from Windows.</span>
+              </li>
+            </ol>
+            <p class="tech-footnote">
+              <span data-lang="zh">进阶方案：可按需安装开源 <a href="./index.html#windows-helper">Windows「BT 外设助手」</a>，通过反向蓝牙唤醒信标自动恢复休眠或重装后的异常 HID 节点（常见系统日志码：<code>BTHUSB Event ID 16</code> / <code>CM_PROB_PHANTOM</code> / <code>Code 10</code>）。</span>
+              <span data-lang="en">Tip: Install the optional open-source <a href="./index.html#windows-helper">Windows BLE Helper</a> to revive stale HID nodes automatically (technical symptoms: <code>BTHUSB Event ID 16</code>, <code>CM_PROB_PHANTOM</code>, <code>Code 10</code>).</span>
+            </p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>
+            <span data-lang="zh">连接 iPadOS 时指针或快捷键没有生效怎么办？</span>
+            <span data-lang="en">Pointer or shortcuts aren't working on iPadOS</span>
+          </summary>
+          <div class="faq-body">
+            <p class="faq-summary-line">
+              <span data-lang="zh">结论：确保当前 HID Profile 保持默认的「全平台键鼠与媒体（universalComposite）」。</span>
+              <span data-lang="en">Fix: Keep the default <code>universalComposite</code> HID profile for iPadOS.</span>
+            </p>
+            <ol>
+              <li>
+                <span data-lang="zh">在 App「设置」中确认 HID 模式为默认的 <code>全平台键鼠与媒体</code>（桌面绝对指针模式会触发 iPadOS 拒绝加载整个复合设备）；</span>
+                <span data-lang="en">Verify HID Profile is set to the default <code>universalComposite</code> (desktop absolute-pointer descriptors are rejected by iPadOS);</span>
+              </li>
+              <li>
+                <span data-lang="zh">在目标主机设置中将系统类型设为 <code>iPadOS</code>，即可完整使用 <code>⌘+Tab</code>、<code>⌘+Space</code> 等系统快捷键；</span>
+                <span data-lang="en">Select <code>iPadOS</code> as the host OS type to enable <code>⌘+Tab</code> and <code>⌘+Space</code> shortcuts;</span>
+              </li>
+              <li>
+                <span data-lang="zh">如曾切换过 Profile，建议双端取消配对后重连一次以刷新特征表。</span>
+                <span data-lang="en">If you changed profiles previously, unpair on both sides once to refresh GATT cache.</span>
+              </li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>
+            <span data-lang="zh">Android 平板（如 ColorOS）重启 App 后连接无响应？</span>
+            <span data-lang="en">Android tablet (e.g., ColorOS) stops responding after relaunching the app</span>
+          </summary>
+          <div class="faq-body">
+            <p class="faq-summary-line">
+              <span data-lang="zh">结论：部分定制 Android ROM 强缓存蓝牙特征且不响应服务变更，双端删配对重配即可。</span>
+              <span data-lang="en">Fix: Some Android ROMs aggressively cache GATT handles; unpair on both sides and pair again.</span>
+            </p>
+            <ol>
+              <li>
+                <span data-lang="zh">在 Android 蓝牙设置中取消配对，并在 iPhone 蓝牙设置中忽略该平板；</span>
+                <span data-lang="en">Unpair on Android and tap Forget This Device on iPhone;</span>
+              </li>
+              <li>
+                <span data-lang="zh">重新在 BT 外设内配对，并将主机类型设为 <code>Android 平板</code> 或 <code>Android 电视</code>；</span>
+                <span data-lang="en">Re-pair and choose <code>Android Tablet</code> or <code>Android TV</code> as the host OS type;</span>
+              </li>
+              <li>
+                <span data-lang="zh">使用期间避免频繁切换 HID Profile。</span>
+                <span data-lang="en">Avoid switching HID profiles unnecessarily between sessions.</span>
+              </li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>
+            <span data-lang="zh">Windows 玩游戏时手柄按键或摇杆轴位错乱怎么办？</span>
+            <span data-lang="en">Gamepad axes or buttons are misaligned on Windows</span>
+          </summary>
+          <div class="faq-body">
+            <p class="faq-summary-line">
+              <span data-lang="zh">结论：Windows 游戏手柄推荐在设置中切换为「纯游戏手柄（gamepadOnly）」Profile。</span>
+              <span data-lang="en">Fix: Switch HID Profile to <code>gamepadOnly</code> for Windows gaming &amp; emulators.</span>
+            </p>
+            <ol>
+              <li>
+                <span data-lang="zh">在 App「设置」中将 HID Profile 切换为 <code>纯游戏手柄</code>（针对 Windows DirectInput / SDL3 做了独立单轴优化）；</span>
+                <span data-lang="en">Switch to the <code>gamepadOnly</code> profile (optimized for Windows DirectInput / SDL3 single-axis parsing);</span>
+              </li>
+              <li>
+                <span data-lang="zh">若游玩 macOS / Linux，可选择 <code>Xbox Series X 原生</code>；</span>
+                <span data-lang="en">For macOS / Linux, you may also try <code>xboxSeriesXNative</code>;</span>
+              </li>
+              <li>
+                <span data-lang="zh">切换 Profile 后在主机侧重新连接一次生效。</span>
+                <span data-lang="en">Reconnect on the host after changing profiles.</span>
+              </li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="section-header">
+        <h2>
+          <span data-lang="zh">提交问题与社区反馈</span>
+          <span data-lang="en">Report an Issue</span>
+        </h2>
+        <p>
+          <span data-lang="zh">反馈时请附上 iOS 版本、目标主机系统版本，以及 App 内「设置 → 通用与诊断」中复制的诊断摘要。</span>
+          <span data-lang="en">Please include your iOS version, host OS version, and the diagnostic summary from <em>Settings → General &amp; Diagnostics</em>.</span>
+        </p>
+      </div>
+      <article class="card">
+        <div class="hero-actions" style="justify-content: flex-start;">
+          <a class="btn btn-primary" href="https://github.com/weivea/bluetooth-device-open/issues/new/choose" target="_blank" rel="noopener noreferrer">
+            <span data-lang="zh">提交 GitHub Issue</span>
+            <span data-lang="en">Open GitHub Issue</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a class="btn btn-secondary" data-config-link="supportEmail" href="#" hidden>
+            <span data-lang="zh">发送支持邮件：</span>
+            <span data-lang="en">Email Support: </span>
+            <span data-config-text="supportEmail"></span>
+          </a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span data-lang="zh">© 2026 BT 外设 · GNU GPL-3.0 开源 · 纯本地蓝牙，尊重隐私。</span>
+        <span data-lang="en">© 2026 BT Devices · GNU GPL-3.0 · Local-first. Private by design.</span>
+      </div>
+      <div class="footer-links">
+        <a href="./index.html"><span data-lang="zh">首页与下载</span><span data-lang="en">Home</span></a>
+        <a href="./privacy.html"><span data-lang="zh">隐私政策</span><span data-lang="en">Privacy</span></a>
+        <a href="https://github.com/weivea/bluetooth-device-open" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

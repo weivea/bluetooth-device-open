@@ -50,7 +50,8 @@ bluetooth-device-open/
 ├── App/                                # iOS 17+ SwiftUI 应用（BT 外设 · 纯前台模式）
 ├── WindowsCompanion/                   # Windows 10/11 .NET 8 蓝牙重连守护程序（含 xUnit 测试）
 ├── docs/
-│   └── platform-compatibility.md       # Windows / Android / iPadOS / macOS / CoreBluetooth 实测兼容手册
+│   ├── platform-compatibility.md       # Windows / Android / iPadOS / macOS / CoreBluetooth 实测兼容手册
+│   └── site/                           # 开源版独立中英双语 + 深浅色静态官网（含隐私政策、技术支持与 Windows 助手下载，可直接开 GitHub Pages）
 ├── PRIVACY.md                          # 隐私政策（供 App Store 上架使用）
 └── LICENSE                             # GNU General Public License v3.0
 ```

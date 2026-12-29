@@ -31,6 +31,7 @@ It runs strictly in **foreground mode** (no `UIBackgroundModes`, Bluetooth permi
   - `Sources/Views/`: `DevicesView` (3-layer pure-BLE hub), `HostDetailView`, `AddDeviceWizardSheet` (2-path guided pairing wizard), `PanelsHubView` (two-level panel groups, pinning & cross-OS custom panels), `SettingsView` (1-screen Quick Feel Hero + 3 engine subpages + `GeneralAndDiagnosticsView` + `DiagnosticLogsView`), `AppUpdateViews`, `ConnectionBanner`, `ProUpgradeShowcaseSheet` (6-slide infinite-looping Pro showcase), `WindowsKeepAliveGuideSheet`.
 - `WindowsCompanion/`: Windows 10 2004+ `.NET 8` tray helper (`BTDevicesCompanion.Core`, WinForms `BTDevicesCompanion`, xUnit `BTDevicesCompanion.Tests`) for `cfgmgr32` phantom-HID detection, isolated `--revive-id` WinRT GATT uncached revival, and Reverse-BLE wakeup beacon (`7E57C0DE-...0099`).
 - `docs/platform-compatibility.md`: Packet-level verified Windows, Android (ColorOS 14), iPadOS, macOS, and CoreBluetooth issues & workarounds.
+- `docs/site/`: Standalone zero-dependency bilingual (ZH/EN) & Light/Dark static website (`index.html`, `privacy.html`, `support.html`, `styles.css`, `i18n.js` with `SITE_CONFIG`, `assets/`, `README.md`) for Open Edition GitHub Pages / App Store Connect URLs (strictly pure-BLE permissions, zero Pro binary assets).
 - `.github/instructions/ble-hid-invariants.instructions.md`: Mandatory BLE HOGP invariants.
 
 ## Build, Test & Verify Commands

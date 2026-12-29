@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私政策 · BT 外设</title>
+  <meta name="description" content="BT 外设（开源纯蓝牙版）隐私政策：仅申请前台蓝牙权限，零后台模式，零数据收集，零第三方追踪。">
+  <link rel="icon" type="image/png" href="./assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./i18n.js"></script>
+</head>
+<body
+  data-title-zh="隐私政策 · BT 外设"
+  data-title-en="Privacy Policy · BT Devices"
+  data-desc-zh="BT 外设（开源纯蓝牙版）隐私政策：仅使用前台蓝牙权限，零后台模式，零个人数据收集。"
+  data-desc-en="Privacy Policy for BT Devices (Open-Source Edition): foreground Bluetooth permission only, zero background modes, zero data collection."
+>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img class="app-icon-ios app-icon-ios-sm" src="./assets/app-icon-open.png" alt="" width="32" height="32">
+        <span data-lang="zh">BT 外设</span>
+        <span data-lang="en">BT Devices</span>
+        <span class="brand-tag">Open Source</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="./index.html">
+          <span data-lang="zh">首页与下载</span>
+          <span data-lang="en">Home &amp; Downloads</span>
+        </a>
+        <a href="./privacy.html" aria-current="page">
+          <span data-lang="zh">隐私政策</span>
+          <span data-lang="en">Privacy</span>
+        </a>
+        <a href="./support.html">
+          <span data-lang="zh">技术支持</span>
+          <span data-lang="en">Support</span>
+        </a>
+      </nav>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" data-set-lang="zh" aria-pressed="true">中文</button>
+          <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="icon-btn" data-theme-toggle>◐ 跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero hero-compact">
+      <div class="badge-row">
+        <span class="badge badge-green">
+          <span data-lang="zh">App Privacy：不收集任何数据</span>
+          <span data-lang="en">App Privacy: Data Not Collected</span>
+        </span>
+        <span class="badge badge-blue">
+          <span data-lang="zh">仅前台蓝牙权限 · 零后台</span>
+          <span data-lang="en">Foreground Bluetooth Only</span>
+        </span>
+        <span class="badge badge-blue">
+          <span data-lang="zh">更新于 2026 年 12 月</span>
+          <span data-lang="en">Updated Dec 2026</span>
+        </span>
+      </div>
+      <h1>
+        <span data-lang="zh">隐私政策</span>
+        <span data-lang="en">Privacy Policy</span>
+      </h1>
+      <p class="hero-subtitle">
+        <span data-lang="zh">适用于 <strong>BT 外设</strong>（iOS / iPadOS，Bundle ID: <code>io.github.weivea.bluetooth-devices-open</code>）与开源配套工具 Windows「BT 外设助手」。</span>
+        <span data-lang="en">Applies to <strong>BT Devices</strong> for iOS / iPadOS (Bundle ID: <code>io.github.weivea.bluetooth-devices-open</code>) and the open-source Windows BLE Reconnect Helper.</span>
+      </p>
+    </section>
+
+    <div class="callout callout-success">
+      <div class="callout-title">
+        <span data-lang="zh">极简权限承诺：仅蓝牙一项权限 · 零后台 · 零数据收集</span>
+        <span data-lang="en">Minimal-Permission Promise: Bluetooth Only · No Background Modes · Zero Data Collection</span>
+      </div>
+      <p>
+        <span data-lang="zh">BT 外设是一款纯本地、GPL-3.0 开源的低功耗蓝牙（BLE HID）无线外设应用。不请求相机、麦克风、相册、定位或局域网权限，不声明任何后台运行模式，不包含任何广告、分析统计或第三方追踪 SDK。</span>
+        <span data-lang="en">BT Devices is a local-only, GPL-3.0 open-source BLE HID peripheral app. It never requests camera, microphone, photos, location, or local network permissions, declares no background modes, and embeds zero analytics, advertising, or tracking SDKs.</span>
+      </p>
+    </div>
+
+    <article class="prose">
+      <h2>
+        <span data-lang="zh">1. 零数据收集与零追踪</span>
+        <span data-lang="en">1. No Data Collection or Tracking</span>
+      </h2>
+      <ul>
+        <li>
+          <span data-lang="zh"><strong>不收集任何个人数据</strong>：按键输入、光标移动、设备名称、主机列表与使用习惯均只在你本机与蓝牙配对主机之间传输，绝不上传至开发者或任何第三方服务器。</span>
+          <span data-lang="en"><strong>Zero Personal Data Collected</strong>: Keystrokes, pointer events, device names, paired host records, and preferences stay strictly between your device and your paired Bluetooth host.</span>
+        </li>
+        <li>
+          <span data-lang="zh"><strong>零第三方依赖</strong>：全部源码公开于 GitHub，仅依赖 Apple 原生系统框架，<code>NSPrivacyTracking</code> 声明为 <code>false</code>。</span>
+          <span data-lang="en"><strong>Zero Third-Party SDKs</strong>: Source code is publicly auditable on GitHub, built exclusively on Apple system frameworks with <code>NSPrivacyTracking</code> set to <code>false</code>.</span>
+        </li>
+        <li>
+          <span data-lang="zh"><strong>只读 App Store 版本更新检测</strong>：为提醒用户获取新版本，应用会向 Apple 官方 App Store Lookup 接口（<code>https://itunes.apple.com/lookup</code>）发送只读查询（每 24 小时最多自动检查一次，或在设置页手动点击「检查更新」时触发），请求仅包含应用 Bundle ID 与商店地区代码，绝不上传任何设备标识或个人数据。</span>
+          <span data-lang="en"><strong>Read-Only App Store Update Check</strong>: To inform you of new releases, the app sends a read-only query to Apple's official App Store Lookup endpoint (<code>https://itunes.apple.com/lookup</code>) at most once every 24 hours automatically or when you manually tap Check for Updates. Only the app Bundle ID and storefront country code are queried — never any device identifier or personal data.</span>
+        </li>
+      </ul>
+
+      <h2>
+        <span data-lang="zh">2. 系统权限与本地行为透明表</span>
+        <span data-lang="en">2. Permissions &amp; On-Device Behavior</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><span data-lang="zh">项目</span><span data-lang="en">Item</span></th>
+              <th><span data-lang="zh">说明与保护措施</span><span data-lang="en">Purpose &amp; Safeguards</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong><span data-lang="zh">蓝牙（唯一权限）</span><span data-lang="en">Bluetooth (Sole Permission)</span></strong><br>
+                <code>NSBluetoothAlwaysUsageDescription</code>
+              </td>
+              <td>
+                <span data-lang="zh">仅在你主动打开应用处于前台时，作为标准 BLE HID 外设向已配对主机发送键盘、鼠标、媒体与游戏手柄指令；绝不用于定位或后台信标追踪。</span>
+                <span data-lang="en">Used exclusively while the app is open in the foreground to operate as a standard BLE HID keyboard, trackpad, media remote, and gamepad. Never used for location or background tracking.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong><span data-lang="zh">按需剪贴板发送</span><span data-lang="en">On-Demand Clipboard</span></strong>
+              </td>
+              <td>
+                <span data-lang="zh">仅在你主动点击键盘工具栏「剪贴板」按钮时读取一次当前剪贴板英文/ASCII 文本并通过蓝牙键入目标主机，绝不后台静默监听剪贴板。</span>
+                <span data-lang="en">Reads clipboard text only when you explicitly tap the Clipboard button on the keyboard toolbar to type ASCII characters over BLE HID. Never monitored passively.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong><span data-lang="zh">本机偏好存储</span><span data-lang="en">Local Storage</span></strong><br>
+                <code>UserDefaults</code>
+              </td>
+              <td>
+                <span data-lang="zh">自定义面板、蓝牙显示名、主机别名、界面语言与灵敏度等设置仅保存在本机 <code>UserDefaults</code>，卸载应用即全部清除。</span>
+                <span data-lang="en">Custom panels, Bluetooth name, host aliases, language preference, and sensitivity settings are saved solely on-device in <code>UserDefaults</code> and removed upon uninstall.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong><span data-lang="zh">Apple Required-Reason API 清单</span><span data-lang="en">Apple Privacy Manifest</span></strong><br>
+                <code>PrivacyInfo.xcprivacy</code>
+              </td>
+              <td>
+                <span data-lang="zh">如实声明仅限本地使用的两项系统 API：<code>UserDefaults</code>（<code>CA92.1</code>，本应用偏好存储）与 <code>SystemBootTime</code>（<code>35F9.1</code>，体感空鼠传感器帧间隔计时），绝不用于设备指纹识别。</span>
+                <span data-lang="en">Declares local-only use of <code>UserDefaults</code> (<code>CA92.1</code>) and <code>SystemBootTime</code> (<code>35F9.1</code> for Air Mouse sensor interval timing). Never used for fingerprinting.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong><span data-lang="zh">Windows「BT 外设助手」</span><span data-lang="en">Windows BLE Helper</span></strong>
+              </td>
+              <td>
+                <span data-lang="zh">纯本地开源托盘程序，仅通过 Windows 本地蓝牙 API 检测并唤醒你本机已配对的 iPhone HID 节点，无任何遥测或联网上报。</span>
+                <span data-lang="en">Open-source local tray utility that uses Windows Bluetooth APIs solely to revive your paired iPhone HID node. Zero telemetry or network uploads.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>
+        <span data-lang="zh">3. 儿童隐私与联系方式</span>
+        <span data-lang="en">3. Children's Privacy &amp; Contact</span>
+      </h2>
+      <p>
+        <span data-lang="zh">本应用不收集任何年龄段用户（含 13 岁以下儿童）的任何信息。如有隐私或合规疑问，欢迎随时联系我们：</span>
+        <span data-lang="en">We collect no information from users of any age, including children under 13. For any privacy questions, please contact us:</span>
+      </p>
+      <ul>
+        <li>
+          <span data-lang="zh">GitHub 开源仓库 Issue：</span>
+          <span data-lang="en">GitHub Issues: </span>
+          <a href="https://github.com/weivea/bluetooth-device-open/issues" target="_blank" rel="noopener noreferrer">github.com/weivea/bluetooth-device-open/issues</a>
+        </li>
+        <li data-config-link="supportEmail" hidden>
+          <span data-lang="zh">电子邮箱：</span>
+          <span data-lang="en">Email: </span>
+          <a data-config-link="supportEmail" href="#"><span data-config-text="supportEmail"></span></a>
+        </li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span data-lang="zh">© 2026 BT 外设 · GNU GPL-3.0 开源 · 纯本地蓝牙，尊重隐私。</span>
+        <span data-lang="en">© 2026 BT Devices · GNU GPL-3.0 · Local-first. Private by design.</span>
+      </div>
+      <div class="footer-links">
+        <a href="./index.html"><span data-lang="zh">首页与下载</span><span data-lang="en">Home</span></a>
+        <a href="./support.html"><span data-lang="zh">技术支持</span><span data-lang="en">Support</span></a>
+        <a href="https://github.com/weivea/bluetooth-device-open" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
