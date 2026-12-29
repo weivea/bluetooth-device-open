@@ -1,6 +1,66 @@
 import BLEHIDOpenCore
 import SwiftUI
 
+/// Compact circular top-bar update badge button rendered right beside the Settings gear icon on
+/// modular control panels whenever an unignored newer App Store version is available.
+struct TopBarAppUpdateBadgeButton: View {
+    let appDisplayName: String
+
+    @EnvironmentObject private var updateManager: AppUpdateManager
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showDetailSheet = false
+
+    private var isDark: Bool {
+        colorScheme == .dark
+    }
+
+    var body: some View {
+        if updateManager.hasUnignoredUpdate, let info = updateManager.availableUpdate {
+            Button {
+                HapticFeedback.selection()
+                showDetailSheet = true
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "arrow.down.app.fill")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 32, height: 32)
+                        .background(
+                            Circle()
+                                .fill(Color.accentColor.opacity(isDark ? 0.22 : 0.14))
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(
+                                            Color.accentColor.opacity(isDark ? 0.45 : 0.34),
+                                            lineWidth: 0.85
+                                        )
+                                )
+                        )
+
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 8, height: 8)
+                        .overlay(
+                            Circle()
+                                .stroke(
+                                    isDark ? Color.black.opacity(0.7) : Color(uiColor: .systemGroupedBackground),
+                                    lineWidth: 1.3
+                                )
+                        )
+                        .offset(x: 1, y: -1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("topBar.appUpdateBadge")
+            .accessibilityLabel("发现新版本 v\(info.version)，点击查看更新详情")
+            .sheet(isPresented: $showDetailSheet) {
+                AppUpdateDetailSheet(info: info, appDisplayName: appDisplayName)
+                    .environmentObject(updateManager)
+            }
+        }
+    }
+}
+
 /// Compact, dismissible inline banner shown in Settings when an unignored newer App Store version is available.
 struct AppUpdateBannerCard: View {
     @EnvironmentObject private var updateManager: AppUpdateManager

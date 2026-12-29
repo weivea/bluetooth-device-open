@@ -654,7 +654,10 @@ struct ModularPanelSurfaceView: View {
                     airMouseCompactStatusPill
                 }
 
-                // 4. Fixed top-right Control Center trigger (replaces floating FAB on modular panels)
+                // 4. On-demand App Store update indicator circle beside Settings gear
+                TopBarAppUpdateBadgeButton(appDisplayName: "BT 外设")
+
+                // 5. Fixed top-right Control Center trigger (replaces floating FAB on modular panels)
                 topBarQuickMenuTrigger
             }
         }

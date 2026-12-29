@@ -37,6 +37,7 @@ final class AppUpdateManager: ObservableObject {
     private let session: URLSession
     private var activeTask: Task<Void, Never>?
     private var hasScheduledDeferredCheck = false
+    private let isPreviewOverride: Bool
 
     init(defaults: UserDefaults = .standard, session: URLSession = .shared) {
         self.defaults = defaults
@@ -48,6 +49,7 @@ final class AppUpdateManager: ObservableObject {
         }
         self.ignoredVersion = defaults.string(forKey: StorageKey.ignoredVersion)
 
+        var previewActive = false
         #if DEBUG
         if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-previewUpdateVersion"),
            idx + 1 < ProcessInfo.processInfo.arguments.count {
@@ -62,9 +64,11 @@ final class AppUpdateManager: ObservableObject {
                 )
                 self.availableUpdate = info
                 self.phase = .updateAvailable(info)
+                previewActive = true
             }
         }
         #endif
+        self.isPreviewOverride = previewActive
     }
 
     var bundleIdentifier: String {
@@ -93,6 +97,7 @@ final class AppUpdateManager: ObservableObject {
     /// Triggers a silent, 24-hour-throttled automatic update check after a brief grace delay
     /// so BLE advertising gets full startup priority.
     func checkAutomaticallyIfNeeded() {
+        guard !isPreviewOverride else { return }
         guard activeTask == nil else { return }
         guard AppStoreLookupEvaluator.shouldRunAutomaticCheck(lastCheckedAt: lastCheckedAt) else { return }
         guard !hasScheduledDeferredCheck else { return }

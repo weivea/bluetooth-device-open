@@ -175,7 +175,7 @@ struct ControlCenterSheet: View {
                         title: "通用与诊断",
                         icon: "waveform.path.ecg",
                         color: .gray,
-                        badge: updateManager.hasUnignoredUpdate ? "有新版本" : nil,
+                        badge: updateManager.hasUnignoredUpdate ? "新" : nil,
                         badgeColor: .accentColor
                     )
                 }
