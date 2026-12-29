@@ -32,12 +32,24 @@ struct ProUpgradeShowcaseSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    @State private var currentSlide: ProUpgradeSlide
+    private static let slideCount = ProUpgradeSlide.allCases.count
+    private static let ringCopies = 5
+    private static let middleRingOffset = (ringCopies / 2) * slideCount
+    private static let totalVirtualSlots = slideCount * ringCopies
+
+    @State private var virtualIndex: Int
+    @State private var recenterTask: Task<Void, Never>?
 
     init(initialSlide: ProUpgradeSlide = .whiteboardAndOverlay, triggeredFeatureName: String? = nil) {
         self.initialSlide = initialSlide
         self.triggeredFeatureName = triggeredFeatureName
-        _currentSlide = State(initialValue: initialSlide)
+        _virtualIndex = State(initialValue: Self.middleRingOffset + initialSlide.rawValue)
+    }
+
+    private var currentSlide: ProUpgradeSlide {
+        let count = Self.slideCount
+        let normalized = ((virtualIndex % count) + count) % count
+        return ProUpgradeSlide(rawValue: normalized) ?? .whiteboardAndOverlay
     }
 
     private static let proGold = Color(red: 0.84, green: 0.67, blue: 0.34)
@@ -62,22 +74,16 @@ struct ProUpgradeShowcaseSheet: View {
                     .padding(.top, 8)
                 }
 
-                TabView(selection: $currentSlide) {
-                    whiteboardAndOverlaySlide
-                        .tag(ProUpgradeSlide.whiteboardAndOverlay)
-                    agentCustomPanelsSlide
-                        .tag(ProUpgradeSlide.agentCustomPanels)
-                    smoothTrackpadSlide
-                        .tag(ProUpgradeSlide.smoothTrackpad)
-                    audioBridgeSlide
-                        .tag(ProUpgradeSlide.audioBridge)
-                    clipboardAndMediaSlide
-                        .tag(ProUpgradeSlide.clipboardAndMedia)
-                    comparisonSlide
-                        .tag(ProUpgradeSlide.comparison)
+                TabView(selection: $virtualIndex) {
+                    ForEach(0..<Self.totalVirtualSlots, id: \.self) { slot in
+                        slideView(for: ProUpgradeSlide(rawValue: slot % Self.slideCount) ?? .whiteboardAndOverlay)
+                            .tag(slot)
+                    }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: currentSlide)
+                .onChange(of: virtualIndex) { _, newValue in
+                    scheduleSilentRecenterIfNeeded(for: newValue)
+                }
 
                 HStack(spacing: 7) {
                     ForEach(ProUpgradeSlide.allCases) { slide in
@@ -85,11 +91,10 @@ struct ProUpgradeShowcaseSheet: View {
                         Capsule()
                             .fill(isActive ? Self.proGold : Color.secondary.opacity(0.28))
                             .frame(width: isActive ? 22 : 7, height: 7)
+                            .animation(.spring(response: 0.28, dampingFraction: 0.85), value: currentSlide)
                             .onTapGesture {
                                 HapticFeedback.selection()
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                    currentSlide = slide
-                                }
+                                jumpToSlide(slide)
                             }
                     }
                 }
@@ -105,6 +110,66 @@ struct ProUpgradeShowcaseSheet: View {
                     Button("关闭") { dismiss() }
                 }
             }
+            .onDisappear {
+                recenterTask?.cancel()
+                recenterTask = nil
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slideView(for slide: ProUpgradeSlide) -> some View {
+        switch slide {
+        case .whiteboardAndOverlay:
+            whiteboardAndOverlaySlide
+        case .agentCustomPanels:
+            agentCustomPanelsSlide
+        case .smoothTrackpad:
+            smoothTrackpadSlide
+        case .audioBridge:
+            audioBridgeSlide
+        case .clipboardAndMedia:
+            clipboardAndMediaSlide
+        case .comparison:
+            comparisonSlide
+        }
+    }
+
+    /// Keeps swiping seamless in both directions forever by silently recentering back to the
+    /// middle ring after the native paging deceleration finishes (zero visual jump or flicker).
+    private func scheduleSilentRecenterIfNeeded(for slot: Int) {
+        recenterTask?.cancel()
+        let count = Self.slideCount
+        let middleStart = Self.middleRingOffset
+        let middleEnd = middleStart + count
+        guard slot < middleStart || slot >= middleEnd else { return }
+
+        let target = middleStart + (((slot % count) + count) % count)
+        recenterTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            guard !Task.isCancelled, virtualIndex == slot else { return }
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                virtualIndex = target
+            }
+        }
+    }
+
+    private func jumpToSlide(_ slide: ProUpgradeSlide) {
+        recenterTask?.cancel()
+        let count = Self.slideCount
+        let currentLogical = currentSlide.rawValue
+        let delta = slide.rawValue - currentLogical
+        let candidate = virtualIndex + delta
+        let target: Int
+        if candidate >= count && candidate < Self.totalVirtualSlots - count {
+            target = candidate
+        } else {
+            target = Self.middleRingOffset + slide.rawValue
+        }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            virtualIndex = target
         }
     }
 
@@ -185,16 +250,16 @@ struct ProUpgradeShowcaseSheet: View {
         }
     }
 
-    // MARK: - Slide 3: Mac & Windows Dual-Platform 120Hz Companion & Chinese/Voice Input
+    // MARK: - Slide 3: Mac & Windows Dual-Platform 120Hz Companion & Full System IME / Voice Input
 
     private var smoothTrackpadSlide: some View {
         showcaseCard(
             badge: "Mac & Windows 双伴侣 · USB / Wi-Fi / AWDL",
-            title: "120Hz 原生触控与中文语音毫秒直输",
-            subtitle: "突破标准蓝牙 HID 的英文键位与轮询率限制，Mac 与 Windows 伴侣通过端到端加密通道带来原生触控板手感与中文直输。",
+            title: "120Hz 原生触控与全语种语音直输",
+            subtitle: "突破标准蓝牙 HID 的英文键位与轮询率限制，Mac 与 Windows 伴侣通过端到端加密通道带来原生触控板手感与完整系统输入法直输。",
             accent: .cyan,
             bullets: [
-                ("character.bubble.fill", "直接用 iPhone 中文输入法、Emoji 与语音听写实时打字到 Mac / Windows 光标处"),
+                ("character.bubble.fill", "直接用 iPhone 多语言系统输入法、手写、Emoji 与语音听写实时打字到 Mac / Windows 光标处"),
                 ("hand.draw.fill", "120Hz 原生惯性滚动、连续双指捏合与飞鼠屏幕边缘校准，支持 USB / Wi-Fi / AWDL 三波优选"),
                 ("person.2.wave.2.fill", "支持 iPhone + iPad 多设备并发会话隔离与密码框安全兜底，断网秒切纯蓝牙零卡键")
             ]
@@ -211,7 +276,7 @@ struct ProUpgradeShowcaseSheet: View {
                 VStack(spacing: 10) {
                     HStack(spacing: 14) {
                         metricBadge(value: "120 Hz", label: "原生触控", color: .cyan)
-                        metricBadge(value: "中文直输", label: "语音听写", color: .blue)
+                        metricBadge(value: "全语种", label: "输入法/语音", color: .blue)
                         metricBadge(value: "双端支持", label: "Mac & Win", color: .indigo)
                     }
                     HStack(spacing: 6) {
@@ -345,7 +410,7 @@ struct ProUpgradeShowcaseSheet: View {
                     Divider()
                     comparisonRow("AI Agent 定制 IP 主题壁纸面板 & 应用自动切换", open: "—", pro: "★ 专属")
                     Divider()
-                    comparisonRow("Mac & Win 120Hz 伴侣 / 中文语音直输 / 飞鼠校准", open: "—", pro: "★ 专属")
+                    comparisonRow("Mac & Win 120Hz 伴侣 / 全语种语音直输 / 飞鼠校准", open: "—", pro: "★ 专属")
                     Divider()
                     comparisonRow("120Hz 演示激光笔 / 聚光灯 / 实时桌面屏幕批注", open: "—", pro: "★ 专属")
                     Divider()

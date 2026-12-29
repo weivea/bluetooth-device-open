@@ -307,7 +307,7 @@ struct HostLinkControlSheet: View {
                     Text("升级 BT 外设 Pro")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text("解锁 120Hz USB/Wi-Fi 伴侣、中文直输、灵感白板与无线耳麦")
+                    Text("解锁 120Hz USB/Wi-Fi 伴侣、全语种语音直输、灵感白板与无线耳麦")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

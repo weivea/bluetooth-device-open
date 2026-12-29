@@ -417,7 +417,7 @@ struct DevicesView: View {
                         Text("想解锁 Mac / Windows 伴侣高速通道？")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text("升级 BT 外设 Pro：120Hz 触控、中文直输、灵感白板与无线耳麦")
+                        Text("升级 BT 外设 Pro：120Hz 触控、全语种语音直输、灵感白板与无线耳麦")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)

@@ -481,7 +481,7 @@ struct FloatingOverlayLayer: View {
                         .font(compact ? .caption.weight(.bold) : .subheadline.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text("解锁 120Hz 触控 · 中文直输 · 无线耳麦 · 拍照传文件")
+                    Text("解锁 120Hz 触控 · 全语种语音直输 · 无线耳麦 · 拍照传文件")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

@@ -119,7 +119,7 @@ struct FullKeyboardOverlayView: View {
         .sheet(isPresented: $showProChineseHook) {
             ProUpgradeShowcaseSheet(
                 initialSlide: .smoothTrackpad,
-                triggeredFeatureName: "中文与语音听写直输"
+                triggeredFeatureName: "全语种系统输入法与语音直输"
             )
         }
     }
@@ -267,16 +267,18 @@ struct FullKeyboardOverlayView: View {
                 HStack(spacing: 3) {
                     Image(systemName: "crown.fill")
                         .font(.system(size: 9, weight: .bold))
-                    Text("中文直输")
+                    Text("全语种/语音")
                         .font(.caption2.weight(.bold))
+                        .lineLimit(1)
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 8)
                 .frame(height: 30)
                 .background(Capsule().fill(Color(red: 0.84, green: 0.67, blue: 0.34).opacity(0.16)))
                 .foregroundStyle(Color(red: 0.72, green: 0.54, blue: 0.18))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("了解 BT 外设 Pro 中文与语音直输功能")
+            .accessibilityLabel("了解 BT 外设 Pro 全语种系统输入法与语音直输功能")
 
             // Compact single-pill style toggle (~74pt instead of 146pt segmented control!)
             Button {

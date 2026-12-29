@@ -2978,7 +2978,7 @@ private struct ModularAllActionsDrawer: View {
                 LazyVGrid(columns: wideGridColumns, spacing: 8) {
                     proDrawerHookTile(title: "灵感白板", subtitle: "单窗口抓屏 · 批注", icon: "scribble.variable", slide: .whiteboardAndOverlay)
                     proDrawerHookTile(title: "AI 主题面板", subtitle: "Agent 自动定制", icon: "wand.and.stars", slide: .agentCustomPanels)
-                    proDrawerHookTile(title: "120Hz 伴侣", subtitle: "中文直输 · 触控", icon: "hand.draw.fill", slide: .smoothTrackpad)
+                    proDrawerHookTile(title: "120Hz 伴侣", subtitle: "全语种语音 · 触控", icon: "hand.draw.fill", slide: .smoothTrackpad)
                     proDrawerHookTile(title: "无线耳麦", subtitle: "全双工 · 灵动岛", icon: "headphones", slide: .audioBridge)
                     proDrawerHookTile(title: "拖拽传文件", subtitle: "剪贴板 · 拍照 OCR", icon: "tray.and.arrow.down.fill", slide: .clipboardAndMedia)
                     proDrawerHookTile(title: "版本对比", subtitle: "开源 vs Pro", icon: "crown.fill", slide: .comparison)
