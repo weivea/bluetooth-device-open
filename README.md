@@ -4,7 +4,9 @@
 
 **BT 外设**（Bundle ID: `io.github.weivea.bluetooth-devices-open`）是一款基于标准低功耗蓝牙 **BLE HID over GATT Profile（HOGP）** 的 iOS 17+ 开源无线外设应用。无需在目标主机安装客户端，即可将 iPhone / iPad 直接变成跨平台蓝牙键盘、鼠标/触控板、体感空鼠、媒体/演讲翻页器与游戏手柄，适用于 macOS、iPadOS、Windows、Linux、Android 平板及 Android 电视。
 
-> 如在 Windows 10/11 上遇到休眠或重启 App 后系统蓝牙难以自动回连，可选用我们统一的免费桌面工具 [**BT Devices 伴侣**](https://weivea.github.io/bt-devices-pro/#downloads)（纯蓝牙 Windows 休眠保活对开源版永久免费，无需任何额外付费，且升级 Pro 时电脑端免重装）。
+> **获取方式说明**：本 GPL-3.0 开源仓库（`io.github.weivea.bluetooth-devices-open`）**仅面向开发者提供完整源码自行编译安装，不单独上架 App Store**。  
+> 如希望直接从 App Store 免费下载，请获取官方统一上架版 [**「BT 外设」**](https://weivea.github.io/bt-devices-pro/)（全部纯蓝牙 BLE HID 键鼠、飞鼠、手柄与模块化面板同样**永久免费**，仅电脑伴侣高级增强按需一次性买断解锁 Pro）。  
+> 如在 Windows 10/11 上遇到休眠或重启 App 后系统蓝牙难以自动回连，可选用我们统一的免费桌面工具 [**BT Devices 伴侣**](https://weivea.github.io/bt-devices-pro/#win-companion)（纯蓝牙 Windows 休眠保活对开源版同样永久免费）。
 
 ---
 
@@ -82,10 +84,10 @@ xcodebuild -project BluetoothDevicesOpen.xcodeproj -scheme BluetoothDevicesOpen 
 
 ---
 
-## 与「BT 外设 Pro」的关系
+## 与 App Store 官方版「BT 外设（含 Pro 解锁）」的关系
 
-- **BT 外设（本开源项目 · 免费）**：专注 **100% 标准纯蓝牙 BLE HID** 外设体验与 Windows 蓝牙重连守护，无需在目标主机安装伴侣驱动，遵循 GPL-3.0 开源并计划免费上架 App Store。
-- **BT 外设 Pro（闭源商业版）**：在纯蓝牙外设之上额外提供局域网 / USB / AWDL 电脑伴侣生态（**实时镜像画板与电脑屏幕悬浮批注/激光笔**、**AI Agent 自定义专属面板与复古/工业质感主题**、**120Hz 原生平滑触控板 + 双指捏合缩放 + 全语种系统输入法与语音听写直输**、**全双工无线耳麦 & 麦克风桥接（支持桌面端总开关授权与按需接管）**、**跨端剪贴板/自动多语种 OCR 识字/Mac 拖拽互传文件**、**后台保活与灵动岛状态显示**及应用感知自动切面板等高级特性）。
+- **本开源仓库（`weivea/bluetooth-device-open` · GPL-3.0 · 自行编译）**：专注 **100% 标准纯蓝牙 BLE HID** 外设源码与 Windows 蓝牙重连守护，仅需前台蓝牙权限、不依赖电脑伴侣，供有源码审计或二次定制需求的开发者使用 Xcode 自行编译安装（**不单独上架 App Store**）。
+- **App Store 官方版「BT 外设」（`io.github.weivea.bluetooth-devices` · 免费下载 + 一次性买断解锁 Pro）**：在 App Store 统一上架分发，**全部纯蓝牙 BLE HID 能力永久免费开放**；按需一次性买断 Pro 即可解锁 Mac / Windows 加密桌面伴侣生态（**PPT 激光笔/聚光灯与 10× 实时桌面屏幕批注**、**灵感白板与单窗口抓屏**、**AI Agent 自定义主题面板与应用自动切换**、**120Hz 原生平滑触控 + 全语种系统输入法与语音直输**、**全双工无线耳麦 & 麦克风桥接（配灵动岛）**、**双向剪贴板/OCR/拖拽互传文件**及锁屏后台蓝牙保活等高级特性）。详情与免费伴侣下载请访问 [**官方主页**](https://weivea.github.io/bt-devices-pro/)。
 
 ---
 
